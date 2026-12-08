@@ -1,0 +1,116 @@
+"""Live end-to-end smoke test over real MCP stdio against a running LINE Desktop.
+
+Usage:  uv run python scripts/smoke.py [--chat "Keep Memo"] [--show]
+
+- Starts `accessible-line-mcp` as an MCP stdio server with a throwaway config in
+  .tmp/ that allowlists only --chat (default: Keep Memo, your private self-chat).
+- Calls every tool and asserts the server ran in the background: foreground
+  window, mouse cursor and clipboard are unchanged after each call.
+- Output is shape-redacted unless --show (prints real text to your terminal).
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import sys
+from pathlib import Path
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+from accessible_line import winapi
+from accessible_line.inspect_cli import shape
+
+ROOT = Path(__file__).resolve().parent.parent
+TMP = ROOT / ".tmp"
+
+
+def background_state() -> tuple:
+    # The cursor is reported but not asserted: the user's own mouse movement would
+    # make it flaky. Foreground window and clipboard must never change.
+    return (winapi.foreground_window(), winapi.clipboard_sequence(), winapi.cursor_pos())
+
+
+def redact(obj, show: bool):
+    if show:
+        return obj
+    if isinstance(obj, str):
+        return shape(obj)
+    if isinstance(obj, dict):
+        return {k: (v if k in ("name", "chat_name") else redact(v, show)) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [redact(v, show) for v in obj]
+    return obj
+
+
+async def run(chat: str, show: bool) -> int:
+    TMP.mkdir(exist_ok=True)
+    cfg = TMP / "smoke-config.json"
+    cfg.write_text(json.dumps({"chats": [{"name": chat, "read": True, "send": False}]}))
+    env = {
+        **os.environ,
+        "ACCESSIBLE_LINE_CONFIG": str(cfg),
+        "ACCESSIBLE_LINE_AUDIT": str(TMP / "smoke-audit.jsonl"),
+    }
+    params = StdioServerParameters(
+        command="uv", args=["run", "--project", str(ROOT), "accessible-line-mcp"], env=env
+    )
+    failures = 0
+    async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
+        await session.initialize()
+        tools = sorted(t.name for t in (await session.list_tools()).tools)
+        print("tools:", tools)
+
+        calls = [
+            ("get_status", {}),
+            ("list_allowed_chats", {}),
+            ("read_messages", {"chat_name": chat, "limit": 5}),
+            ("read_messages", {"chat_name": "__definitely_not_allowed__"}),
+            ("update_settings", {"changes": {"dry_run_default": True}}),
+            ("update_settings", {"changes": {"dry_run_default": False}}),
+        ]
+        for name, args in calls:
+            before = background_state()
+            result = await session.call_tool(name, args)
+            after = background_state()
+            payload = result.structured_content
+            if payload is None:
+                text = "".join(getattr(c, "text", "") for c in result.content)
+                try:
+                    payload = json.loads(text)
+                except json.JSONDecodeError:
+                    payload = {"text": text}
+            ok_bg = before[:2] == after[:2]
+            moved = " (cursor moved, likely by you)" if before[2] != after[2] else ""
+            print(f"\n== {name}({args}) error={result.is_error} background_ok={ok_bg}{moved}")
+            print(json.dumps(redact(payload, show), ensure_ascii=False, indent=1)[:2500])
+            if not ok_bg:
+                failures += 1
+                print("!! foreground window or clipboard changed")
+            if name == "list_allowed_chats" and not result.is_error:
+                names = {c["name"] for c in payload["chats"]}
+                if names != {chat}:
+                    failures += 1
+                    print("!! list returned unexpected chats")
+            expect_error = args.get("chat_name") == "__definitely_not_allowed__"
+            if result.is_error != expect_error:
+                failures += 1
+                print("!! unexpected error state")
+    print(f"\nsmoke: {'OK' if failures == 0 else f'{failures} FAILURE(S)'}")
+    return 1 if failures else 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--chat", default="Keep Memo")
+    ap.add_argument("--show", action="store_true", help="print real text (local terminal only)")
+    args = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
+    return asyncio.run(run(args.chat, args.show))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

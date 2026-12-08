@@ -1,0 +1,109 @@
+"""Best-effort parsing of LINE UI strings (English + Traditional Chinese UI).
+
+Observed formats (LINE 26.6, English UI; see research/line-uia-tree.md):
+- chat-list row Name:  "<chat name>, [<unread>,] [<N members>,] [<preview>,] <date>"
+- message item Name:   "<body>, <h:mm AM|PM>"  or a date separator "<Month d, yyyy>"
+- chat header Button:  "<chat name>" or "<chat name> (<member count>)"
+
+Parsing never decides *which* chat is which beyond exact-prefix matching
+against allowlisted names.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+# Kept verbatim by the redacting inspector: they reveal format, not content.
+SHAPE_KEEP_TOKENS: tuple[str, ...] = tuple(
+    sorted(
+        {
+            "AM", "PM", "Today", "Yesterday", "Read", "Mon", "Tue", "Wed", "Thu", "Fri",
+            "Sat", "Sun", "Photo", "Sticker", "Video", "File", "Unread", "messages", "message",
+            "上午", "下午", "今天", "昨天", "已讀", "星期", "週", "照片", "貼圖", "影片", "檔案", "未讀",
+        },
+        key=len,
+        reverse=True,
+    )
+)  # fmt: skip
+
+_MONTHS = (
+    "January|February|March|April|May|June|July|August|September|October|November|December"
+    "|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec"
+)
+_WEEKDAY_EN = r"(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,? )?"
+_WEEKDAY_ZH = r"(?:\s*[（(]?(?:週|星期|周)[一二三四五六日天][)）]?)?"
+
+DATE_RE = re.compile(
+    rf"(?:{_WEEKDAY_EN}(?:{_MONTHS})\.? \d{{1,2}}, \d{{4}}"
+    rf"|\d{{4}}[年/.-]\d{{1,2}}[月/.-]\d{{1,2}}日?{_WEEKDAY_ZH}"
+    rf"|\d{{1,2}}月\d{{1,2}}日{_WEEKDAY_ZH}"
+    rf"|\d{{1,2}}/\d{{1,2}}(?:/\d{{2,4}})?{_WEEKDAY_ZH}"
+    rf"|Today|Yesterday|今天|昨天)"
+)
+TIME_RE = re.compile(r"(?:\d{1,2}:\d{2} ?[AP]M|(?:上午|下午) ?\d{1,2}:\d{2}|\d{1,2}:\d{2})")
+
+_MSG_TIME_SUFFIX = re.compile(rf"^(?P<body>.*), (?P<time>{TIME_RE.pattern})$", re.DOTALL)
+# Greedy prefix: strip only the LAST date/time (plus an optional trailing ", <text>").
+_ROW_DATE_SUFFIX = re.compile(
+    rf"^(?P<pre>.*), (?:{DATE_RE.pattern}|{TIME_RE.pattern})(?:, [^,]*)?$", re.DOTALL
+)
+_UNREAD = re.compile(r"^\d{1,3}(?:,\d{3})*$")
+
+
+def row_matches(row_name: str, chat_name: str) -> bool:
+    return row_name == chat_name or row_name.startswith(chat_name + ", ")
+
+
+def header_matches(header_name: str, chat_name: str) -> bool:
+    # Exact only. A " (N)" member-count suffix is not accepted until confirmed live:
+    # it would also match a different chat literally named e.g. "Trip (2025)".
+    return header_name == chat_name
+
+
+@dataclass(frozen=True)
+class RowInfo:
+    unread: int | None
+    preview: str | None
+
+
+def parse_row(row_name: str, chat_name: str) -> RowInfo:
+    """Extract unread count and preview from an allowlisted row (best effort)."""
+    rest = row_name[len(chat_name) :].removeprefix(", ")
+    unread = None
+    head, sep, tail = rest.partition(", ")
+    if _UNREAD.match(head):
+        unread = int(head.replace(",", ""))
+        rest = tail if sep else ""
+    # Drop a "<N> members"-style token (any language) right after the name/unread.
+    head, sep, tail = rest.partition(", ")
+    if re.fullmatch(r"\d+ (?:members?|people)|\d+ ?(?:人|位成員|名成員)|成員 ?\d+", head):
+        rest = tail if sep else ""
+    m = _ROW_DATE_SUFFIX.match(", " + rest)
+    if m:
+        rest = m.group("pre").removeprefix(", ")
+    preview = rest.strip() or None
+    return RowInfo(unread=unread, preview=preview)
+
+
+@dataclass(frozen=True)
+class Message:
+    text: str
+    time: str | None
+    date: str | None
+
+
+def parse_messages(items: list[str]) -> list[Message]:
+    """Turn message-list item Names into messages, attaching date separators."""
+    out: list[Message] = []
+    date: str | None = None
+    for raw in items:
+        if DATE_RE.fullmatch(raw.strip()):
+            date = raw.strip()
+            continue
+        m = _MSG_TIME_SUFFIX.match(raw)
+        if m:
+            out.append(Message(text=m.group("body"), time=m.group("time"), date=date))
+        else:
+            out.append(Message(text=raw, time=None, date=date))
+    return out

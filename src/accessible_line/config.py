@@ -1,0 +1,188 @@
+"""Settings file: load / validate / atomic save with external-change detection.
+
+config.json is the single source of truth. Humans edit it directly; agents
+edit it through tools. Both paths go through validation and the audit log.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import tempfile
+import time
+from pathlib import Path
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+from .errors import LineError
+
+ENV_CONFIG = "ACCESSIBLE_LINE_CONFIG"
+
+
+class RateLimit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    min_interval_sec: float = Field(5.0, ge=0)
+    per_hour: int = Field(30, ge=1)
+
+
+class ChatRule(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1)
+    read: bool = True
+    send: bool = False
+
+
+class Settings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    send_enabled: bool = False
+    dry_run_default: bool = False
+    message_prefix: str = ""
+    max_length: int = Field(2000, ge=1, le=10000)
+    rate_limit: RateLimit = Field(default_factory=RateLimit)
+    read_opens_chat: bool = True
+    switch_main_chat: bool = True
+    chats: list[ChatRule] = Field(default_factory=list)
+    # Filled by the server when an agent widens permissions; a human deletes
+    # entries to acknowledge them. Agents cannot edit this list.
+    agent_changes_to_review: list[str] = Field(default_factory=list)
+
+    @field_validator("chats")
+    @classmethod
+    def _unique_names(cls, chats: list[ChatRule]) -> list[ChatRule]:
+        names = [c.name for c in chats]
+        if len(names) != len(set(names)):
+            raise ValueError("duplicate chat names")
+        return chats
+
+    def rule(self, name: str) -> ChatRule | None:
+        return next((c for c in self.chats if c.name == name), None)
+
+
+# Keys an agent may change via update_settings (dotted for nested).
+UPDATABLE_KEYS: tuple[str, ...] = (
+    "send_enabled",
+    "dry_run_default",
+    "message_prefix",
+    "max_length",
+    "rate_limit.min_interval_sec",
+    "rate_limit.per_hour",
+    "read_opens_chat",
+    "switch_main_chat",
+)
+
+
+def default_config_path() -> Path:
+    env = os.environ.get(ENV_CONFIG)
+    if env:
+        return Path(env)
+    base = os.environ.get("APPDATA") or str(Path.home() / ".config")
+    return Path(base) / "accessible-line" / "config.json"
+
+
+def _hash(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+class ConfigStore:
+    def __init__(self, path: Path | None = None) -> None:
+        self.path = path or default_config_path()
+        self.last_seen_hash: str | None = None  # last hash we loaded or wrote
+
+    def load(self) -> tuple[Settings, str, bool]:
+        """Return (settings, file_hash, changed_externally_since_last_seen)."""
+        if not self.path.exists():
+            self._write(Settings())
+        data = self.path.read_bytes()
+        digest = _hash(data)
+        try:
+            settings = Settings.model_validate(json.loads(data.decode("utf-8-sig")))
+        except (ValidationError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise LineError("config_invalid", _describe_invalid(exc)) from None
+        external = self.last_seen_hash is not None and digest != self.last_seen_hash
+        self.last_seen_hash = digest
+        return settings, digest, external
+
+    def save(self, settings: Settings, expected_hash: str) -> None:
+        current = _hash(self.path.read_bytes()) if self.path.exists() else None
+        if current is not None and current != expected_hash:
+            raise LineError("config_changed_externally")
+        self._write(settings)
+
+    def _write(self, settings: Settings) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        data = (json.dumps(settings.model_dump(), ensure_ascii=False, indent=2) + "\n").encode()
+        fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".config-", suffix=".tmp")
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        self.last_seen_hash = _hash(data)  # before replace: readers never see it as external
+        for attempt in range(5):  # an editor may briefly hold the file
+            try:
+                os.replace(tmp, self.path)
+                break
+            except PermissionError:
+                if attempt == 4:
+                    os.unlink(tmp)
+                    raise
+                time.sleep(0.1 * (attempt + 1))
+        self.last_seen_hash = _hash(data)
+
+
+def _describe_invalid(exc: Exception) -> str:
+    if isinstance(exc, ValidationError):
+        keys = sorted({".".join(str(p) for p in e["loc"]) for e in exc.errors()})
+        return "invalid keys: " + ", ".join(keys)
+    return "not valid JSON"
+
+
+def apply_updates(settings: Settings, changes: dict) -> Settings:
+    """Apply agent-requested changes (closed key set). Raises invalid_setting."""
+    flat = _flatten(changes)
+    unknown = sorted(k for k in flat if k not in UPDATABLE_KEYS)
+    if unknown:
+        raise LineError(
+            "invalid_setting",
+            f"unknown or protected keys: {', '.join(unknown)}; allowed: {', '.join(UPDATABLE_KEYS)}",
+        )
+    data = settings.model_dump()
+    for key, value in flat.items():
+        target = data
+        *parents, leaf = key.split(".")
+        for p in parents:
+            target = target[p]
+        target[leaf] = value
+    try:
+        return Settings.model_validate(data)
+    except ValidationError as exc:
+        raise LineError("invalid_setting", _describe_invalid(exc)) from None
+
+
+def _flatten(d: dict, prefix: str = "") -> dict:
+    out: dict = {}
+    for k, v in d.items():
+        key = f"{prefix}{k}"
+        if isinstance(v, dict):
+            out.update(_flatten(v, key + "."))
+        else:
+            out[key] = v
+    return out
+
+
+def diff(before: Settings, after: Settings) -> dict[str, dict]:
+    """Flat before/after diff of two Settings (chats keyed by name)."""
+    b, a = before.model_dump(), after.model_dump()
+    out: dict[str, dict] = {}
+    for key in sorted(
+        set(_flatten({k: v for k, v in b.items() if k != "chats"}))
+        | set(_flatten({k: v for k, v in a.items() if k != "chats"}))
+    ):
+        bv, av = _flatten(b).get(key), _flatten(a).get(key)
+        if bv != av:
+            out[key] = {"before": bv, "after": av}
+    bc = {c["name"]: c for c in b["chats"]}
+    ac = {c["name"]: c for c in a["chats"]}
+    for name in sorted(set(bc) | set(ac)):
+        if bc.get(name) != ac.get(name):
+            strip = lambda c: None if c is None else {"read": c["read"], "send": c["send"]}  # noqa: E731
+            out[f"chats[{name}]"] = {"before": strip(bc.get(name)), "after": strip(ac.get(name))}
+    return out

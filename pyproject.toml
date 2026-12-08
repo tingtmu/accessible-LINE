@@ -1,0 +1,46 @@
+[project]
+name = "accessible-line"
+version = "0.1.0"
+description = "Background MCP server for LINE Desktop (Windows UI Automation) with a chat allowlist"
+readme = "README.md"
+authors = [
+    { name = "tingtmu", email = "305854395+tingtmu@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+license = "MIT"
+keywords = ["mcp", "line", "ui-automation", "accessibility", "windows"]
+dependencies = [
+    "mcp>=2.3,<3",
+    "uiautomation>=2.0.29,<3",
+]
+
+[project.scripts]
+accessible-line-mcp = "accessible_line.server:main"
+accessible-line-inspect = "accessible_line.inspect_cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "BLE", "S", "RUF"]
+ignore = ["E501", "S101", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "BLE"]
+"scripts/**" = ["S603", "S607"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["live: needs a running LINE Desktop (run locally: pytest -m live)"]
+addopts = "-m 'not live'"

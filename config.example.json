@@ -1,0 +1,13 @@
+{
+  "send_enabled": false,
+  "dry_run_default": false,
+  "message_prefix": "",
+  "max_length": 2000,
+  "rate_limit": { "min_interval_sec": 5, "per_hour": 30 },
+  "read_opens_chat": true,
+  "switch_main_chat": true,
+  "chats": [
+    { "name": "Keep Memo", "read": true, "send": false }
+  ],
+  "agent_changes_to_review": []
+}

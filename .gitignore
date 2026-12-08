@@ -1,0 +1,14 @@
+# local scratch (UIA dumps, private-terms list, smoke configs)
+.tmp/
+# uiautomation's default log file (may contain chat text)
+@AutomationLog.txt
+# never commit a real config
+config.json
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
