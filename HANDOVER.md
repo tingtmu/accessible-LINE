@@ -8,42 +8,46 @@ and keep it under 100 lines.
 - M0 (scaffold, docs, inspector, repo) and M1 (read-only tools + settings tools) are done
   and pushed to `main` at https://github.com/tingtmu/accessible-LINE. CI passes on 3.12 and 3.13.
 - Tools: `get_status`, `list_allowed_chats`, `read_messages`, `update_settings`,
-  `set_chat_permission`. `send_message` is not registered yet (M2).
-- Live-verified on LINE 26.6.0.4004 (English UI) against Keep Memo via `scripts/smoke.py`.
-- **M2 plan written and reviewed: `plan/002-m2-send.md`** (not committed yet). Its section
-  "Changes from the Opus adversarial review" overrides the earlier parts. The user approved
-  handing implementation to a new session.
+  `set_chat_permission`. `send_message` is not registered.
+- **M2 (send) is ON HOLD by the user's decision.** The Step 1 experiment hit the decision
+  gate: `SetValue` writes and reads back exactly, but no Send button appears and the Edit's
+  `Invoke` does not send. Results are in `research/line-uia-tree.md` ("Send experiment").
+  `plan/002-m2-send.md` Steps 2-7 stay ready if a send path is ever found.
+- Uncommitted: that research note, `ROADMAP.md` (M2 marked on hold) and this file.
+  Run `scripts/privacy_check.py`, then commit.
 
-## Next: implement M2 per `plan/002-m2-send.md`
-1. Step 1 experiment first (`.tmp/send_experiment.py`, Keep Memo only, shapes only), including
-   the extra probes in review item 7. Record results in `research/line-uia-tree.md`.
-   **Decision gate:** if neither a new Send button nor the Edit's own Invoke sends without
-   changing foreground/z-order, stop and ask the user. No focus/keys/clipboard fallback.
-2. Then Steps 2-7 with the review changes: abort flag + `fut.cancel()` on timeout,
-   pre-written `send` attempt entry, conditional clears only, header re-check before Invoke,
-   `ambiguous` on every send path, `pending_review` rule, settings loaded inside `send_lock`.
-3. Verifier (Sonnet): unit tests + `scripts/smoke.py --send`. Then Opus review of the diff,
-   ruff + pytest + privacy check, commit (include the plan file), CI green.
+## Next (pick with the user)
+- Do not start M2 again unless the user chooses a path:
+  1. More no-focus probes (other UIA/Legacy patterns on the input or panel).
+  2. A separate, opt-in, off-by-default plan for focus + Enter. It breaks the hard rules, so
+     it needs the user's explicit approval of that plan first.
+- Otherwise work the other ROADMAP items: popped-out chat window class (Keep Memo is popped
+  out now, so a live dump gives the class), zh-TW fixture, group header `(N)`, structured
+  MCP output, and `UiaNode.invoke` for non-Button controls (use
+  `GetPattern(PatternId.InvokePattern)`; `EditControl` has no `GetInvokePattern`).
 
 ## Waiting on the user (optional, ask when relevant)
 - Approve the `line` server in Claude Code if `claude mcp list` still shows "Pending approval".
 - Trust the project in Codex so `.codex/config.toml` loads. Codex integration is unverified.
-- Pop Keep Memo out into its own window once, to learn the popped-out window class
-  (`research/line-uia-tree.md` "Still unknown"); also useful for the M2 popped-out probe.
 - Switch LINE to 繁體中文 once for a redacted zh-TW dump, to confirm `parsing.py` tokens.
 - Optionally fill `.tmp/private-terms.txt` (real names, gitignored) so
   `scripts/privacy_check.py` does more than structural checks.
+- Keep Memo may hold one stray `accessible-LINE experiment ...` message from the experiment;
+  the user can delete it.
 
 ## Gotchas
+- Never run UIA experiments that write to the input box while the user is typing: their
+  keystrokes mix into the Value and read-back looks corrupted. Ask them to keep hands off.
 - Never print real chat names or messages into the conversation or files. Use
   `accessible-line-inspect` (shape-redacted) and `smoke.py` without `--show`.
 - In the Bash tool, long `<<'EOF'` heredocs with mixed quotes sometimes fail to parse. Write a
   script file to the scratchpad and run it instead.
 - `uiautomation` must be imported only on the worker thread. Its logger is silenced in
   `worker.init_uiautomation`.
-- `UiaWorker.call` currently does not cancel a timed-out future (M2 plan fixes this).
+- `UiaWorker.call` does not cancel a timed-out future (the M2 plan has the fix).
 - Returning a plain `dict` from tools gives text JSON, not `structuredContent` (roadmap item).
 - Known limitation, documented in the README: allowlisted names that prefix another chat's
   name followed by ", " can collide. Headers must match exactly, so group headers with a
   `(N)` suffix don't match yet.
+- Scratch experiment scripts are in `.tmp/` (gitignored): `send_experiment.py`, `send_exp*.py`.
 - Talk to the user in Traditional Chinese, with English for technical terms. Repo files are English.

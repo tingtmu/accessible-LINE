@@ -3,9 +3,11 @@
 Status: **M0 (foundation) + M1 (read-only) done.** Windows only.
 
 ## Next
-- **M2 - send_message**
-  - Find out whether LINE shows a Send button once the input has text.
-  - Try `ValuePattern.SetValue` + read-back + `Invoke`, and the fallbacks, against Keep Memo.
+- **M2 - send_message** (ON HOLD: blocked, see `research/line-uia-tree.md` "Send experiment")
+  - Blocked: `SetValue` works, but no Send button appears and the Edit's `Invoke` does not
+    send. Without keys or focus there is no known way to send. A focus + Enter fallback breaks
+    the hard rules and would need its own opt-in plan. Plan: `plan/002-m2-send.md` (Steps 2-7
+    are ready if a send path is found).
   - Enforce `send_enabled`, per-chat `send`, `max_length`, `rate_limit` (from the audit log),
     `message_prefix` and `dry_run` (`dry_run_default`).
 - **Popped-out chat windows**: confirm their window class with a live dump; add a fixture.

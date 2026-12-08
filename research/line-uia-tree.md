@@ -45,8 +45,23 @@ Window AllInOneWindow
   clipboard (`scripts/smoke.py`).
 - uiautomation's logger was silenced, and no `@AutomationLog.txt` was created.
 
+## Send experiment (M2 Step 1, Keep Memo popped-out window, 2026-12-08)
+- Keep Memo was a popped-out chat window; the panel structure is the same as in the main window.
+- The Edit's Name is the placeholder ("Enter a message"); its Value is `""` when empty.
+- `ValuePattern.SetValue` works and reads back exactly (including `\n`, CJK, emoji, `:`, `@`,
+  `#`, `/`, URLs), with no focus change and no new window. The read-back was immediate.
+- **Reading Value while a human types into the same box returns their keystrokes mixed in**
+  (extra prefix characters, wrong length). Read-back equality is therefore a real guard.
+- Setting text does **not** add a Send button: `MessageInputPanel` keeps 4 Buttons
+  (Send file, Capture screen, Screen capture options, Stickers). Tree unchanged.
+- `Invoke` on the Edit returns True but sends nothing (input keeps the text, no new message,
+  foreground and z-order unchanged). Every Group in the panel also lists an Invoke pattern
+  (Qt exposes `press` everywhere); none of them is a send control.
+- `EditControl` has no `GetInvokePattern`; use `GetPattern(PatternId.InvokePattern)`. The
+  current `UiaNode.invoke` only works for Button-like controls.
+- **Decision gate reached**: neither a Send button nor Edit Invoke sends without keys or focus.
+
 ## Still unknown
 - The window class of popped-out chat windows (needs a chat popped out once).
 - zh-TW UI strings (needs one dump with LINE in 繁體中文).
-- Whether a Send button appears once the input has text (M2).
 - Behaviour when minimized vs. hidden to the tray (the code relies on IsIconic / IsWindowVisible).
