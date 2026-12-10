@@ -19,7 +19,7 @@ and keep it under 100 lines.
   brings LINE to the front (research/m2-send-options.md).
 - So `read_opens_chat` / `switch_main_chat` now default to `false`, and sends never switch.
   Chats must be popped out (or LINE's 個別視窗 option) or already open in the main window.
-  Existing config files keep their saved values (the user's had both `true`).
+  Existing config files keep their saved values; the user's config now has both `false`.
 - Sends refuse `line_in_use` while LINE is the foreground window. Ask the user to click
   elsewhere before live tests.
 
