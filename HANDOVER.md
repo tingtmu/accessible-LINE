@@ -16,6 +16,8 @@ and keep it under 100 lines.
   `CHANGELOG.md`, `docs/RELEASING.md`, `.github/workflows/release.yml` (tag-triggered, runs
   CI, trusted publishing), `uv build` in CI. Wheel + `uvx --from <wheel>` verified locally.
   Version is still 0.1.0 (do not bump to 1.0.0 before items 1-4).
+- `uv sync` was run after the rename and the `line` MCP server connects again (verified in a
+  fresh session: version 26.6.0.4004, `supported`). Two local commits are not pushed yet.
 - Live smoke `scripts/smoke.py --send` passed on Keep Memo (popped out) after these changes:
   read ok, real send `sent`, `multiline_text` refused, foreground/clipboard unchanged.
 
@@ -28,15 +30,13 @@ and keep it under 100 lines.
    pyright/coverage in CI.
 
 ## Waiting on the user
-- Restart Claude Code after `uv sync` so the `line` MCP server runs the renamed package.
 - Switch LINE to 繁體中文 once for a redacted zh-TW dump (item 2).
 - Optionally fill `.tmp/private-terms.txt` for `privacy_check.py`.
 - Keep Memo holds `accessible-LINE ... experiment/smoke` test messages; the user can delete them.
 
 ## Gotchas
-- `uv run` / `uv sync` fail with "Access denied" while the `line` MCP server (started by
-  Claude Code) holds `.venv\Scripts\accessible-line-mcp.exe` open. Use
-  `uv run --no-sync ...` or `.venv/Scripts/python.exe -m pytest` meanwhile. `scripts/smoke.py`
+- If `uv sync` ever fails with "Access denied": the `line` MCP server (started by Claude Code)
+  holds `.venv\Scripts\accessible-line-mcp.exe` open. Use `uv run --no-sync ...` or `.venv/Scripts/python.exe -m pytest` meanwhile. `scripts/smoke.py`
   now starts the server with the current interpreter, so it does not need `uv run`.
 - Live tests must start with LINE in the background (`winapi.foreground_pid()` not LINE's pid).
 - The smoke's last step expects `pending_review`; it writes a fresh `.tmp/smoke-config.json`.
