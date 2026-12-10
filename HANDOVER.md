@@ -16,6 +16,8 @@ and keep it under 100 lines.
   `CHANGELOG.md`, `docs/RELEASING.md`, `.github/workflows/release.yml` (tag-triggered, runs
   CI, trusted publishing), `uv build` in CI. Wheel + `uvx --from <wheel>` verified locally.
   Version is still 0.1.0 (do not bump to 1.0.0 before items 1-4).
+- Live smoke `scripts/smoke.py --send` passed on Keep Memo (popped out) after these changes:
+  read ok, real send `sent`, `multiline_text` refused, foreground/clipboard unchanged.
 
 ## Next
 1. 1.0 items 1-4 in `ROADMAP.md` (all need the user's LINE): AutoSuggest `@` in a group,
@@ -26,9 +28,6 @@ and keep it under 100 lines.
    pyright/coverage in CI.
 
 ## Waiting on the user
-- Open or pop out Keep Memo (or the user's test group) in LINE, then run
-  `.venv/Scripts/python.exe scripts/smoke.py --send`: the live read/send steps were NOT
-  re-verified after this session's changes (switching is off; the chat was not open).
 - Restart Claude Code after `uv sync` so the `line` MCP server runs the renamed package.
 - Switch LINE to 繁體中文 once for a redacted zh-TW dump (item 2).
 - Optionally fill `.tmp/private-terms.txt` for `privacy_check.py`.
