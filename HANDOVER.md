@@ -12,6 +12,8 @@ and keep it under 100 lines.
 - Live smoke `scripts/smoke.py --send` passed on Keep Memo (status `sent`, foreground and
   clipboard unchanged on every call). Opus reviewed both the plan and the diff; all confirmed
   findings are fixed.
+- The same smoke passed with Keep Memo popped out (source `popped_out_window`, `sent`).
+  Keep Memo is popped out on the user's LINE now.
 
 ## Found this session (important)
 - **Switching chats cannot be done in the background.** UIA Invoke on a chat-list row
@@ -24,10 +26,9 @@ and keep it under 100 lines.
   elsewhere before live tests.
 
 ## Next
-1. Live-verify reading and sending in a popped-out window (ask the user to pop out Keep Memo).
-2. Live-verify AutoSuggest (`@`) in a group (Return may pick a suggestion; the code then
+1. Live-verify AutoSuggest (`@`) in a group (Return may pick a suggestion; the code then
    reports `send_failed` and cleans up only text that is ours).
-3. ROADMAP items: zh-TW fixture, group headers ` (N)`, structured MCP output.
+2. ROADMAP items: zh-TW fixture, group headers ` (N)`, structured MCP output.
 
 ## Waiting on the user (optional)
 - Approve the `line` server in Claude Code if it is still "Pending approval".

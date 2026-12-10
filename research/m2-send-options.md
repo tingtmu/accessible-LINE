@@ -104,7 +104,10 @@ Sources are primary (qtbase/qtdeclarative `dev`, Microsoft Learn) unless marked 
     do this.
   - So only chats already open in the main window, or popped out, can be read or sent to
     without touching the foreground.
-- Still to test: a non-Keep-Memo chat; popped-out windows; AutoSuggest (`@`) in a group.
+- **Popped-out window verified (2026-12-10):** with Keep Memo popped out and LINE in the
+  background, `scripts/smoke.py --send` read from and sent to the popped-out window
+  (source `popped_out_window`, status `sent`); foreground and clipboard unchanged on every call.
+- Still to test: a non-Keep-Memo chat; AutoSuggest (`@`) in a group.
 
 ## Prior art (send path)
 - No project found sends to a Qt messenger truly in the background.
