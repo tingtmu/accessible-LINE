@@ -5,6 +5,9 @@ M0 and M1 are done: read-only tools plus the settings tools, live-verified on LI
 against Keep Memo. M2 adds `send_message`. The send-related settings already exist in
 `config.py` and are shown by `get_status`; nothing enforces them yet.
 
+> SUPERSEDED in part (2026-12-10): the send path is PostMessage, not SetValue + Invoke. See
+> `research/m2-send-options.md`; rewrite this plan before implementing.
+
 The hard rules still hold: never move the mouse, send keys, take focus, restore windows or
 use the clipboard. If LINE cannot be made to send through UIA patterns alone, M2 stops and
 we report back; a focus-taking fallback is **out of scope** for this plan (see "Rejected").
