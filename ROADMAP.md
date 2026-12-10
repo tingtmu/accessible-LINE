@@ -13,8 +13,9 @@ LINE or accounts.
    `parsing.py` if needed.
 3. [ ] **Group chat headers**: confirm whether they show ` (N)` and match it safely
    (N must equal the member count in the chat-list row).
-4. [ ] **Popped-out chat windows**: confirm their window class with a live dump and add a
-   synthetic fixture and tests. (Live send/read already verified.)
+4. [x] **Popped-out chat windows**: live dump confirmed root class `ChatWindow` (Win32 class
+   `Qt663QWindowIcon`); synthetic fixture `popout_root` and tests added. Detection is
+   structural, not by class name.
 5. [x] **Multi-line messages**: a posted Return sends and Shift+Return cannot be posted.
    Refused with the fixed code `multiline_text` before anything is posted; documented.
 6. [x] **LINE version compatibility**: supported range documented, `get_status` reports the

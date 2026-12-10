@@ -61,7 +61,14 @@ Window AllInOneWindow
   current `UiaNode.invoke` only works for Button-like controls.
 - **Decision gate reached**: neither a Send button nor Edit Invoke sends without keys or focus.
 
+## Popped-out chat windows (live dump, 2026-12-10)
+- Win32 class `Qt663QWindowIcon` (same as the main window); UIA root `Window` with class
+  `ChatWindow`, Name = the chat title. Main window root class stays `AllInOneWindow`.
+- Children: eight `shadow_corner_*` / `shadow_side_*` Panes, `LcTitleBar`, then
+  `LcSplitter > LcWidget > ChatMessagePanel` (same panel subtree as in the main window).
+  No `MainChatPanel` (chat list) inside. Detection stays structural (`_is_popout`), not by the
+  root class name, so a renamed class does not break it. Fixture: `tests/fakes.py:popout_root`.
+
 ## Still unknown
-- The window class of popped-out chat windows (needs a chat popped out once).
 - zh-TW UI strings (needs one dump with LINE in 繁體中文).
 - Behaviour when minimized vs. hidden to the tray (the code relies on IsIconic / IsWindowVisible).

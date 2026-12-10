@@ -9,6 +9,7 @@ from accessible_line.nodes import DictNode
 from accessible_line.winapi import TopWindow
 
 SECRET_CHAT = "Secret Neighbour Group"  # must never appear in any tool output
+POPOUT_CLASS = "ChatWindow"  # root UIA class of a popped-out chat window (live dump, 2026-12-10)
 LINE_PID = 100
 MAIN_HWND = 1
 EDIT_RECT = (400, 700, 900, 740)
@@ -87,6 +88,23 @@ def chat_panel(fake: FakeLine, title: str) -> DictNode:
         kids=[DictNode("Custom", "LcSplitter", kids=[view, input_panel])],
     )
     return DictNode("Group", "ChatMessagePanel", kids=[header, DictNode("Group", "LcWidget"), body])
+
+
+def popout_root(fake: FakeLine, title: str) -> DictNode:
+    """A popped-out chat window shaped like the live dump: Qt shadow panes, a title bar, then
+    LcSplitter > LcWidget > ChatMessagePanel. It has no chat list (`MainChatPanel`)."""
+    shadows = [
+        DictNode("Pane", f"shadow_{kind}_{i}") for kind in ("corner", "side") for i in range(4)
+    ]
+    title_bar = DictNode(
+        "Group",
+        "LcTitleBar",
+        kids=[DictNode("Group", "LcWidget", kids=[DictNode("Button", "LcButton", "Pin")])],
+    )
+    body = DictNode(
+        "Custom", "LcSplitter", kids=[DictNode("Group", "LcWidget", kids=[chat_panel(fake, title)])]
+    )
+    return DictNode("Window", POPOUT_CLASS, title, kids=[*shadows, title_bar, body])
 
 
 class FakePoster:
@@ -224,7 +242,7 @@ class FakeLine:
         readable = self.visible and not self.iconic
         out = [Window(main_info, self._live_main() if readable else None)]
         for i, chat in enumerate(self.popped):
-            root = DictNode("Window", "ChatWindow", chat, kids=[chat_panel(self, chat)])
+            root = popout_root(self, chat)
             out.append(Window(TopWindow(10 + i, LINE_PID, "Qt663QWindowIcon", True, False), root))
         if self.class_aliases:
             out = [Window(w.info, w.root and Aliased(w.root, self.class_aliases)) for w in out]

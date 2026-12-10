@@ -4,7 +4,8 @@ import pytest
 
 from accessible_line.errors import LineError
 from accessible_line.line_ui import MAIN_CLASS
-from tests.fakes import SECRET_CHAT, FakeLine
+from accessible_line.nodes import find_first
+from tests.fakes import POPOUT_CLASS, SECRET_CHAT, FakeLine
 
 
 def test_list_returns_only_requested_names():
@@ -256,3 +257,34 @@ def test_real_popout_is_still_a_popout_next_to_a_main_window():
     fake.popped = ["Keep Memo"]
     assert fake.ui().status()["popped_out_chat_windows"] == 1
     assert fake.ui().read("Keep Memo", 5, False)["source"] == "popped_out_window"
+
+
+def test_popout_fixture_matches_live_shape():
+    """Popped-out window: root class `ChatWindow`, a chat panel, no chat list."""
+    fake = FakeLine()
+    fake.popped = ["Keep Memo"]
+    popout = next(w for w in fake.windows() if w.root.class_name == POPOUT_CLASS)
+    assert POPOUT_CLASS == "ChatWindow"
+    assert find_first(popout.root, class_name="ChatMessagePanel") is not None
+    assert find_first(popout.root, class_name="MainChatPanel") is None
+
+
+def test_popout_is_recognised_by_structure_not_by_its_root_class():
+    """A LINE update that renames the window class must not break reading or sending."""
+    fake = FakeLine()
+    fake.popped = ["Keep Memo"]
+    fake.class_aliases = {POPOUT_CLASS: "ChatWindow2"}
+    assert fake.ui().status()["popped_out_chat_windows"] == 1
+    assert fake.ui().read("Keep Memo", 5, False)["source"] == "popped_out_window"
+
+
+def test_popout_with_changed_chat_panel_is_not_used_while_main_is_hidden():
+    fake = FakeLine()
+    fake.popped = ["Keep Memo"]
+    fake.visible = False  # main window hidden: the popout is the only readable window
+    fake.class_aliases = {"ChatMessagePanel": "ChatMessagePanel2"}
+    ui = fake.ui()
+    assert ui.status()["popped_out_chat_windows"] == 0
+    _expect_code(lambda: ui.read("Keep Memo", 5, False), "line_hidden")
+    _expect_code(lambda: ui.send("Keep Memo", "hi", False, threading.Event()), "line_hidden")
+    assert fake.poster.log == [] and fake.sent == []
