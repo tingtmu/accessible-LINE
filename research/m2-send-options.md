@@ -90,9 +90,13 @@ Sources are primary (qtbase/qtdeclarative `dev`, Microsoft Learn) unless marked 
   difference seen was the user's own mouse.
 
   The user confirmed that focus had left the input before the click.
-- Still to test: non-ASCII (CJK, emoji
-  surrogate pairs) via WM_CHAR; a non-Keep-Memo chat in the main window; popped-out windows;
-  LINE minimized.
+- Probes on 2026-12-10 (Keep Memo, no Return posted): posted `WM_CHAR` of CJK, emoji with a
+  skin-tone modifier (surrogate pairs as two posts), 1000 ASCII and 1000 CJK chars all read
+  back exactly through ValuePattern.Value; 1000 chars settle in ~1.5-2 s. `WM_CHAR 0x0A` is
+  dropped (no newline, no send). Posted Backspace cleared each probe. Foreground and
+  clipboard unchanged.
+- Still to test: a non-Keep-Memo chat; popped-out windows; whether switching via row Invoke
+  brings LINE forward; AutoSuggest (`@`) in a group.
 
 ## Prior art (send path)
 - No project found sends to a Qt messenger truly in the background.

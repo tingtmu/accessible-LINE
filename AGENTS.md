@@ -16,9 +16,10 @@ do not over engineering. focus on long term maintainability and scalability and 
 
 ## Architecture (src/accessible_line/)
 `server.py` (MCP tools, thin) → `config.py` (pydantic settings, atomic save) / `policy.py`
-(allowlist, permission-widening detection) / `audit.py` (JSONL) → `worker.py` (one dedicated
-UIA/COM thread; timeouts restart it) → `line_ui.py` (LINE logic over the `nodes.py` tree
-abstraction) + `parsing.py` (en/zh-TW strings) + `winapi.py` (read-only Win32).
+(allowlist, send checks, permission-widening detection) / `audit.py` (JSONL) → `worker.py`
+(one dedicated UIA/COM thread; timeouts restart it) → `line_ui.py` (LINE logic over the
+`nodes.py` tree abstraction) + `parsing.py` (en/zh-TW strings) + `winapi.py` (read-only Win32)
++ `postinput.py` (the only input: PostMessage to LINE's window).
 LINE PC (26.6+) is Qt: locate elements by ClassName + structure, never by localized text or
 coordinates. See `research/line-uia-tree.md`.
 

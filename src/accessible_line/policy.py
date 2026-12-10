@@ -2,8 +2,16 @@
 
 from __future__ import annotations
 
+import math
+import unicodedata
+from datetime import datetime
+
 from .config import ChatRule, Settings
 from .errors import LineError
+
+# Invisible format characters (category Cf: bidi controls, zero-width, soft hyphen...) can
+# disguise what a message says. U+200D (zero-width joiner) stays allowed: emoji need it.
+_ALLOWED_FORMAT = frozenset("\u200d")
 
 
 def require_read(settings: Settings, chat_name: str) -> ChatRule:
@@ -11,6 +19,51 @@ def require_read(settings: Settings, chat_name: str) -> ChatRule:
     if rule is None or not rule.read:
         raise LineError("not_allowed")
     return rule
+
+
+def require_send(settings: Settings, chat_name: str) -> None:
+    rule = settings.rule(chat_name)
+    if rule is None or not rule.send:
+        raise LineError("not_allowed")
+    if not settings.send_enabled:
+        raise LineError("send_disabled")
+    if settings.agent_changes_to_review:
+        raise LineError("pending_review")
+
+
+def final_text(settings: Settings, text: str) -> str:
+    """The exact text to type: prefix + text, validated. Single line only (a posted Return
+    sends, and LINE drops a posted line feed)."""
+    if not text.strip():
+        raise LineError("empty_message")
+    final = settings.message_prefix + text
+    for ch in final:
+        cat = unicodedata.category(ch)
+        bad_format = cat == "Cf" and ch not in _ALLOWED_FORMAT
+        if cat in ("Cc", "Cs", "Zl", "Zp") or bad_format:
+            detail = "single line only" if ch in "\r\n\u2028\u2029" else None
+            raise LineError("invalid_text", detail)
+    if len(final) > settings.max_length:
+        raise LineError("too_long", f"max_length {settings.max_length}")
+    return final
+
+
+def send_wait_seconds(settings: Settings, send_times: list[datetime], now: datetime) -> int:
+    """Seconds until the rate limit allows a send (0 = now). `send_times`: last hour's sends."""
+    rl = settings.rate_limit
+    waits = [0.0]
+    recent = sorted(t for t in send_times if (now - t).total_seconds() < 3600)
+    if len(recent) >= rl.per_hour:
+        waits.append(3600 - (now - recent[-rl.per_hour]).total_seconds())
+    if recent:
+        waits.append(rl.min_interval_sec - (now - recent[-1]).total_seconds())
+    return max(0, math.ceil(max(waits)))
+
+
+def require_rate(settings: Settings, send_times: list[datetime], now: datetime) -> None:
+    wait = send_wait_seconds(settings, send_times, now)
+    if wait > 0:
+        raise LineError("rate_limited", f"retry in {wait} s")
 
 
 def widening_changes(changes: dict[str, dict]) -> list[str]:
@@ -27,6 +80,8 @@ def widening_changes(changes: dict[str, dict]) -> list[str]:
         elif key in ("send_enabled", "read_opens_chat", "switch_main_chat"):
             if after and not before:
                 out.append(f"{key} enabled")
+        elif key == "message_prefix":
+            out.append("message_prefix changed")
         elif key == "dry_run_default":
             if before and not after:
                 out.append("dry_run_default disabled")

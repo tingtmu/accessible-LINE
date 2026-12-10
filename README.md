@@ -1,11 +1,12 @@
 # accessible-LINE
 
 A local **MCP server** that lets AI agents (Claude Code, Codex, Gemini CLI, Cursor, VS Code, …)
-read your **LINE Desktop** chats on Windows, through **Windows UI Automation**, the same
+read and send **LINE Desktop** messages on Windows, through **Windows UI Automation**, the same
 accessibility API screen readers use (LINE PC 26.6+).
 
-- **Background only**: never moves your mouse, never types keys, never steals focus, never
-  touches your clipboard.
+- **Background only**: never moves your mouse, never presses keys on your keyboard, never
+  steals focus, never touches your clipboard. Sending posts window messages to LINE's own
+  window only (see below).
 - **Allowlist**: the agent can only see chats you list in `config.json`. Other chats' names
   and messages never leave the server.
 - **Transparent settings**: everything is in one human-readable `config.json`; `get_status`
@@ -17,13 +18,14 @@ accessibility API screen readers use (LINE PC 26.6+).
 > own risk.
 
 ## Status
-Read-only (M1). Sending lands in M2, see [ROADMAP.md](ROADMAP.md).
+Read (M1) and send (M2). See [ROADMAP.md](ROADMAP.md).
 
 | Tool | What it does |
 |---|---|
 | `get_status` | Settings, allowlist, config/audit paths, agent changes awaiting your review, LINE state |
 | `list_allowed_chats` | Allowlisted chats as seen in the chat list (unread count, preview). Does **not** mark anything read |
 | `read_messages(chat_name, limit)` | Latest rendered messages of an allowlisted chat |
+| `send_message(chat_name, text, dry_run)` | Send a one-line message to a chat allowed to send |
 | `update_settings(changes)` | Change settings (returns a diff; widening changes are flagged for your review) |
 | `set_chat_permission(chat_name, read, send, remove)` | Edit the allowlist |
 
@@ -31,6 +33,32 @@ Read-only (M1). Sending lands in M2, see [ROADMAP.md](ROADMAP.md).
 LINE. Otherwise (if `read_opens_chat` and `switch_main_chat` are true) it opens the chat in
 LINE's main window, which **marks its messages as read** (the sender sees 已讀) and leaves that chat
 open. Set either option to `false` to prevent this.
+
+## Sending
+A message you send is **real**: everyone in the chat sees it. Sending is off by default.
+To allow it, set `"send_enabled": true` and `"send": true` on the chat in `config.json`.
+
+- **How it works:** the server posts a click on LINE's message box, then the characters and
+  Return, as window messages to LINE's own window (`PostMessage`). Your mouse, keyboard,
+  foreground window and clipboard are not touched. It reads the box back before each step
+  and only presses Return when the box holds exactly the message.
+- **Requirements:** LINE's send key must be **Enter** (LINE Settings > Chats). LINE must not
+  be the active window: if you are using LINE, the send is refused (`line_in_use`), so
+  nothing mixes with your typing. The chat's message box must be empty: a draft is never
+  touched (`input_not_empty`). The chat must already be open in LINE's main window or popped
+  out: sending never switches chats. One line only; no newlines.
+- **Limits:** `max_length`, `rate_limit` (counted from the audit log, failed attempts
+  included), and `message_prefix` (put in front of every message, e.g. `"[bot] "`).
+  `dry_run_default: true` makes every send a dry run unless the agent passes
+  `dry_run: false`.
+- **Review gate:** while `agent_changes_to_review` is not empty, every send is refused
+  (`pending_review`). So an agent that grants itself send rights cannot send until you
+  review and delete the entries. This only helps against agents that cannot edit
+  `config.json` directly; a coding agent with file access can.
+- **Outcomes:** `sent` (seen in the chat) or `unconfirmed` (LINE took it, not seen yet). On
+  `send_unknown`, `send_failed` or `input_changed`, check LINE before trying again. If you
+  type into the same chat at the very moment a send runs, the two can still mix.
+- The audit log records each attempt (chat, length, outcome), never the text.
 
 ## Install
 Requirements: Windows 10/11, LINE Desktop 26.6+ running (its window may be behind others, but

@@ -10,6 +10,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from .errors import LineError
+
 
 class Node(Protocol):
     @property
@@ -24,6 +26,10 @@ class Node(Protocol):
     def children(self) -> list[Node]: ...
 
     def invoke(self) -> bool: ...
+
+    def value(self) -> str: ...  # ValuePattern.Value; raises ui_not_recognized without it
+
+    def rect(self) -> tuple[int, int, int, int]: ...  # screen (left, top, right, bottom)
 
 
 class UiaNode:
@@ -51,6 +57,16 @@ class UiaNode:
         pattern = self._c.GetInvokePattern()
         return bool(pattern and pattern.Invoke(waitTime=0))
 
+    def value(self) -> str:
+        pattern = self._c.GetValuePattern()
+        if not pattern:
+            raise LineError("ui_not_recognized")
+        return pattern.Value or ""
+
+    def rect(self) -> tuple[int, int, int, int]:
+        r = self._c.BoundingRectangle
+        return (r.left, r.top, r.right, r.bottom)
+
     def patterns(self) -> list[str]:
         import uiautomation as auto
 
@@ -72,9 +88,19 @@ class DictNode:
     kids: list[DictNode] = field(default_factory=list)
     invoked: int = 0
     on_invoke: Any = None  # optional callback for tests (e.g. switch the open chat)
+    text: str | None = None  # ValuePattern value; None = no ValuePattern
+    bounds: tuple[int, int, int, int] = (0, 0, 0, 0)
 
     def children(self) -> list[Node]:
         return list(self.kids)
+
+    def value(self) -> str:
+        if self.text is None:
+            raise LineError("ui_not_recognized")
+        return self.text
+
+    def rect(self) -> tuple[int, int, int, int]:
+        return self.bounds
 
     def invoke(self) -> bool:
         self.invoked += 1

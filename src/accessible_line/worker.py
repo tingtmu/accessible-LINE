@@ -81,6 +81,7 @@ class UiaWorker:
         try:
             return fut.result(timeout)
         except concurrent.futures.TimeoutError:
+            fut.cancel()  # a call still queued behind the stuck one must never run late
             with self._lock:
                 if self._queue is q:  # first caller to notice: replace the stuck thread
                     log.warning("UIA call timed out; restarting worker thread")

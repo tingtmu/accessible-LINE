@@ -2,14 +2,34 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from accessible_line.line_ui import MAIN_CLASS, LineUi, Window
 from accessible_line.nodes import DictNode
 from accessible_line.winapi import TopWindow
 
 SECRET_CHAT = "Secret Neighbour Group"  # must never appear in any tool output
+LINE_PID = 100
+MAIN_HWND = 1
+EDIT_RECT = (400, 700, 900, 740)
 
 
-def chat_panel(title: str, messages: list[str]) -> DictNode:
+class LiveNode(DictNode):
+    """A node whose children / value are computed on every access (like a live UIA element)."""
+
+    def __init__(self, control_type: str, class_name: str = "", **live) -> None:
+        super().__init__(control_type, class_name)
+        self._kids_fn: Callable[[], list] | None = live.get("kids_fn")
+        self._value_fn: Callable[[], str] | None = live.get("value_fn")
+
+    def children(self):  # type: ignore[override]
+        return self._kids_fn() if self._kids_fn else list(self.kids)
+
+    def value(self) -> str:
+        return self._value_fn() if self._value_fn else super().value()
+
+
+def chat_panel(fake: FakeLine, title: str) -> DictNode:
     header = DictNode(
         "Group",
         "LcWidget",
@@ -20,18 +40,97 @@ def chat_panel(title: str, messages: list[str]) -> DictNode:
             DictNode("Button", "LcButton", "More"),
         ],
     )
-    msg_list = DictNode("List", "LcListView", kids=[DictNode("Text", "", m) for m in messages])
+    msg_list = LiveNode(
+        "List",
+        "LcListView",
+        kids_fn=lambda: [DictNode("Text", "", m) for m in fake.chats[title]],
+    )
     view = DictNode(
         "Group", "ChatMessageView", kids=[DictNode("Group", "LcWidget", kids=[msg_list])]
+    )
+    edit = LiveNode("Edit", "AutoSuggestTextArea", value_fn=lambda: fake.inputs.get(title, ""))
+    edit.bounds = EDIT_RECT
+    decoys = [DictNode("Button", "LcButton", f"tool {i}") for i in range(4)]
+    input_panel = DictNode(
+        "Group", "MessageInputPanel", kids=[DictNode("Group", "LcWidget", kids=decoys), edit]
     )
     body = DictNode(
         "Group",
         "LcWidget",
-        kids=[
-            DictNode("Custom", "LcSplitter", kids=[view, DictNode("Group", "MessageInputPanel")])
-        ],
+        kids=[DictNode("Custom", "LcSplitter", kids=[view, input_panel])],
     )
     return DictNode("Group", "ChatMessagePanel", kids=[header, DictNode("Group", "LcWidget"), body])
+
+
+class FakePoster:
+    """Simulates LINE's reaction to posted messages: Qt focus, caret, typing, Return,
+    End, Backspace. A click puts the caret near the start (as a real click at the left edge
+    of a text box would), so code that clicks again before deleting is caught."""
+
+    def __init__(self, fake: FakeLine) -> None:
+        self.fake = fake
+        self.log: list[str] = []
+        self.caret = 0
+        self.fail_chars_after: int | None = None  # raise OSError after N chars() calls
+
+    def _chat_for(self, hwnd: int) -> str | None:
+        if hwnd == MAIN_HWND:
+            return self.fake.open_chat
+        i = hwnd - 10
+        return self.fake.popped[i] if 0 <= i < len(self.fake.popped) else None
+
+    def click(self, hwnd: int, screen_x: int, screen_y: int) -> None:
+        self.log.append("click")
+        left, top, right, bottom = EDIT_RECT
+        inside = left <= screen_x < right and top <= screen_y < bottom
+        if self.fake.click_focuses and inside:
+            self.fake.focus = self._chat_for(hwnd)
+            self.caret = min(1, len(self.fake.inputs.get(self.fake.focus or "", "")))
+
+    def chars(self, hwnd: int, text: str) -> None:
+        self.log.append("chars")
+        if self.fail_chars_after is not None:
+            if self.fail_chars_after == 0:
+                raise OSError("PostMessage failed")
+            self.fail_chars_after -= 1
+        chat = self.fake.focus
+        if chat is None or self._chat_for(hwnd) != chat:
+            self.fake.stray += text
+            return
+        value = self.fake.inputs.get(chat, "")
+        typed = self.fake.typing_filter(text)
+        self.fake.inputs[chat] = value[: self.caret] + typed + value[self.caret :]
+        self.caret += len(typed)
+        if self.fake.after_chars:
+            self.fake.after_chars()
+
+    def enter(self, hwnd: int) -> None:
+        self.log.append("enter")
+        chat = self.fake.focus
+        if chat is None:
+            return
+        value = self.fake.inputs.get(chat, "")
+        if not self.fake.send_key_enter:
+            self.fake.inputs[chat] = value + "\n"
+            self.caret = len(value) + 1
+        elif value and self.fake.enter_sends:
+            self.fake.chats[chat].append(f"{value}, 9:10 PM")
+            self.fake.sent.append((chat, value))
+            self.fake.inputs[chat] = ""
+            self.caret = 0
+
+    def end(self, hwnd: int) -> None:
+        self.log.append("end")
+        self.caret = len(self.fake.inputs.get(self.fake.focus or "", ""))
+
+    def backspace(self, hwnd: int, count: int) -> None:
+        self.log.append("backspace")
+        chat = self.fake.focus
+        if chat is not None:
+            value = self.fake.inputs.get(chat, "")
+            cut = max(0, self.caret - count)
+            self.fake.inputs[chat] = value[:cut] + value[self.caret :]
+            self.caret = cut
 
 
 class FakeLine:
@@ -54,6 +153,18 @@ class FakeLine:
         self.visible = True
         self.invoked: list[str] = []
         self.switch_works = True
+        # send simulation
+        self.inputs: dict[str, str] = {}
+        self.focus: str | None = None  # chat whose input has Qt focus
+        self.click_focuses = True
+        self.send_key_enter = True
+        self.enter_sends = True
+        self.stray = ""  # chars that went to a non-input widget
+        self.sent: list[tuple[str, str]] = []
+        self.fg_pid = 999  # some other app is in the foreground
+        self.typing_filter: Callable[[str], str] = lambda t: t
+        self.after_chars: Callable[[], None] | None = None
+        self.poster = FakePoster(self)
 
     def _row(self, row_name: str) -> DictNode:
         node = DictNode("Button", "", row_name)
@@ -74,30 +185,29 @@ class FakeLine:
         )
         right = DictNode("Group", "AllInOneChatPanel")
         if self.open_chat:
-            right.kids.append(chat_panel(self.open_chat, self.chats[self.open_chat]))
+            right.kids.append(chat_panel(self, self.open_chat))
         splitter = DictNode("Custom", "LcSplitter", kids=[main_panel, right])
         return DictNode(
             "Window", MAIN_CLASS, "LINE", kids=[DictNode("Group", "LcTitleBar"), splitter]
         )
 
     def windows(self) -> list[Window]:
-        main_info = TopWindow(1, 100, "Qt663QWindowIcon", self.visible, self.iconic)
+        main_info = TopWindow(MAIN_HWND, LINE_PID, "Qt663QWindowIcon", self.visible, self.iconic)
         readable = self.visible and not self.iconic
         out = [Window(main_info, self._live_main() if readable else None)]
         for i, chat in enumerate(self.popped):
-            root = DictNode("Window", "ChatWindow", chat, kids=[chat_panel(chat, self.chats[chat])])
-            out.append(Window(TopWindow(10 + i, 100, "Qt663QWindowIcon", True, False), root))
+            root = DictNode("Window", "ChatWindow", chat, kids=[chat_panel(self, chat)])
+            out.append(Window(TopWindow(10 + i, LINE_PID, "Qt663QWindowIcon", True, False), root))
         return out
 
     def _live_main(self) -> DictNode:
         """A main root whose children are re-built on every access (reflects switches)."""
-        fake = self
-
-        class LiveRoot(DictNode):
-            def children(self):  # type: ignore[override]
-                return fake.main_root().children()
-
-        return LiveRoot("Window", MAIN_CLASS, "LINE")
+        return LiveNode("Window", MAIN_CLASS, kids_fn=lambda: self.main_root().children())
 
     def ui(self) -> LineUi:
-        return LineUi(self.windows, switch_timeout=0.3)
+        return LineUi(
+            self.windows,
+            switch_timeout=0.3,
+            poster=self.poster,
+            foreground_pid=lambda: self.fg_pid,
+        )

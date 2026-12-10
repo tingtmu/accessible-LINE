@@ -89,6 +89,16 @@ def foreground_window() -> int:
     return int(_user32.GetForegroundWindow() or 0) if _user32 else 0
 
 
+def foreground_pid() -> int:
+    """Process id owning the foreground window (0 if none)."""
+    hwnd = foreground_window()
+    if not hwnd:
+        return 0
+    pid = wintypes.DWORD()
+    _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return int(pid.value)
+
+
 def cursor_pos() -> tuple[int, int]:
     if _user32 is None:
         return (0, 0)

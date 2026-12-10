@@ -45,3 +45,19 @@ def test_init_failure_fails_calls_fast():
     with pytest.raises(RuntimeError):
         w.call(lambda: 1, timeout=2)
     w.close()
+
+
+def test_timed_out_queued_call_never_runs():
+    w = make()
+    ran = []
+    blocker = threading.Event()
+    t = threading.Thread(target=lambda: w.call(blocker.wait, timeout=5))
+    t.start()
+    time.sleep(0.05)
+    with pytest.raises(LineError):
+        w.call(lambda: ran.append(1), timeout=0.1)  # queued behind the blocker
+    blocker.set()
+    t.join()
+    time.sleep(0.1)
+    assert ran == []
+    w.close()

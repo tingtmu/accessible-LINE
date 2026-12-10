@@ -67,3 +67,6 @@ class AuditLog:
             for e in self.entries()
             if e.get("event") == "send" and datetime.fromisoformat(e["ts"]) >= cutoff
         ]
+
+    def send_times(self, seconds: float = 3600) -> list[datetime]:
+        return [datetime.fromisoformat(e["ts"]) for e in self.sends_within(seconds)]

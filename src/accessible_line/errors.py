@@ -27,6 +27,30 @@ MESSAGES: dict[str, str] = {
     "timeout": "LINE UI Automation call timed out.",
     "internal_error": "Unexpected internal error (details are kept out of this message "
     "for privacy; see the server's stderr for the error type).",
+    "send_disabled": "Sending is disabled (send_enabled is false in config.json).",
+    "pending_review": "Sending is blocked until a human reviews the agent permission changes "
+    "listed under agent_changes_to_review in config.json (and deletes them).",
+    "empty_message": "The message text is empty.",
+    "invalid_text": "The message text contains characters that cannot be sent.",
+    "too_long": "The message (with message_prefix) is longer than max_length.",
+    "rate_limited": "Send rate limit reached (rate_limit in config.json).",
+    "line_in_use": "LINE is the active window (the user may be using it), so nothing was "
+    "typed. Retry when LINE is in the background.",
+    "send_busy": "A previous send is still finishing. Retry in a moment; if this persists, "
+    "restart the MCP server.",
+    "input_not_empty": "LINE's message box for this chat already holds text (a draft or the "
+    "user typing). Nothing was typed or sent.",
+    "input_focus_failed": "Could not put the cursor in LINE's message box (LINE's own focus is "
+    "elsewhere). Nothing was sent, but one character may have gone into another LINE field.",
+    "input_rejected": "The typed text did not read back exactly; it was removed. Nothing was sent.",
+    "input_changed": "LINE's message box changed while sending (the user may be typing). It was "
+    "left as is: check LINE. Do NOT retry; call read_messages to check.",
+    "send_key_not_enter": "LINE's send key is not Enter. Set Settings > Chats > send method to "
+    "Enter in LINE. Nothing was sent; the text was removed.",
+    "send_failed": "LINE did not take the message; the text was removed. It may still have been "
+    "sent: do NOT retry; call read_messages to check.",
+    "send_unknown": "The send did not finish in time; it may or may not have been sent. Do NOT "
+    "retry; call read_messages to check.",
     "invalid_setting": "Invalid setting key or value.",
     "config_invalid": "config.json is invalid.",
     "config_changed_externally": "config.json was changed on disk since it was loaded. "

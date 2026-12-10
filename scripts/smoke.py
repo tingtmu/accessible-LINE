@@ -1,11 +1,14 @@
 """Live end-to-end smoke test over real MCP stdio against a running LINE Desktop.
 
-Usage:  uv run python scripts/smoke.py [--chat "Keep Memo"] [--show]
+Usage:  uv run python scripts/smoke.py [--chat "Keep Memo"] [--show] [--send]
 
 - Starts `accessible-line-mcp` as an MCP stdio server with a throwaway config in
   .tmp/ that allowlists only --chat (default: Keep Memo, your private self-chat).
 - Calls every tool and asserts the server ran in the background: foreground
   window, mouse cursor and clipboard are unchanged after each call.
+- send_message runs as a dry run and on refusal paths. Only with --send does it send one
+  REAL message ("accessible-LINE smoke <time>") to --chat: use your own Keep Memo.
+  Keep LINE in the background (sends refuse while LINE is the active window).
 - Output is shape-redacted unless --show (prints real text to your terminal).
 """
 
@@ -16,12 +19,14 @@ import asyncio
 import json
 import os
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from accessible_line import winapi
+from accessible_line.errors import MESSAGES
 from accessible_line.inspect_cli import shape
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,10 +51,12 @@ def redact(obj, show: bool):
     return obj
 
 
-async def run(chat: str, show: bool) -> int:
+async def run(chat: str, show: bool, send: bool) -> int:
     TMP.mkdir(exist_ok=True)
     cfg = TMP / "smoke-config.json"
-    cfg.write_text(json.dumps({"chats": [{"name": chat, "read": True, "send": False}]}))
+    cfg.write_text(
+        json.dumps({"send_enabled": True, "chats": [{"name": chat, "read": True, "send": True}]})
+    )
     env = {
         **os.environ,
         "ACCESSIBLE_LINE_CONFIG": str(cfg),
@@ -64,15 +71,26 @@ async def run(chat: str, show: bool) -> int:
         tools = sorted(t.name for t in (await session.list_tools()).tools)
         print("tools:", tools)
 
-        calls = [
-            ("get_status", {}),
-            ("list_allowed_chats", {}),
-            ("read_messages", {"chat_name": chat, "limit": 5}),
-            ("read_messages", {"chat_name": "__definitely_not_allowed__"}),
-            ("update_settings", {"changes": {"dry_run_default": True}}),
-            ("update_settings", {"changes": {"dry_run_default": False}}),
+        bad = "__definitely_not_allowed__"
+        text = "accessible-LINE smoke " + datetime.now().isoformat(timespec="seconds")
+        calls = [  # (tool, args, expect_error)
+            ("get_status", {}, False),
+            ("list_allowed_chats", {}, False),
+            ("read_messages", {"chat_name": chat, "limit": 5}, False),
+            ("read_messages", {"chat_name": bad}, True),
+            ("send_message", {"chat_name": chat, "text": text, "dry_run": True}, False),
+            ("send_message", {"chat_name": bad, "text": text}, True),
+            ("send_message", {"chat_name": chat, "text": "two\nlines", "dry_run": True}, True),
         ]
-        for name, args in calls:
+        if send:
+            calls.append(("send_message", {"chat_name": chat, "text": text}, False))
+        calls += [
+            ("update_settings", {"changes": {"dry_run_default": True}}, False),
+            ("update_settings", {"changes": {"dry_run_default": False}}, False),
+            # Disabling dry_run_default is a widening change: sends now await human review.
+            ("send_message", {"chat_name": chat, "text": text, "dry_run": True}, True),
+        ]
+        for name, args, expect_error in calls:
             before = background_state()
             result = await session.call_tool(name, args)
             after = background_state()
@@ -95,7 +113,13 @@ async def run(chat: str, show: bool) -> int:
                 if names != {chat}:
                     failures += 1
                     print("!! list returned unexpected chats")
-            expect_error = args.get("chat_name") == "__definitely_not_allowed__"
+            if name == "send_message" and expect_error:
+                err = "".join(getattr(c, "text", "") for c in result.content)
+                print("   error code:", next((c for c in MESSAGES if f"{c}:" in err), "?"))
+            if name == "send_message" and not expect_error and not args.get("dry_run"):
+                if result.is_error or payload.get("status") not in ("sent", "unconfirmed"):
+                    failures += 1
+                    print("!! real send did not report sent/unconfirmed")
             if result.is_error != expect_error:
                 failures += 1
                 print("!! unexpected error state")
@@ -107,9 +131,10 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--chat", default="Keep Memo")
     ap.add_argument("--show", action="store_true", help="print real text (local terminal only)")
+    ap.add_argument("--send", action="store_true", help="send one REAL message to --chat")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    return asyncio.run(run(args.chat, args.show))
+    return asyncio.run(run(args.chat, args.show, args.send))
 
 
 if __name__ == "__main__":

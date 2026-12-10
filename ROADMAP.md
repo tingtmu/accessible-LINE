@@ -1,14 +1,12 @@
 # Roadmap
 
-Status: **M0 (foundation) + M1 (read-only) done.** Windows only.
+Status: **M0 (foundation), M1 (read) and M2 (send) done.** Windows only.
 
 ## Next
-- **M2 - send_message** (UNBLOCKED 2026-12-10, see `research/m2-send-options.md`)
-  - Send path verified on Keep Memo: posted click on the input (Qt focus), posted `WM_CHAR`
-    typing with exact read-back, posted Return. LINE's send key must be Enter. Rewrite
-    `plan/002-m2-send.md` around it (it still assumes SetValue + Invoke).
-  - Enforce `send_enabled`, per-chat `send`, `max_length`, `rate_limit` (from the audit log),
-    `message_prefix` and `dry_run` (`dry_run_default`).
+- **M2 follow-ups**
+  - Live-verify sending to a popped-out chat window and to a chat reached by switching
+    (does row Invoke bring LINE to the front?), and AutoSuggest (`@` mentions) in a group.
+  - Multi-line messages (a posted Return sends; Shift+Return cannot be posted).
 - **Popped-out chat windows**: confirm their window class with a live dump; add a fixture.
 - **zh-TW UI fixture**: one redacted dump with LINE set to 繁體中文; extend `parsing.py` if needed.
 - **Group chat headers**: confirm whether they show ` (N)` and match it safely

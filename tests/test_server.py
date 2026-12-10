@@ -31,7 +31,9 @@ def test_status(env):
     assert out["settings"]["send_enabled"] is False
     assert [c["name"] for c in out["allowlist"]] == ["Keep Memo", "Family"]
     assert out["line"]["running"] is True
-    assert out["send_message_available"] is False
+    assert out["send_message_available"] is True
+    assert out["sends_blocked_by_review"] is False
+    assert out["next_send_allowed_in_sec"] == 0
 
 
 def test_list_never_leaks_other_chats(env):
@@ -163,3 +165,113 @@ def test_widening_audit_written_only_after_save(env, monkeypatch):
     with pytest.raises(ToolError):
         server.update_settings({"send_enabled": True})
     assert not any(e["event"] == "permission_widened" for e in app.audit.entries())
+
+
+# -- send_message -----------------------------------------------------------------------
+
+
+@pytest.fixture
+def send_env(env):
+    fake, app = env
+    fake.open_chat = "Keep Memo"
+    app.store.path.write_text(
+        json.dumps(
+            {
+                "send_enabled": True,
+                "message_prefix": "[bot] ",
+                "chats": [{"name": "Keep Memo", "send": True}, {"name": "Family"}],
+            }
+        )
+    )
+    return fake, app
+
+
+def audit_events(app):
+    return [e for e in app.audit.entries() if e["event"].startswith("send")]
+
+
+def test_send_message_sends_and_audits_length_only(send_env):
+    fake, app = send_env
+    out = server.send_message("Keep Memo", "private words")
+    assert out["status"] == "sent" and out["length"] == len("[bot] private words")
+    assert fake.sent == [("Keep Memo", "[bot] private words")]
+    events = audit_events(app)
+    assert [e["event"] for e in events] == ["send", "send_result"]
+    assert events[0]["outcome"] == "attempt" and events[1]["outcome"] == "sent"
+    assert "private words" not in app.audit.path.read_text(encoding="utf-8")
+    # The rate limit now applies.
+    with pytest.raises(ToolError) as e:
+        server.send_message("Keep Memo", "again")
+    assert str(e.value).startswith("rate_limited")
+
+
+def test_send_message_dry_run_touches_no_ui(send_env):
+    fake, app = send_env
+    out = server.send_message("Keep Memo", "hi", dry_run=True)
+    assert out == {
+        "dry_run": True, "policy_allows": True, "chat_name": "Keep Memo",
+        "final_length": 8, "final_text": "[bot] hi",
+    }  # fmt: skip
+    assert fake.poster.log == [] and audit_events(app) == []
+
+
+def test_send_message_dry_run_default(send_env):
+    _fake, app = send_env
+    data = json.loads(app.store.path.read_text())
+    app.store.path.write_text(json.dumps({**data, "dry_run_default": True}))
+    assert server.send_message("Keep Memo", "hi")["dry_run"] is True
+    assert server.send_message("Keep Memo", "hi", dry_run=False)["status"] == "sent"
+
+
+def test_send_message_refusals_never_log_other_names(send_env):
+    fake, app = send_env
+    for chat in (SECRET_CHAT, "Family"):
+        with pytest.raises(ToolError) as e:
+            server.send_message(chat, "hi")
+        assert str(e.value).startswith("not_allowed")
+    text = app.audit.path.read_text(encoding="utf-8")
+    assert SECRET_CHAT not in text
+    assert [e["chat"] for e in audit_events(app)] == [None, "Family"]
+    assert fake.poster.log == []
+
+
+def test_send_message_pending_review_after_self_grant(send_env):
+    _, _app = send_env
+    server.set_chat_permission("Family", read=True, send=True)
+    with pytest.raises(ToolError) as e:
+        server.send_message("Family", "hi")
+    assert str(e.value).startswith("pending_review")
+
+
+def test_send_message_timeout_is_unknown_and_counted(send_env):
+    _fake, app = send_env
+    from accessible_line.errors import LineError
+
+    def timing_out(fn):
+        raise LineError("timeout")
+
+    app._ui_call = timing_out
+    with pytest.raises(ToolError) as e:
+        server.send_message("Keep Memo", "hi")
+    assert str(e.value).startswith("send_unknown")
+    events = audit_events(app)
+    assert events[-1]["outcome"] == "unknown"
+    assert len(app.audit.sends_within(3600)) == 1
+
+
+def test_ui_refused_while_timed_out_send_still_runs(send_env):
+    _, app = send_env
+    app.sending.set()
+    with pytest.raises(ToolError) as e:
+        server.read_messages("Keep Memo")
+    assert str(e.value).startswith("send_busy")
+    app.sending.clear()
+
+
+def test_send_message_never_switches_chats(send_env):
+    fake, _app = send_env
+    fake.open_chat = "Family"
+    with pytest.raises(ToolError) as e:
+        server.send_message("Keep Memo", "hi")
+    assert str(e.value).startswith("switch_disabled")
+    assert fake.invoked == [] and fake.poster.log == []

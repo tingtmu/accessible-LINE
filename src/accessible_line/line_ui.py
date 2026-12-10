@@ -6,16 +6,23 @@ names passed in by the caller (already allowlist-checked).
 
 from __future__ import annotations
 
+import logging
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import NoReturn
 
 from . import parsing
 from .errors import LineError
 from .nodes import Node, find_first
-from .winapi import TopWindow
+from .postinput import Poster, utf16_units
+from .winapi import TopWindow, foreground_pid
 
 MAIN_CLASS = "AllInOneWindow"
+TYPE_CHUNK = 250  # code points per posted batch (<= 500 UTF-16 units)
+_NEWLINES = "\r\n\u2029"
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -62,9 +69,25 @@ def chat_rows(main_root: Node) -> list[Node]:
 
 
 class LineUi:
-    def __init__(self, windows: WindowsProvider, switch_timeout: float = 2.0) -> None:
+    def __init__(
+        self,
+        windows: WindowsProvider,
+        switch_timeout: float = 2.0,
+        poster: Poster | None = None,
+        foreground_pid: Callable[[], int] = foreground_pid,
+    ) -> None:
         self._windows = windows
+        self._foreground_pid = foreground_pid
         self._switch_timeout = switch_timeout
+        self._poster_override = poster
+
+    @property
+    def _poster(self) -> Poster:
+        if self._poster_override is None:
+            from .postinput import LivePoster
+
+            self._poster_override = LivePoster()
+        return self._poster_override
 
     # -- window discovery -------------------------------------------------
     def _snapshot(self) -> tuple[Window | None, list[Window]]:
@@ -134,20 +157,27 @@ class LineUi:
             out.append(entry)
         return out
 
-    def read(self, name: str, limit: int, allow_switch: bool) -> dict:
+    def _locate(self, name: str, allow_switch: bool, strict: bool) -> tuple[Window, Node, str]:
+        """(window, chat panel, source) for `name`. `strict` (sends) refuses any ambiguity."""
         main, others = self._snapshot()
-        for w in others:
-            panel = _chat_panel(w.root)
-            if panel_shows(panel, name):
-                return _messages(panel, limit, source="popped_out_window")
+        popped = [(w, _chat_panel(w.root)) for w in others]
+        popped = [(w, p) for w, p in popped if panel_shows(p, name)]
+        root = main.root if main is not None and main.root is not None else None
+        open_main = _chat_panel(root) if root is not None else None
+        if strict:
+            shown = len(popped) + (1 if panel_shows(open_main, name) else 0)
+            rows = _rows_or_none(root)
+            if shown > 1 or (rows is not None and _count_rows(rows, name) > 1):
+                raise LineError("ambiguous")
+        if popped:
+            return popped[0][0], popped[0][1], "popped_out_window"
 
         root = self._require_main_tree(main)
         panel = _chat_panel(root)
         if panel_shows(panel, name):
-            return _messages(panel, limit, source="main_window")
+            return main, panel, "main_window"
         if not allow_switch:
             raise LineError("switch_disabled")
-
         matches = [r for r in chat_rows(root) if parsing.row_matches(r.name, name)]
         if not matches:
             raise LineError("not_visible")
@@ -155,19 +185,228 @@ class LineUi:
             raise LineError("ambiguous")
         matches[0].invoke()
         deadline = time.monotonic() + self._switch_timeout
-        previous: dict | None = None
         while True:
             panel = _chat_panel(root)
             if panel_shows(panel, name):
-                # Require two identical reads so a message list that lags behind the
-                # header (still showing the previous chat) is never returned.
-                current = _messages(panel, limit, source="main_window_switched")
-                if current == previous:
-                    return current
-                previous = current
+                return main, panel, "main_window_switched"
             if time.monotonic() >= deadline:
                 raise LineError("switch_failed")
             time.sleep(0.15)
+
+    def read(self, name: str, limit: int, allow_switch: bool) -> dict:
+        _, panel, source = self._locate(name, allow_switch, strict=False)
+        if source != "main_window_switched":
+            return _messages(panel, limit, source=source)
+        # Require two identical reads so a message list that lags behind the header (still
+        # showing the previous chat) is never returned.
+        deadline = time.monotonic() + self._switch_timeout
+        previous = None
+        while True:
+            current = _messages(panel, limit, source=source)
+            if current == previous:
+                return current
+            previous = current
+            if time.monotonic() >= deadline:
+                raise LineError("switch_failed")
+            time.sleep(0.15)
+
+    def send(self, name: str, final: str, allow_switch: bool, abort: threading.Event) -> dict:
+        """Type `final` into the chat's input with posted messages and post Return.
+
+        See plan/002-m2-send.md. Every step reads back before the next. LINE must stay in
+        the background (so the user cannot be typing in it); the input must start empty.
+        """
+        self._require_background()
+        win, panel, source = self._locate(name, allow_switch, strict=True)
+        self._require_background()  # a switch must not have brought LINE forward
+        edit = input_edit(panel)
+        if edit.value() != "":
+            raise LineError("input_not_empty")
+        if source == "main_window_switched":  # a draft may load after the header
+            time.sleep(0.3)
+            if edit.value() != "":
+                raise LineError("input_not_empty")
+        before = message_names(panel)
+        job = _Job(win.info.hwnd, win, name, edit, final)
+        _check_abort(abort)
+        try:
+            self._type(job, abort)
+        except LineError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - e.g. PostMessage failed midway
+            log.error("send typing error: %s", type(exc).__name__)
+            self._fail(job, "input_rejected")
+        try:
+            self._poster.enter(job.hwnd)  # from here on the message may have been sent
+            return self._confirm(job, panel, before, source)
+        except LineError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - never invite a retry after Return
+            log.error("send confirm error: %s", type(exc).__name__)
+            raise LineError("send_unknown") from None
+
+    def _type(self, job: _Job, abort: threading.Event) -> None:
+        edit, final = job.edit, job.final
+        self._focus(job.hwnd, edit)
+        self._poster.chars(job.hwnd, final[0])
+        if not _wait_until(lambda: edit.value() == final[0], 1.0):
+            if edit.value() == "":
+                raise LineError("input_focus_failed")
+            self._fail(job, "input_rejected")
+        # In chunks, each read back: a bounded number of messages in LINE's queue at a time.
+        pos = 1
+        while pos < len(final):
+            chunk = final[pos : pos + TYPE_CHUNK]
+            pos += len(chunk)
+            self._poster.chars(job.hwnd, chunk)
+            typed = self._wait_typed(edit, final[:pos], len(chunk))
+            if abort.is_set():
+                self._fail(job, "send_unknown")
+            if typed != final[:pos]:
+                self._fail(job, "input_rejected")
+        # TOCTOU: the window must still show this chat, with exactly our text in its input,
+        # and LINE must still be in the background.
+        current = _chat_panel(job.win.root)
+        if not panel_shows(current, job.name):
+            self._fail(job, "switch_failed")
+        if input_edit(current).value() != final:
+            self._fail(job, "input_changed")
+        if self._line_in_foreground():
+            self._fail(job, "line_in_use")
+        if abort.is_set():
+            self._fail(job, "send_unknown")
+
+    def _confirm(self, job: _Job, panel: Node, before: list[str], source: str) -> dict:
+        edit, final = job.edit, job.final
+        _wait_until(lambda: edit.value() != final, 3.0)
+        value = edit.value()
+        if value == final:
+            self._fail(job, "send_failed")
+        if value.rstrip(_NEWLINES) == final:
+            self._fail(job, "send_key_not_enter")
+        if value != "":  # e.g. Return picked an AutoSuggest entry instead of sending
+            self._fail(job, "send_failed")
+        confirmed = _wait_until(lambda: _is_new_last(panel, before, final), 3.0)
+        return {"status": "sent" if confirmed else "unconfirmed", "source": source}
+
+    def _line_in_foreground(self) -> bool:
+        pids = {w.info.pid for w in self._windows()}
+        return self._foreground_pid() in pids
+
+    def _require_background(self) -> None:
+        if self._line_in_foreground():
+            raise LineError("line_in_use")
+
+    def _focus(self, hwnd: int, edit: Node) -> None:
+        left, top, right, bottom = edit.rect()
+        if right - left < 4 or bottom - top < 4:
+            raise LineError("ui_not_recognized")
+        self._poster.click(hwnd, left + min(20, (right - left) // 2), (top + bottom) // 2)
+
+    def _wait_typed(self, edit: Node, target: str, added: int) -> str:
+        """Wait until typing settles: the value equals `target`, or stops changing."""
+        deadline = time.monotonic() + 2.0 + 0.005 * added
+        last, stable = None, 0
+        while True:
+            value = edit.value()
+            if value == target or time.monotonic() >= deadline:
+                return value
+            stable = stable + 1 if value == last and len(value) >= len(target) else 0
+            if stable >= 3:
+                return value
+            last = value
+            time.sleep(0.05)
+
+    def _fail(self, job: _Job, code: str) -> NoReturn:
+        """Remove our text from the input, then raise `code`.
+
+        Only text that is ours (a prefix of `final`, or `final` plus a newline) is removed,
+        only while the window still shows this chat and LINE is in the background (else the
+        user may be typing). The caret goes to the end (posted End), then Backspaces in
+        batches, each read back; stop when a batch did not shrink the value. Anything left
+        is reported as input_changed (the user must check LINE).
+        """
+        edit, final = job.edit, job.final
+
+        def ours(v: str) -> bool:
+            return final.startswith(v) or v.rstrip(_NEWLINES) == final
+
+        try:
+            value = edit.value()
+            if (
+                value
+                and ours(value)
+                and panel_shows(_chat_panel(job.win.root), job.name)
+                and not self._line_in_foreground()
+            ):
+                self._poster.end(job.hwnd)
+                while value and ours(value):
+                    self._poster.backspace(job.hwnd, min(len(utf16_units(value)), 50))
+                    previous = value
+                    _wait_until(lambda p=previous: edit.value() != p, 1.0, step=0.02)
+                    value = edit.value()
+                    if len(value) >= len(previous):
+                        break
+            clean = edit.value() == ""
+        except Exception as exc:  # noqa: BLE001
+            log.error("send cleanup error: %s", type(exc).__name__)
+            clean = False
+        if not clean:
+            raise LineError("input_changed")
+        raise LineError(code)
+
+
+@dataclass(frozen=True)
+class _Job:
+    hwnd: int
+    win: Window
+    name: str
+    edit: Node
+    final: str
+
+
+def _check_abort(abort: threading.Event) -> None:
+    if abort.is_set():
+        raise LineError("send_unknown")
+
+
+def _wait_until(cond: Callable[[], bool], timeout: float, step: float = 0.05) -> bool:
+    deadline = time.monotonic() + timeout
+    while True:
+        if cond():
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(step)
+
+
+def _rows_or_none(root: Node | None) -> list[Node] | None:
+    if root is None:
+        return None
+    try:
+        return chat_rows(root)
+    except LineError:
+        return None  # chat list not showing: ambiguity cannot be checked there
+
+
+def _count_rows(rows: list[Node], name: str) -> int:
+    return sum(1 for r in rows if parsing.row_matches(r.name, name))
+
+
+def input_edit(panel: Node) -> Node:
+    box = find_first(panel, class_name="MessageInputPanel")
+    edit = box and find_first(box, control_type="Edit", class_name="AutoSuggestTextArea")
+    if edit is None:
+        raise LineError("ui_not_recognized")
+    return edit
+
+
+def _is_new_last(panel: Node, before: list[str], final: str) -> bool:
+    after = message_names(panel)
+    if not after or after == before:
+        return False
+    msgs = parsing.parse_messages(after[-1:])
+    return bool(msgs) and msgs[-1].text == final
 
 
 def _messages(panel: Node, limit: int, source: str) -> dict:
