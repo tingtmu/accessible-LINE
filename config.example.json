@@ -4,8 +4,8 @@
   "message_prefix": "",
   "max_length": 2000,
   "rate_limit": { "min_interval_sec": 5, "per_hour": 30 },
-  "read_opens_chat": true,
-  "switch_main_chat": true,
+  "read_opens_chat": false,
+  "switch_main_chat": false,
   "chats": [
     { "name": "Keep Memo", "read": true, "send": false }
   ],

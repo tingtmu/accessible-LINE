@@ -95,8 +95,16 @@ Sources are primary (qtbase/qtdeclarative `dev`, Microsoft Learn) unless marked 
   back exactly through ValuePattern.Value; 1000 chars settle in ~1.5-2 s. `WM_CHAR 0x0A` is
   dropped (no newline, no send). Posted Backspace cleared each probe. Foreground and
   clipboard unchanged.
-- Still to test: a non-Keep-Memo chat; popped-out windows; whether switching via row Invoke
-  brings LINE forward; AutoSuggest (`@`) in a group.
+- **Switching chats cannot be done in the background (2026-12-10).**
+  - UIA Invoke on a chat-list row switches the chat, but brings LINE to the foreground
+    (seen in the live smoke).
+  - A posted `WM_MOUSEMOVE` + `WM_LBUTTONDOWN/UP` at the row's centre (inside the list's
+    rect, client coords) does NOT switch the chat, and LINE comes to the foreground too.
+    This is LINE's reaction to a click on the list; a posted click on the input does not
+    do this.
+  - So only chats already open in the main window, or popped out, can be read or sent to
+    without touching the foreground.
+- Still to test: a non-Keep-Memo chat; popped-out windows; AutoSuggest (`@`) in a group.
 
 ## Prior art (send path)
 - No project found sends to a Qt messenger truly in the background.

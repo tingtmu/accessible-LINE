@@ -4,8 +4,10 @@ Status: **M0 (foundation), M1 (read) and M2 (send) done.** Windows only.
 
 ## Next
 - **M2 follow-ups**
-  - Live-verify sending to a popped-out chat window and to a chat reached by switching
-    (does row Invoke bring LINE to the front?), and AutoSuggest (`@` mentions) in a group.
+  - Live-verify reading and sending in a popped-out chat window, and AutoSuggest (`@`
+    mentions) in a group.
+  - Switching chats in the background is not possible (row Invoke and a posted row click both
+    bring LINE to the front), so it is off by default. Revisit only with a new mechanism.
   - Multi-line messages (a posted Return sends; Shift+Return cannot be posted).
 - **Popped-out chat windows**: confirm their window class with a live dump; add a fixture.
 - **zh-TW UI fixture**: one redacted dump with LINE set to 繁體中文; extend `parsing.py` if needed.

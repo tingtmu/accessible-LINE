@@ -40,8 +40,9 @@ class Settings(BaseModel):
     message_prefix: str = ""
     max_length: int = Field(2000, ge=1, le=10000)
     rate_limit: RateLimit = Field(default_factory=RateLimit)
-    read_opens_chat: bool = True
-    switch_main_chat: bool = True
+    # Off by default: switching chats (row Invoke) brings LINE to the foreground.
+    read_opens_chat: bool = False
+    switch_main_chat: bool = False
     chats: list[ChatRule] = Field(default_factory=list)
     # Filled by the server when an agent widens permissions; a human deletes
     # entries to acknowledge them. Agents cannot edit this list.

@@ -14,8 +14,8 @@ MESSAGES: dict[str, str] = {
     "ambiguous": "More than one LINE chat matches this name. Rename the chat or use a "
     "more specific allowlist name.",
     "switch_failed": "Could not switch LINE's main window to this chat.",
-    "switch_disabled": "The chat is not open, and opening it is disabled "
-    "(read_opens_chat / switch_main_chat in settings).",
+    "switch_disabled": "The chat is not open in LINE. Ask the user to pop it out into its own "
+    "window (or open it in LINE). Switching chats is off because it brings LINE to the front.",
     "line_not_running": "LINE Desktop is not running.",
     "line_minimized": "LINE's window is minimized. Restore it (it may stay behind other windows).",
     "line_hidden": "LINE's window is hidden (e.g. closed to the tray). Open LINE's window "

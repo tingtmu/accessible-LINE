@@ -5,8 +5,8 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-10)
-- M0, M1 (read) and M2 (send) are implemented. M2 is committed locally on `main`; check
-  `git status` / `git log origin/main..` for whether it was pushed.
+- M0, M1 (read) and M2 (send) are implemented and committed locally on `main`; check
+  `git log origin/main..` for whether they were pushed.
 - `send_message` posts a click, `WM_CHAR`s and Return to LINE's own window (`postinput.py`).
   Design and review outcomes: `plan/002-m2-send.md`. Live facts: `research/m2-send-options.md`.
 - Live smoke `scripts/smoke.py --send` passed on Keep Memo (status `sent`, foreground and
@@ -14,22 +14,20 @@ and keep it under 100 lines.
   findings are fixed.
 
 ## Found this session (important)
-- **`read_messages` switching (row Invoke) brings LINE to the foreground.** Verified in the
-  smoke: when another chat was open in the main window, the switch changed the foreground.
-  This is the user's "LINE jumps to front" report, and it breaks the background hard rule.
-  - Sends never switch (`switch_disabled`); the chat must be open in the main window or popped out.
-  - Fix for reads (next task): replace the row Invoke with a posted click on the row's UIA rect
-    (same mechanism as the input focus click), then verify the foreground stays unchanged.
-    Needs a live test that opens a non-Keep-Memo chat: ask the user first (it marks it read).
-- Sends refuse `line_in_use` while LINE is the foreground window, so the user's typing never
-  mixes with ours. Ask the user to click elsewhere before live tests.
+- **Switching chats cannot be done in the background.** UIA Invoke on a chat-list row
+  switches but brings LINE to the front. A posted click on the row does not switch, and also
+  brings LINE to the front (research/m2-send-options.md).
+- So `read_opens_chat` / `switch_main_chat` now default to `false`, and sends never switch.
+  Chats must be popped out (or LINE's 個別視窗 option) or already open in the main window.
+  Existing config files keep their saved values (the user's had both `true`).
+- Sends refuse `line_in_use` while LINE is the foreground window. Ask the user to click
+  elsewhere before live tests.
 
 ## Next
-1. Fix the read-switch foreground bug above (posted row click), with a live check.
-2. Then allow sends to switch again, behind the same foreground checks.
-3. Live-verify: popped-out chat send; AutoSuggest (`@`) in a group (Return may pick a
-   suggestion; the code then reports `send_failed` and cleans up only text that is ours).
-4. ROADMAP items: zh-TW fixture, group headers ` (N)`, structured MCP output.
+1. Live-verify reading and sending in a popped-out window (ask the user to pop out Keep Memo).
+2. Live-verify AutoSuggest (`@`) in a group (Return may pick a suggestion; the code then
+   reports `send_failed` and cleans up only text that is ours).
+3. ROADMAP items: zh-TW fixture, group headers ` (N)`, structured MCP output.
 
 ## Waiting on the user (optional)
 - Approve the `line` server in Claude Code if it is still "Pending approval".

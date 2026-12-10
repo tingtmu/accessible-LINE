@@ -29,10 +29,13 @@ Read (M1) and send (M2). See [ROADMAP.md](ROADMAP.md).
 | `update_settings(changes)` | Change settings (returns a diff; widening changes are flagged for your review) |
 | `set_chat_permission(chat_name, read, send, remove)` | Edit the allowlist |
 
-**Read receipts:** `read_messages` reads a popped-out chat window or the chat already open in
-LINE. Otherwise (if `read_opens_chat` and `switch_main_chat` are true) it opens the chat in
-LINE's main window, which **marks its messages as read** (the sender sees 已讀) and leaves that chat
-open. Set either option to `false` to prevent this.
+**Pop out the chats you use.** `read_messages` and `send_message` work on a chat that is popped
+out into its own window (drag it out of LINE, or set LINE's chat view option to 個別視窗 /
+separate windows) or already open in LINE's main window. Switching LINE to another chat
+cannot be done in the background: it brings LINE to the front. So switching is off by
+default. If you set both `read_opens_chat` and `switch_main_chat` to `true`, `read_messages`
+opens the chat in the main window, which brings LINE to the front, **marks its messages as
+read** (the sender sees 已讀) and leaves that chat open. Sending never switches.
 
 ## Sending
 A message you send is **real**: everyone in the chat sees it. Sending is off by default.

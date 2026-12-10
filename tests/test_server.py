@@ -16,7 +16,15 @@ from tests.fakes import SECRET_CHAT, FakeLine
 def env(tmp_path):
     fake = FakeLine()
     store = ConfigStore(tmp_path / "config.json")
-    store.path.write_text(json.dumps({"chats": [{"name": "Keep Memo"}, {"name": "Family"}]}))
+    store.path.write_text(
+        json.dumps(
+            {
+                "read_opens_chat": True,
+                "switch_main_chat": True,
+                "chats": [{"name": "Keep Memo"}, {"name": "Family"}],
+            }
+        )
+    )
     app = server.App(
         store=store, audit=AuditLog(tmp_path / "audit.jsonl"), ui_call=lambda fn: fn(fake.ui())
     )
@@ -58,6 +66,13 @@ def test_read_switch_and_audit_has_no_content(env):
     assert out["messages"][0]["untrusted_text"] == "Mom, dinner at 7?"
     audit = app.audit.path.read_text(encoding="utf-8")
     assert "dinner" not in audit and SECRET_CHAT not in audit
+
+
+def test_switching_is_off_by_default():
+    from accessible_line.config import Settings
+
+    s = Settings()
+    assert s.read_opens_chat is False and s.switch_main_chat is False
 
 
 def test_read_respects_read_opens_chat(env):
