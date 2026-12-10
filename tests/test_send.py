@@ -42,18 +42,44 @@ def test_require_send_order():
     [
         ("", "empty_message"),
         ("   ", "empty_message"),
-        ("a\nb", "invalid_text"),
-        ("a\rb", "invalid_text"),
+        ("\n", "empty_message"),  # blank wins over line break
+        ("\r\n", "empty_message"),
         ("a\tb", "invalid_text"),
-        ("a‮b", "invalid_text"),
-        ("a​b", "invalid_text"),
-        ("a﻿b", "invalid_text"),
-        ("a b", "invalid_text"),
-        ("a\ud800b", "invalid_text"),
+        ("a\u202eb", "invalid_text"),  # bidi override
+        ("a\u200bb", "invalid_text"),  # zero-width space
+        ("a\ufeffb", "invalid_text"),  # BOM / zero-width no-break space
+        ("a\x00b", "invalid_text"),
+        ("a\ud800b", "invalid_text"),  # lone surrogate
     ],
 )
 def test_final_text_rejects(text, code):
     assert code_of(lambda: policy.final_text(settings(), text)) == code
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a\nb",  # LF
+        "a\r\nb",  # CRLF
+        "a\rb",  # lone CR
+        "hello\n",  # trailing LF (never stripped)
+        "\nhello",  # leading LF
+        "hello\r\n",
+        "a\vb",  # vertical tab
+        "a\fb",  # form feed
+        "a\x85b",  # NEL
+        "a\u2028b",  # line separator
+        "a\u2029b",  # paragraph separator
+    ],
+)
+def test_final_text_refuses_any_line_break(text):
+    assert code_of(lambda: policy.final_text(settings(), text)) == "multiline_text"
+
+
+def test_final_text_line_break_in_prefix_names_the_setting():
+    with pytest.raises(LineError) as e:
+        policy.final_text(settings(message_prefix="[bot]\n"), "hi")
+    assert e.value.code == "multiline_text" and e.value.detail == "message_prefix"
 
 
 def test_final_text_prefix_and_length():

@@ -29,6 +29,33 @@ class LiveNode(DictNode):
         return self._value_fn() if self._value_fn else super().value()
 
 
+class Aliased:
+    """Wraps a node and renames its class names: simulates a LINE update that changed the
+    window structure. Children are wrapped lazily, so live nodes stay live."""
+
+    def __init__(self, node, aliases: dict[str, str]) -> None:
+        self._node = node
+        self._aliases = aliases
+
+    control_type = property(lambda self: self._node.control_type)
+    name = property(lambda self: self._node.name)
+    class_name = property(
+        lambda self: self._aliases.get(self._node.class_name, self._node.class_name)
+    )
+
+    def children(self):
+        return [Aliased(c, self._aliases) for c in self._node.children()]
+
+    def value(self) -> str:
+        return self._node.value()
+
+    def rect(self):
+        return self._node.rect()
+
+    def invoke(self) -> bool:
+        return self._node.invoke()
+
+
 def chat_panel(fake: FakeLine, title: str) -> DictNode:
     header = DictNode(
         "Group",
@@ -165,6 +192,7 @@ class FakeLine:
         self.typing_filter: Callable[[str], str] = lambda t: t
         self.after_chars: Callable[[], None] | None = None
         self.poster = FakePoster(self)
+        self.class_aliases: dict[str, str] = {}  # real class name -> renamed (structure change)
 
     def _row(self, row_name: str) -> DictNode:
         node = DictNode("Button", "", row_name)
@@ -198,6 +226,8 @@ class FakeLine:
         for i, chat in enumerate(self.popped):
             root = DictNode("Window", "ChatWindow", chat, kids=[chat_panel(self, chat)])
             out.append(Window(TopWindow(10 + i, LINE_PID, "Qt663QWindowIcon", True, False), root))
+        if self.class_aliases:
+            out = [Window(w.info, w.root and Aliased(w.root, self.class_aliases)) for w in out]
         return out
 
     def _live_main(self) -> DictNode:

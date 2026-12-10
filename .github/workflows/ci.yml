@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call: # reused by release.yml
 
 permissions:
   contents: read
@@ -25,3 +26,4 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest
       - run: uv run python scripts/privacy_check.py
+      - run: uv build --no-sources

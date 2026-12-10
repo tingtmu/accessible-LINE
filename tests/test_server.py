@@ -12,6 +12,12 @@ from accessible_line.config import ConfigStore
 from tests.fakes import SECRET_CHAT, FakeLine
 
 
+@pytest.fixture(autouse=True)
+def fixed_line_version(monkeypatch):
+    """Hermetic: never read the real LINE's version in unit tests."""
+    monkeypatch.setattr(server.winapi, "line_version", lambda: "26.6.0.4004")
+
+
 @pytest.fixture
 def env(tmp_path):
     fake = FakeLine()
@@ -42,6 +48,25 @@ def test_status(env):
     assert out["send_message_available"] is True
     assert out["sends_blocked_by_review"] is False
     assert out["next_send_allowed_in_sec"] == 0
+    assert out["line"]["version"] == "26.6.0.4004"
+    assert out["line"]["support"] == "supported" and out["line"]["warning"] is None
+
+
+def test_status_warns_on_untested_or_unknown_version(env, monkeypatch):
+    monkeypatch.setattr(server.winapi, "line_version", lambda: "27.1.0.1")
+    line = server.get_status()["line"]
+    assert line["running"] is True and line["support"] == "untested" and line["warning"]
+    monkeypatch.setattr(server.winapi, "line_version", lambda: None)
+    line = server.get_status()["line"]
+    assert line["support"] == "unknown" and line["version"] is None and line["warning"]
+
+
+def test_status_reports_unrecognized_layout(env):
+    fake, _app = env
+    from accessible_line.line_ui import MAIN_CLASS
+
+    fake.class_aliases = {MAIN_CLASS: "Renamed"}
+    assert server.get_status()["line"]["main_window"] == "unrecognized"
 
 
 def test_list_never_leaks_other_chats(env):
@@ -250,6 +275,19 @@ def test_send_message_refusals_never_log_other_names(send_env):
     assert fake.poster.log == []
 
 
+@pytest.mark.parametrize("dry_run", [False, True])
+@pytest.mark.parametrize("text", ["zq1\nzq2", "zq1\r\nzq2", "zq1\rzq2", "zq1zq2\n"])
+def test_send_message_refuses_multiline_before_any_ui(send_env, text, dry_run):
+    fake, app = send_env
+    with pytest.raises(ToolError) as e:
+        server.send_message("Keep Memo", text, dry_run=dry_run)
+    assert str(e.value).startswith("multiline_text")
+    assert fake.poster.log == [] and fake.sent == []  # nothing posted, nothing sent
+    events = audit_events(app)
+    assert [(x["event"], x["code"]) for x in events] == [("send_refused", "multiline_text")]
+    assert "zq1" not in app.audit.path.read_text(encoding="utf-8")  # text never logged
+
+
 def test_send_message_pending_review_after_self_grant(send_env):
     _, _app = send_env
     server.set_chat_permission("Family", read=True, send=True)
@@ -290,3 +328,10 @@ def test_send_message_never_switches_chats(send_env):
         server.send_message("Keep Memo", "hi")
     assert str(e.value).startswith("switch_disabled")
     assert fake.invoked == [] and fake.poster.log == []
+
+
+def test_status_has_no_version_block_when_line_is_not_running(env):
+    fake, _app = env
+    fake.windows = lambda: []
+    line = server.get_status()["line"]
+    assert line == {"running": False, "state": "line_not_running"}

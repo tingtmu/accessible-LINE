@@ -1,5 +1,5 @@
 [project]
-name = "accessible-line"
+name = "accessible-line-mcp"
 version = "0.1.0"
 description = "Background MCP server for LINE Desktop (Windows UI Automation) with a chat allowlist"
 readme = "README.md"
@@ -8,15 +8,36 @@ authors = [
 ]
 requires-python = ">=3.12"
 license = "MIT"
+license-files = ["LICENSE"]
 keywords = ["mcp", "line", "ui-automation", "accessibility", "windows"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Win32 (MS Windows)",
+    "Intended Audience :: Developers",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Communications :: Chat",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
 dependencies = [
     "mcp>=2.3,<3",
     "uiautomation>=2.0.29,<3",
 ]
 
+[project.urls]
+Homepage = "https://github.com/tingtmu/accessible-LINE"
+Source = "https://github.com/tingtmu/accessible-LINE"
+Issues = "https://github.com/tingtmu/accessible-LINE/issues"
+Changelog = "https://github.com/tingtmu/accessible-LINE/blob/main/CHANGELOG.md"
+
 [project.scripts]
 accessible-line-mcp = "accessible_line.server:main"
 accessible-line-inspect = "accessible_line.inspect_cli:main"
+
+[tool.uv.build-backend]
+module-name = "accessible_line"  # the distribution is accessible-line-mcp (the uvx name)
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]

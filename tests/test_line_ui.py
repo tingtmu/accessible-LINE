@@ -1,6 +1,9 @@
+import threading
+
 import pytest
 
 from accessible_line.errors import LineError
+from accessible_line.line_ui import MAIN_CLASS
 from tests.fakes import SECRET_CHAT, FakeLine
 
 
@@ -134,3 +137,122 @@ def test_prefix_collision_is_ambiguous_when_both_visible():
     fake.chats["Family, extended"] = ["x, 1:00 PM"]
     fake.rows.append("Family, extended, x, December 2, 2026")
     assert fake.ui().list_chats(["Family"])[0]["list_status"] == "ambiguous"
+
+
+# -- structure changes fail closed (a LINE update that renames classes) ---------------------
+
+
+def _expect_code(fn, code):
+    with pytest.raises(LineError) as e:
+        fn()
+    assert e.value.code == code
+    text = str(e.value)
+    assert SECRET_CHAT not in text and "Keep Memo" not in text and "Family" not in text
+
+
+def test_renamed_input_panel_refuses_send_and_posts_nothing():
+    fake = FakeLine()
+    fake.open_chat = "Keep Memo"
+    fake.class_aliases = {"MessageInputPanel": "MessageInputPanel2"}
+    _expect_code(
+        lambda: fake.ui().send("Keep Memo", "hi", False, threading.Event()), "ui_not_recognized"
+    )
+    assert fake.poster.log == [] and fake.sent == []
+
+
+def test_renamed_input_edit_refuses_send_and_posts_nothing():
+    fake = FakeLine()
+    fake.popped = ["Keep Memo"]
+    fake.class_aliases = {"AutoSuggestTextArea": "TextArea"}
+    _expect_code(
+        lambda: fake.ui().send("Keep Memo", "hi", False, threading.Event()), "ui_not_recognized"
+    )
+    assert fake.poster.log == [] and fake.sent == []
+
+
+def test_renamed_message_view_refuses_read():
+    fake = FakeLine()
+    fake.open_chat = "Keep Memo"
+    fake.class_aliases = {"ChatMessageView": "ChatMessageView2"}
+    _expect_code(lambda: fake.ui().read("Keep Memo", 5, False), "ui_not_recognized")
+
+
+def test_renamed_chat_panel_means_chat_not_shown_so_send_posts_nothing():
+    fake = FakeLine()
+    fake.open_chat = "Keep Memo"
+    fake.class_aliases = {"ChatMessagePanel": "ChatPanel2"}
+    # Misleading code, but safe: the chat is not recognized as shown, so nothing is posted.
+    _expect_code(
+        lambda: fake.ui().send("Keep Memo", "hi", False, threading.Event()), "switch_disabled"
+    )
+    assert fake.poster.log == [] and fake.sent == []
+
+
+def test_renamed_chat_list_panel():
+    fake = FakeLine()
+    fake.class_aliases = {"MainChatPanel": "MainPanel2"}
+    _expect_code(lambda: fake.ui().list_chats(["Keep Memo"]), "chat_list_unavailable")
+
+
+def test_renamed_main_window_class_is_unrecognized_not_hidden():
+    fake = FakeLine()
+    fake.class_aliases = {MAIN_CLASS: "AllInOneWindow2"}
+    _expect_code(lambda: fake.ui().list_chats(["Keep Memo"]), "ui_not_recognized")
+    _expect_code(lambda: fake.ui().read("Keep Memo", 5, True), "ui_not_recognized")
+    _expect_code(
+        lambda: fake.ui().send("Keep Memo", "hi", False, threading.Event()), "ui_not_recognized"
+    )
+    assert fake.poster.log == []
+    assert fake.ui().status() == {"running": True, "main_window": "unrecognized",
+                                  "popped_out_chat_windows": 0}  # fmt: skip
+
+
+def test_hidden_main_window_stays_hidden_not_unrecognized():
+    fake = FakeLine()
+    fake.visible = False
+    _expect_code(lambda: fake.ui().list_chats(["Keep Memo"]), "line_hidden")
+    assert fake.ui().status()["main_window"] == "hidden"
+
+
+def test_popped_out_chat_works_while_main_window_is_hidden():
+    fake = FakeLine()
+    fake.visible = False
+    fake.popped = ["Keep Memo"]
+    out = fake.ui().read("Keep Memo", 5, False)
+    assert out["source"] == "popped_out_window"
+    fake.ui().send("Keep Memo", "hi", False, threading.Event())
+    assert fake.sent == [("Keep Memo", "hi")]
+
+
+def test_renamed_main_window_with_open_chat_fails_closed():
+    """The main window under a changed class name must not pass as a popped-out chat."""
+    fake = FakeLine()
+    fake.open_chat = "Keep Memo"
+    fake.class_aliases = {MAIN_CLASS: "AllInOneWindow2"}
+    _expect_code(lambda: fake.ui().list_chats(["Keep Memo"]), "ui_not_recognized")
+    _expect_code(lambda: fake.ui().read("Keep Memo", 5, False), "ui_not_recognized")
+    _expect_code(
+        lambda: fake.ui().send("Keep Memo", "hi", False, threading.Event()), "ui_not_recognized"
+    )
+    assert fake.poster.log == [] and fake.sent == []
+    status = fake.ui().status()
+    assert status["main_window"] == "unrecognized" and status["popped_out_chat_windows"] == 0
+
+
+def test_renamed_main_window_does_not_skip_the_ambiguity_check():
+    fake = FakeLine()
+    fake.open_chat = "Keep Memo"
+    fake.rows.append("Keep Memo, a second chat with the same name, December 2, 2026")
+    fake.class_aliases = {MAIN_CLASS: "AllInOneWindow2"}
+    _expect_code(
+        lambda: fake.ui().send("Keep Memo", "hi", False, threading.Event()), "ui_not_recognized"
+    )
+    assert fake.poster.log == []
+
+
+def test_real_popout_is_still_a_popout_next_to_a_main_window():
+    fake = FakeLine()
+    fake.open_chat = "Family"
+    fake.popped = ["Keep Memo"]
+    assert fake.ui().status()["popped_out_chat_windows"] == 1
+    assert fake.ui().read("Keep Memo", 5, False)["source"] == "popped_out_window"

@@ -11,8 +11,52 @@ LINE_EXE = "line.exe"
 
 _user32 = ctypes.WinDLL("user32", use_last_error=True) if os.name == "nt" else None
 _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True) if os.name == "nt" else None
+_version_dll = ctypes.WinDLL("version", use_last_error=True) if os.name == "nt" else None
+
+if _kernel32 is not None:  # 64-bit safe: a HANDLE must not go through the default c_int
+    _kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    _kernel32.OpenProcess.restype = wintypes.HANDLE
+    _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    _kernel32.QueryFullProcessImageNameW.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, wintypes.PDWORD,
+    ]  # fmt: skip
+    _kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+if _version_dll is not None:
+    _version_dll.GetFileVersionInfoSizeW.argtypes = [wintypes.LPCWSTR, wintypes.LPDWORD]
+    _version_dll.GetFileVersionInfoSizeW.restype = wintypes.DWORD
+    _version_dll.GetFileVersionInfoW.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+    ]  # fmt: skip
+    _version_dll.GetFileVersionInfoW.restype = wintypes.BOOL
+    _version_dll.VerQueryValueW.argtypes = [
+        wintypes.LPCVOID, wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(wintypes.UINT),
+    ]  # fmt: skip
+    _version_dll.VerQueryValueW.restype = wintypes.BOOL
+
+_FIXED_FILE_INFO_SIGNATURE = 0xFEEF04BD
 
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+
+
+class _FixedFileInfo(ctypes.Structure):
+    """VS_FIXEDFILEINFO."""
+
+    _fields_ = [
+        ("signature", wintypes.DWORD),
+        ("struc_version", wintypes.DWORD),
+        ("file_version_ms", wintypes.DWORD),
+        ("file_version_ls", wintypes.DWORD),
+        ("product_version_ms", wintypes.DWORD),
+        ("product_version_ls", wintypes.DWORD),
+        ("file_flags_mask", wintypes.DWORD),
+        ("file_flags", wintypes.DWORD),
+        ("file_os", wintypes.DWORD),
+        ("file_type", wintypes.DWORD),
+        ("file_subtype", wintypes.DWORD),
+        ("file_date_ms", wintypes.DWORD),
+        ("file_date_ls", wintypes.DWORD),
+    ]
 
 
 @dataclass(frozen=True)
@@ -74,14 +118,42 @@ def line_top_windows() -> list[TopWindow]:
     return found
 
 
+def file_version(path: str) -> str | None:
+    """File version `a.b.c.d` from an executable's version resource (None if unreadable).
+    Read-only; the path is never logged (it contains the user name)."""
+    if _version_dll is None or not path:
+        return None
+    try:
+        ignored = wintypes.DWORD()
+        size = _version_dll.GetFileVersionInfoSizeW(path, ctypes.byref(ignored))
+        if not size:
+            return None
+        buf = ctypes.create_string_buffer(size)
+        if not _version_dll.GetFileVersionInfoW(path, 0, size, buf):
+            return None
+        ptr = ctypes.c_void_p()
+        length = wintypes.UINT()
+        if not _version_dll.VerQueryValueW(buf, "\\", ctypes.byref(ptr), ctypes.byref(length)):
+            return None
+        if not ptr.value or length.value < ctypes.sizeof(_FixedFileInfo):
+            return None
+        info = ctypes.cast(ptr, ctypes.POINTER(_FixedFileInfo)).contents
+        if info.signature != _FIXED_FILE_INFO_SIGNATURE:
+            return None
+        ms, ls = info.file_version_ms, info.file_version_ls
+        return f"{ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}"
+    except (OSError, ValueError):
+        return None
+
+
 def line_version() -> str | None:
-    """LINE version from the install folder name (…\\LINE\\bin\\<version>\\LINE.exe)."""
+    """File version of the running LINE.exe (e.g. `26.6.0.4004`), or None."""
     if _user32 is None:
         return None
     for w in line_top_windows():
-        path = _process_image(w.pid)
-        if path:
-            return os.path.basename(os.path.dirname(path)) or None
+        version = file_version(_process_image(w.pid))
+        if version:
+            return version
     return None
 
 

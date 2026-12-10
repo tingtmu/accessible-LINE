@@ -12,6 +12,9 @@ from .errors import LineError
 # Invisible format characters (category Cf: bidi controls, zero-width, soft hyphen...) can
 # disguise what a message says. U+200D (zero-width joiner) stays allowed: emoji need it.
 _ALLOWED_FORMAT = frozenset("\u200d")
+# Every line break: LF, CR, VT, FF, NEL, LS, PS. A posted Return sends the message, so a
+# multi-line text cannot be typed.
+_LINE_BREAKS = frozenset("\n\r\v\f\x85\u2028\u2029")
 
 
 def require_read(settings: Settings, chat_name: str) -> ChatRule:
@@ -33,16 +36,19 @@ def require_send(settings: Settings, chat_name: str) -> None:
 
 def final_text(settings: Settings, text: str) -> str:
     """The exact text to type: prefix + text, validated. Single line only (a posted Return
-    sends, and LINE drops a posted line feed)."""
+    sends, and LINE drops a posted line feed): any line break is `multiline_text`."""
     if not text.strip():
         raise LineError("empty_message")
+    if any(ch in _LINE_BREAKS for ch in settings.message_prefix):
+        raise LineError("multiline_text", "message_prefix")  # name the cause: it is a setting
+    if any(ch in _LINE_BREAKS for ch in text):  # a trailing line break counts: never stripped
+        raise LineError("multiline_text")
     final = settings.message_prefix + text
     for ch in final:
         cat = unicodedata.category(ch)
         bad_format = cat == "Cf" and ch not in _ALLOWED_FORMAT
         if cat in ("Cc", "Cs", "Zl", "Zp") or bad_format:
-            detail = "single line only" if ch in "\r\n\u2028\u2029" else None
-            raise LineError("invalid_text", detail)
+            raise LineError("invalid_text")
     if len(final) > settings.max_length:
         raise LineError("too_long", f"max_length {settings.max_length}")
     return final

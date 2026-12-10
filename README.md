@@ -49,7 +49,8 @@ To allow it, set `"send_enabled": true` and `"send": true` on the chat in `confi
   be the active window: if you are using LINE, the send is refused (`line_in_use`), so
   nothing mixes with your typing. The chat's message box must be empty: a draft is never
   touched (`input_not_empty`). The chat must already be open in LINE's main window or popped
-  out: sending never switches chats. One line only; no newlines.
+  out: sending never switches chats. One line only: any line break (even a trailing
+  one) is refused with `multiline_text` and nothing is typed, because a posted Return sends.
 - **Limits:** `max_length`, `rate_limit` (counted from the audit log, failed attempts
   included), and `message_prefix` (put in front of every message, e.g. `"[bot] "`).
   `dry_run_default: true` makes every send a dry run unless the agent passes
@@ -72,6 +73,21 @@ git clone https://github.com/tingtmu/accessible-LINE
 cd accessible-LINE
 uv sync
 ```
+
+It is not on PyPI yet; once released, `uvx accessible-line-mcp` will run it without a clone
+(see [docs/RELEASING.md](docs/RELEASING.md) and [CHANGELOG.md](CHANGELOG.md)).
+
+### Supported LINE versions
+Tested with LINE Desktop **26.6** (baseline build 26.6.0.4004). `get_status` shows
+`line.version` (read from `LINE.exe`'s file version) and `line.support`: `supported`,
+`untested` (another version, with a warning) or `unknown`. The version never blocks a tool.
+What keeps you safe is the layout check: LINE's windows are found by class names and
+structure, and a tool only acts on a window whose expected parts are all found. If they are
+not (for example after a LINE update) it **fails closed**: nothing is read or typed, and the
+error is usually `ui_not_recognized` or `chat_list_unavailable` (a changed chat panel can also
+show up as `switch_disabled` or `not_visible`). When the main window itself is not recognized,
+`get_status` shows `main_window: "unrecognized"`. Run `uv run accessible-line-inspect` and
+report the redacted dump in an issue.
 
 The first start creates `%APPDATA%\accessible-line\config.json` with nothing allowed. Add chats
 under the exact name LINE shows (e.g. `Keep Memo` or `Keep筆記`):

@@ -62,8 +62,10 @@ async def run(chat: str, show: bool, send: bool) -> int:
         "ACCESSIBLE_LINE_CONFIG": str(cfg),
         "ACCESSIBLE_LINE_AUDIT": str(TMP / "smoke-audit.jsonl"),
     }
+    # The interpreter running this script (the project venv): no second `uv run` sync, which
+    # fails on Windows while another MCP server holds the venv's entry-point .exe open.
     params = StdioServerParameters(
-        command="uv", args=["run", "--project", str(ROOT), "accessible-line-mcp"], env=env
+        command=sys.executable, args=["-m", "accessible_line.server"], env=env
     )
     failures = 0
     async with stdio_client(params) as (read, write), ClientSession(read, write) as session:

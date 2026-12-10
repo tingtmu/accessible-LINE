@@ -38,6 +38,16 @@ def _chat_panel(root: Node) -> Node | None:
     return find_first(root, class_name="ChatMessagePanel")
 
 
+def _is_popout(window: Window) -> bool:
+    """A window showing a chat that is not LINE's main window. A window that also holds the
+    chat list (`MainChatPanel`, main-window only) is the main window under a changed class
+    name: it must not pass as a chat window (fail closed, see `_layout_unrecognized`)."""
+    root = window.root
+    if root is None or _chat_panel(root) is None:
+        return False
+    return find_first(root, class_name="MainChatPanel", max_depth=4) is None
+
+
 def header_names(panel: Node) -> list[str]:
     """Names of Buttons in the chat header row (first child group of the panel)."""
     kids = panel.children()
@@ -108,9 +118,23 @@ class LineUi:
         return main, others
 
     @staticmethod
-    def _require_main_tree(main: Window | None) -> Node:
+    def _layout_unrecognized(others: list[Window]) -> bool:
+        """True if a visible, readable Qt window exists that is neither a chat window nor
+        LINE's known main window: the main window's layout changed (fail closed)."""
+        return any(
+            w.info.visible
+            and not w.info.iconic
+            and w.info.class_name.endswith("QWindowIcon")
+            and not _is_popout(w)
+            for w in others
+        )
+
+    @classmethod
+    def _require_main_tree(cls, main: Window | None, others: list[Window]) -> Node:
         if main is None:
-            raise LineError("line_hidden")
+            raise LineError(
+                "ui_not_recognized" if cls._layout_unrecognized(others) else "line_hidden"
+            )
         if main.info.iconic:
             raise LineError("line_minimized")
         if not main.info.visible or main.root is None:
@@ -122,21 +146,23 @@ class LineUi:
             main, others = self._snapshot()
         except LineError as exc:
             return {"running": False, "state": exc.code}
-        if main is None or not main.info.visible:
+        if main is None and self._layout_unrecognized(others):
+            state = "unrecognized"
+        elif main is None or not main.info.visible:
             state = "hidden"
         elif main.info.iconic:
             state = "minimized"
         else:
             state = "ok"
-        popouts = sum(1 for w in others if _chat_panel(w.root) is not None)
+        popouts = sum(1 for w in others if _is_popout(w))
         return {"running": True, "main_window": state, "popped_out_chat_windows": popouts}
 
     # -- tools --------------------------------------------------------------
     def list_chats(self, names: list[str]) -> list[dict]:
         main, others = self._snapshot()
-        root = self._require_main_tree(main)
+        root = self._require_main_tree(main, others)
         rows = [r.name for r in chat_rows(root)]
-        popped = [_chat_panel(w.root) for w in others]
+        popped = [_chat_panel(w.root) for w in others if _is_popout(w)]
         out = []
         for name in names:
             matches = [r for r in rows if parsing.row_matches(r, name)]
@@ -160,7 +186,7 @@ class LineUi:
     def _locate(self, name: str, allow_switch: bool, strict: bool) -> tuple[Window, Node, str]:
         """(window, chat panel, source) for `name`. `strict` (sends) refuses any ambiguity."""
         main, others = self._snapshot()
-        popped = [(w, _chat_panel(w.root)) for w in others]
+        popped = [(w, _chat_panel(w.root)) for w in others if _is_popout(w)]
         popped = [(w, p) for w, p in popped if panel_shows(p, name)]
         root = main.root if main is not None and main.root is not None else None
         open_main = _chat_panel(root) if root is not None else None
@@ -172,7 +198,7 @@ class LineUi:
         if popped:
             return popped[0][0], popped[0][1], "popped_out_window"
 
-        root = self._require_main_tree(main)
+        root = self._require_main_tree(main, others)
         panel = _chat_panel(root)
         if panel_shows(panel, name):
             return main, panel, "main_window"

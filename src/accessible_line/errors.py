@@ -32,6 +32,8 @@ MESSAGES: dict[str, str] = {
     "listed under agent_changes_to_review in config.json (and deletes them).",
     "empty_message": "The message text is empty.",
     "invalid_text": "The message text contains characters that cannot be sent.",
+    "multiline_text": "The message has more than one line. LINE's Return key sends, and a line "
+    "break cannot be posted. Send one line per message.",
     "too_long": "The message (with message_prefix) is longer than max_length.",
     "rate_limited": "Send rate limit reached (rate_limit in config.json).",
     "line_in_use": "LINE is the active window (the user may be using it), so nothing was "

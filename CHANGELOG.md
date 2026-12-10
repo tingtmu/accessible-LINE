@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+- First feature set (never published before): M0 foundation, M1 read (`list_allowed_chats`,
+  `read_messages`) and M2 send (`send_message`) over UI Automation and `PostMessage`, with an
+  allowlist, audit log, rate limit and review gate.
+- `get_status` reports the LINE version (read from `LINE.exe`'s file version), whether it
+  is within the tested series (`supported` / `untested` / `unknown`) and a warning when it
+  is not. The version never blocks anything: structural checks fail closed.
+- Release tooling: `CHANGELOG.md`, `docs/RELEASING.md`, a tag-triggered release workflow
+  (PyPI trusted publishing) and a `uv build` check in CI.
+- Package metadata: classifiers, project URLs and license file.
+
+### Changed
+- `send_message` refuses any line break (LF, CR, CRLF, VT, FF, NEL, U+2028/2029, including a
+  trailing one, or one in `message_prefix`) with the new error code `multiline_text`
+  (it was `invalid_text`). Nothing is posted to LINE.
+- If LINE's main window is visible but its layout is not recognized, tools now fail with
+  `ui_not_recognized` (it was reported as `line_hidden`), and `get_status` shows
+  `main_window: "unrecognized"`.
+- The PyPI distribution is named `accessible-line-mcp` (it was `accessible-line`) so that
+  `uvx accessible-line-mcp` works. The import package and the command names are unchanged.
+  Run `uv sync` again after pulling this change (close any running MCP server first: Windows
+  cannot replace its `.exe`).
+
