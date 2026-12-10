@@ -141,8 +141,15 @@ startup_timeout_sec = 30
   only that other chat's row is visible, `list_allowed_chats` may show its preview, and
   `read_messages` may open it before the exact header check refuses it (`switch_failed`).
   Avoid allowlisting names that are a prefix of another chat's name followed by a comma.
-- Chat headers must match the allowlisted name exactly. Group chats whose header adds a
-  member count are not supported yet (see ROADMAP).
+- **Group chats** are opt-in: set `"group": true` on the chat's entry in `config.json` (the
+  agent cannot set it; `set_chat_permission` keeps it). LINE's group header reads
+  `<name>, <N people>`, so a group entry matches only a **popped-out** chat window whose
+  title is exactly the chat name and whose header carries that member count (a contact named
+  `Family, 4 people` has the full name as its title and is refused). A group in LINE's main
+  window is refused (`group_not_popped_out`). Entries without `group` keep exact matching.
+  A chat is identified by its name: another group renamed to the same name would also match.
+- Mentions are not supported: a message with `@` (or `＠`) sent to a group is refused
+  (`mention_text`), because LINE's mention suggestions could change what Return sends.
 
 ## Development
 See [AGENTS.md](AGENTS.md). `uv run accessible-line-inspect` prints a shape-redacted dump of

@@ -56,7 +56,10 @@ def test_diff_and_widening():
     )
     d = diff(before, after)
     assert d["send_enabled"] == {"before": False, "after": True}
-    assert d["chats[A]"] == {"before": None, "after": {"read": True, "send": False}}
+    assert d["chats[A]"] == {
+        "before": None,
+        "after": {"read": True, "send": False, "group": False},
+    }
     widened = policy.widening_changes(d)
     assert "send_enabled enabled" in widened
     assert "chats[A] read granted" in widened
@@ -70,3 +73,9 @@ def test_require_read():
         with pytest.raises(LineError) as e:
             policy.require_read(s, name)
         assert e.value.code == "not_allowed"
+
+
+def test_granting_group_is_a_widening_change():
+    before = Settings(chats=[{"name": "A"}])
+    after = Settings(chats=[{"name": "A", "group": True}])
+    assert policy.widening_changes(diff(before, after)) == ["chats[A] group granted"]

@@ -66,3 +66,27 @@ def test_shape_redacts_content_keeps_format():
     assert shape("Mom, dinner at 7?, 9:05 PM") == "aaa, aaaaaa aa 9?, 9:99 PM"
     assert shape("晚餐 😀 昨天") == "字字 * 昨天"
     assert shape("PMS") == "aaa"  # tokens only kept on word boundaries
+
+
+def test_header_member_token_group_suffix_candidates():
+    assert parsing.header_member_token("Family, 4 people", "Family") == "4 people"
+    assert parsing.header_member_token("Family, 1 person", "Family") == "1 person"
+    assert parsing.header_member_token("Family", "Family") is None
+    assert parsing.header_member_token("Family, hi", "Family") is None
+    assert parsing.header_member_token("Family, 4 people, 2", "Family") is None
+    assert parsing.header_member_token("Family (4)", "Family") is None
+    assert parsing.header_member_token("Familyx, 4 people", "Family") is None
+
+
+def test_parse_row_single_person_is_not_a_preview():
+    assert parsing.parse_row("Solo Group, 1 person", "Solo Group").preview is None
+
+
+def test_zh_tw_group_header_row_and_messages_match_live_shapes():
+    """Shapes seen in a live LINE 26.6 dump with the UI in 繁體中文 (names invented)."""
+    assert parsing.header_member_token("家人群, 4人", "家人群") == "4人"
+    info = parsing.parse_row("家人群, 3, 4人, 晚餐吃什麼, 2026年12月7日", "家人群")
+    assert (info.unread, info.preview) == (3, "晚餐吃什麼")
+    assert parsing.parse_row("家人群, 1人", "家人群").preview is None
+    msgs = parsing.parse_messages(["2026年12月10日", "你好, 下午 9:05"])
+    assert (msgs[0].text, msgs[0].time, msgs[0].date) == ("你好", "下午 9:05", "2026年12月10日")

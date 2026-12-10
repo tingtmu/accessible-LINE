@@ -31,6 +31,9 @@ class ChatRule(BaseModel):
     name: str = Field(min_length=1)
     read: bool = True
     send: bool = False
+    # A group chat (header "<name>, <N people>"): only a popped-out window titled exactly
+    # `name` matches, and `@` is refused. Human-edited: set_chat_permission keeps it.
+    group: bool = False
 
 
 class Settings(BaseModel):
@@ -184,6 +187,6 @@ def diff(before: Settings, after: Settings) -> dict[str, dict]:
     ac = {c["name"]: c for c in a["chats"]}
     for name in sorted(set(bc) | set(ac)):
         if bc.get(name) != ac.get(name):
-            strip = lambda c: None if c is None else {"read": c["read"], "send": c["send"]}  # noqa: E731
+            strip = lambda c: None if c is None else {k: c[k] for k in ("read", "send", "group")}  # noqa: E731
             out[f"chats[{name}]"] = {"before": strip(bc.get(name)), "after": strip(ac.get(name))}
     return out

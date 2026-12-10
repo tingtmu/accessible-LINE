@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-10
+
 ### Added
 - First feature set (never published before): M0 foundation, M1 read (`list_allowed_chats`,
   `read_messages`) and M2 send (`send_message`) over UI Automation and `PostMessage`, with an
@@ -15,6 +17,13 @@ All notable changes to this project are documented here. The format follows
   is not. The version never blocks anything: structural checks fail closed.
 - Release tooling: `CHANGELOG.md`, `docs/RELEASING.md`, a tag-triggered release workflow
   (PyPI trusted publishing) and a `uv build` check in CI.
+- Group chats can be read and sent to when the chat's config entry has `"group": true`. LINE's
+  group header is `<name>, <N people>` (zh-TW `N人`); a group entry matches only a popped-out
+  window titled exactly the chat name (new code `group_not_popped_out` otherwise). Entries
+  without `group` keep exact header matching, so a renamed group cannot pass as a contact.
+- `send_message` refuses `@` / `＠` in a group chat with the new code `mention_text` (mention
+  suggestions are unverified).
+- `scripts/smoke.py --group` for a group chat.
 - Package metadata: classifiers, project URLs and license file.
 
 ### Changed

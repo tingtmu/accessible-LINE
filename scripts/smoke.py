@@ -1,6 +1,6 @@
 """Live end-to-end smoke test over real MCP stdio against a running LINE Desktop.
 
-Usage:  uv run python scripts/smoke.py [--chat "Keep Memo"] [--show] [--send]
+Usage:  uv run python scripts/smoke.py [--chat "Keep Memo"] [--group] [--show] [--send]
 
 - Starts `accessible-line-mcp` as an MCP stdio server with a throwaway config in
   .tmp/ that allowlists only --chat (default: Keep Memo, your private self-chat).
@@ -51,11 +51,16 @@ def redact(obj, show: bool):
     return obj
 
 
-async def run(chat: str, show: bool, send: bool) -> int:
+async def run(chat: str, show: bool, send: bool, group: bool) -> int:
     TMP.mkdir(exist_ok=True)
     cfg = TMP / "smoke-config.json"
     cfg.write_text(
-        json.dumps({"send_enabled": True, "chats": [{"name": chat, "read": True, "send": True}]})
+        json.dumps(
+            {
+                "send_enabled": True,
+                "chats": [{"name": chat, "read": True, "send": True, "group": group}],
+            }
+        )
     )
     env = {
         **os.environ,
@@ -133,10 +138,11 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--chat", default="Keep Memo")
     ap.add_argument("--show", action="store_true", help="print real text (local terminal only)")
+    ap.add_argument("--group", action="store_true", help="--chat is a group (popped-out window)")
     ap.add_argument("--send", action="store_true", help="send one REAL message to --chat")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    return asyncio.run(run(args.chat, args.show, args.send))
+    return asyncio.run(run(args.chat, args.show, args.send, args.group))
 
 
 if __name__ == "__main__":

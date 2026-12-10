@@ -74,7 +74,7 @@ def test_list_never_leaks_other_chats(env):
     text = json.dumps(out)
     assert SECRET_CHAT not in text and "secret plans" not in text
     assert {c["name"] for c in out["chats"]} == {"Keep Memo", "Family"}
-    assert out["chats"][1]["permissions"] == {"read": True, "send": False}
+    assert out["chats"][1]["permissions"] == {"read": True, "send": False, "group": False}
 
 
 def test_read_not_allowed(env):
@@ -147,6 +147,7 @@ def test_set_chat_permission_add_and_remove(env):
     assert "warning" in out and out["diff"]["chats[New Chat]"]["after"] == {
         "read": True,
         "send": False,
+        "group": False,
     }
     out = server.set_chat_permission("New Chat", remove=True)
     assert "warning" not in out
@@ -335,3 +336,59 @@ def test_status_has_no_version_block_when_line_is_not_running(env):
     fake.windows = lambda: []
     line = server.get_status()["line"]
     assert line == {"running": False, "state": "line_not_running"}
+
+
+def test_set_chat_permission_keeps_the_group_flag(env):
+    _, app = env
+    data = json.loads(app.store.path.read_text())
+    data["chats"] = [{"name": "Family", "group": True}]
+    app.store.path.write_text(json.dumps(data))
+    out = server.set_chat_permission("Family", read=True, send=True)
+    assert out["settings"]["chats"][0]["group"] is True
+
+
+def test_read_passes_the_group_flag_to_the_ui(env):
+    fake, app = env
+    fake.groups = {"Family": "4 people"}
+    fake.popped = ["Family"]
+    data = json.loads(app.store.path.read_text())
+    data["chats"] = [{"name": "Family", "group": True}]
+    app.store.path.write_text(json.dumps(data))
+    assert server.read_messages("Family")["source"] == "popped_out_window"
+    data["chats"] = [{"name": "Family"}]  # as a 1:1 entry the same window must not match
+    app.store.path.write_text(json.dumps(data))
+    with pytest.raises(ToolError):
+        server.read_messages("Family")
+
+
+@pytest.fixture
+def group_env(env):
+    fake, app = env
+    fake.groups = {"Family": "4 people"}
+    fake.popped = ["Family"]
+    app.store.path.write_text(
+        json.dumps(
+            {
+                "send_enabled": True,
+                "chats": [{"name": "Family", "read": True, "send": True, "group": True}],
+            }
+        )
+    )
+    return fake, app
+
+
+def test_group_send_works_and_mention_is_refused_even_as_a_dry_run(group_env):
+    fake, _app = group_env
+    assert server.send_message("Family", "hi all")["status"] == "sent"
+    for dry_run in (True, False):
+        with pytest.raises(ToolError) as e:
+            server.send_message("Family", "hi @Mom", dry_run=dry_run)
+        assert str(e.value).startswith("mention_text")
+    assert fake.sent == [("Family", "hi all")]
+
+
+def test_removing_and_readding_a_group_entry_drops_the_flag_and_is_flagged(group_env):
+    server.set_chat_permission("Family", remove=True)
+    out = server.set_chat_permission("Family", read=True, send=True)
+    assert out["settings"]["chats"][0]["group"] is False
+    assert "warning" in out

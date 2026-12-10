@@ -16,6 +16,7 @@ from typing import NoReturn
 from . import parsing
 from .errors import LineError
 from .nodes import Node, find_first
+from .policy import MENTION_CHARS
 from .postinput import Poster, utf16_units
 from .winapi import TopWindow, foreground_pid
 
@@ -56,10 +57,32 @@ def header_names(panel: Node) -> list[str]:
     return [c.name for c in kids[0].children() if c.control_type == "Button" and c.name]
 
 
-def panel_shows(panel: Node | None, chat_name: str) -> bool:
-    return panel is not None and any(
-        parsing.header_matches(n, chat_name) for n in header_names(panel)
-    )
+def header_token(panel: Node | None, chat_name: str) -> str | None:
+    """How the panel's header names `chat_name`: "" exact (1:1), a member token for a group
+    header ("<name>, 3 people"), None if it does not."""
+    if panel is None:
+        return None
+    names = header_names(panel)
+    if any(parsing.header_matches(n, chat_name) for n in names):
+        return ""
+    return next((t for n in names if (t := parsing.header_member_token(n, chat_name))), None)
+
+
+def shows_chat(root: Node | None, panel: Node | None, chat_name: str, group: bool) -> bool:
+    """Does this window show the allowlisted chat `chat_name`?
+
+    A 1:1 entry needs the exact header. A group entry (`group: true` in the config) needs a
+    popped-out window whose title is exactly `chat_name` AND whose header is
+    "<chat_name>, <member count>". The title is what tells a group from a contact named
+    "Family, 4 people" (that window's title is the full name); the chat list cannot, it is
+    virtualized. The main window's title is "LINE", so groups are popped-out only.
+    """
+    if root is None or panel is None:
+        return False
+    token = header_token(panel, chat_name)
+    if not group:
+        return token == ""
+    return bool(token) and root.class_name != MAIN_CLASS and root.name == chat_name
 
 
 def message_names(panel: Node) -> list[str]:
@@ -158,18 +181,18 @@ class LineUi:
         return {"running": True, "main_window": state, "popped_out_chat_windows": popouts}
 
     # -- tools --------------------------------------------------------------
-    def list_chats(self, names: list[str]) -> list[dict]:
+    def list_chats(self, names: list[str], groups: frozenset[str] = frozenset()) -> list[dict]:
         main, others = self._snapshot()
         root = self._require_main_tree(main, others)
         rows = [r.name for r in chat_rows(root)]
-        popped = [_chat_panel(w.root) for w in others if _is_popout(w)]
+        popped = [(w.root, _chat_panel(w.root)) for w in others if _is_popout(w)]
         out = []
         for name in names:
             matches = [r for r in rows if parsing.row_matches(r, name)]
             entry: dict = {
                 "name": name,
-                "popped_out": any(panel_shows(p, name) for p in popped),
-                "open_in_main": panel_shows(_chat_panel(root), name),
+                "popped_out": any(shows_chat(r, p, name, name in groups) for r, p in popped),
+                "open_in_main": shows_chat(root, _chat_panel(root), name, name in groups),
             }
             if len(matches) > 1:
                 entry["list_status"] = "ambiguous"
@@ -183,24 +206,28 @@ class LineUi:
             out.append(entry)
         return out
 
-    def _locate(self, name: str, allow_switch: bool, strict: bool) -> tuple[Window, Node, str]:
+    def _locate(
+        self, name: str, allow_switch: bool, strict: bool, group: bool
+    ) -> tuple[Window, Node, str]:
         """(window, chat panel, source) for `name`. `strict` (sends) refuses any ambiguity."""
         main, others = self._snapshot()
         popped = [(w, _chat_panel(w.root)) for w in others if _is_popout(w)]
-        popped = [(w, p) for w, p in popped if panel_shows(p, name)]
+        popped = [(w, p) for w, p in popped if shows_chat(w.root, p, name, group)]
         root = main.root if main is not None and main.root is not None else None
         open_main = _chat_panel(root) if root is not None else None
         if strict:
-            shown = len(popped) + (1 if panel_shows(open_main, name) else 0)
+            shown = len(popped) + (1 if shows_chat(root, open_main, name, group) else 0)
             rows = _rows_or_none(root)
             if shown > 1 or (rows is not None and _count_rows(rows, name) > 1):
                 raise LineError("ambiguous")
         if popped:
             return popped[0][0], popped[0][1], "popped_out_window"
+        if group:
+            raise LineError("group_not_popped_out")
 
         root = self._require_main_tree(main, others)
         panel = _chat_panel(root)
-        if panel_shows(panel, name):
+        if shows_chat(root, panel, name, False):
             return main, panel, "main_window"
         if not allow_switch:
             raise LineError("switch_disabled")
@@ -213,14 +240,14 @@ class LineUi:
         deadline = time.monotonic() + self._switch_timeout
         while True:
             panel = _chat_panel(root)
-            if panel_shows(panel, name):
+            if shows_chat(root, panel, name, False):
                 return main, panel, "main_window_switched"
             if time.monotonic() >= deadline:
                 raise LineError("switch_failed")
             time.sleep(0.15)
 
-    def read(self, name: str, limit: int, allow_switch: bool) -> dict:
-        _, panel, source = self._locate(name, allow_switch, strict=False)
+    def read(self, name: str, limit: int, allow_switch: bool, group: bool = False) -> dict:
+        _, panel, source = self._locate(name, allow_switch, strict=False, group=group)
         if source != "main_window_switched":
             return _messages(panel, limit, source=source)
         # Require two identical reads so a message list that lags behind the header (still
@@ -236,14 +263,25 @@ class LineUi:
                 raise LineError("switch_failed")
             time.sleep(0.15)
 
-    def send(self, name: str, final: str, allow_switch: bool, abort: threading.Event) -> dict:
+    def send(
+        self,
+        name: str,
+        final: str,
+        allow_switch: bool,
+        abort: threading.Event,
+        group: bool = False,
+    ) -> dict:
         """Type `final` into the chat's input with posted messages and post Return.
 
         See plan/002-m2-send.md. Every step reads back before the next. LINE must stay in
         the background (so the user cannot be typing in it); the input must start empty.
         """
+        if group and any(c in final for c in MENTION_CHARS):
+            # In a group, "@" opens LINE's mention suggestions and Return may pick one instead
+            # of sending (not verified live: refuse rather than risk a changed message).
+            raise LineError("mention_text")
         self._require_background()
-        win, panel, source = self._locate(name, allow_switch, strict=True)
+        win, panel, source = self._locate(name, allow_switch, strict=True, group=group)
         self._require_background()  # a switch must not have brought LINE forward
         edit = input_edit(panel)
         if edit.value() != "":
@@ -253,7 +291,7 @@ class LineUi:
             if edit.value() != "":
                 raise LineError("input_not_empty")
         before = message_names(panel)
-        job = _Job(win.info.hwnd, win, name, edit, final)
+        job = _Job(win.info.hwnd, win, name, edit, final, group)
         _check_abort(abort)
         try:
             self._type(job, abort)
@@ -293,7 +331,7 @@ class LineUi:
         # TOCTOU: the window must still show this chat, with exactly our text in its input,
         # and LINE must still be in the background.
         current = _chat_panel(job.win.root)
-        if not panel_shows(current, job.name):
+        if not shows_chat(job.win.root, current, job.name, job.group):
             self._fail(job, "switch_failed")
         if input_edit(current).value() != final:
             self._fail(job, "input_changed")
@@ -362,7 +400,7 @@ class LineUi:
             if (
                 value
                 and ours(value)
-                and panel_shows(_chat_panel(job.win.root), job.name)
+                and shows_chat(job.win.root, _chat_panel(job.win.root), job.name, job.group)
                 and not self._line_in_foreground()
             ):
                 self._poster.end(job.hwnd)
@@ -389,6 +427,7 @@ class _Job:
     name: str
     edit: Node
     final: str
+    group: bool
 
 
 def _check_abort(abort: threading.Event) -> None:

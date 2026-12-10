@@ -3,7 +3,8 @@
 Observed formats (LINE 26.6, English UI; see research/line-uia-tree.md):
 - chat-list row Name:  "<chat name>, [<unread>,] [<N members>,] [<preview>,] <date>"
 - message item Name:   "<body>, <h:mm AM|PM>"  or a date separator "<Month d, yyyy>"
-- chat header Button:  "<chat name>" or "<chat name> (<member count>)"
+- chat header Button:  "<chat name>" (1:1) or "<chat name>, <N person|N people>" (group;
+  live, 2026-12-10). The member token is the same one the chat-list row carries.
 
 Parsing never decides *which* chat is which beyond exact-prefix matching
 against allowlisted names.
@@ -55,10 +56,26 @@ def row_matches(row_name: str, chat_name: str) -> bool:
     return row_name == chat_name or row_name.startswith(chat_name + ", ")
 
 
+# Member-count token of group chats, as shown in the header and the chat-list row.
+_MEMBER_TOKEN = re.compile(r"\d+ (?:person|people|members?)|\d+ ?(?:人|位成員|名成員)|成員 ?\d+")
+
+
 def header_matches(header_name: str, chat_name: str) -> bool:
-    # Exact only. A " (N)" member-count suffix is not accepted until confirmed live:
-    # it would also match a different chat literally named e.g. "Trip (2025)".
+    """Exact header match (1:1 chats)."""
     return header_name == chat_name
+
+
+def header_member_token(header_name: str, chat_name: str) -> str | None:
+    """The member token if `header_name` is `"<chat_name>, <token>"` (a group header).
+
+    Only a *candidate*: a contact can be named "Family, 4 people". `line_ui.shows_chat` also
+    checks the window title.
+    """
+    prefix = chat_name + ", "
+    if not header_name.startswith(prefix):
+        return None
+    token = header_name[len(prefix) :]
+    return token if _MEMBER_TOKEN.fullmatch(token) else None
 
 
 @dataclass(frozen=True)
@@ -77,7 +94,7 @@ def parse_row(row_name: str, chat_name: str) -> RowInfo:
         rest = tail if sep else ""
     # Drop a "<N> members"-style token (any language) right after the name/unread.
     head, sep, tail = rest.partition(", ")
-    if re.fullmatch(r"\d+ (?:members?|people)|\d+ ?(?:人|位成員|名成員)|成員 ?\d+", head):
+    if _MEMBER_TOKEN.fullmatch(head):
         rest = tail if sep else ""
     m = _ROW_DATE_SUFFIX.match(", " + rest)
     if m:

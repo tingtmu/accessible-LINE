@@ -1,18 +1,21 @@
 # Roadmap
 
-Status: **M0 (foundation), M1 (read) and M2 (send) done.** Windows only. Current version 0.1.0.
+Status: **M0 (foundation), M1 (read) and M2 (send) done.** Windows only. Current version 1.0.0 (prepared; tag and publish pending).
 
 ## 1.0 (stable release)
 Must all be done before tagging 1.0. Order is a suggestion; items marked (user) need the user's
 LINE or accounts.
 
-1. [ ] **Live-verify AutoSuggest (`@` mentions) in a group** (user: LINE must be in the
-   background). Return may pick a suggestion; either verify the behaviour or detect it and
-   refuse with a fixed error code.
-2. [ ] **zh-TW UI fixture**: one redacted dump with LINE set to 繁體中文 (user); extend
-   `parsing.py` if needed.
-3. [ ] **Group chat headers**: confirm whether they show ` (N)` and match it safely
-   (N must equal the member count in the chat-list row).
+1. [x] **AutoSuggest (`@` mentions) in a group**: not verifiable with the one-member test
+   group, so detect and refuse: `@` or `＠` in a group chat is refused with `mention_text`
+   before anything is typed. Live verification of mentions moves to 1.x.
+2. [x] **zh-TW UI fixture**: live dump with LINE in 繁體中文 (2026-12-10): structure is
+   identical (class-based lookup unaffected); group header/row `<name>, 1人`, messages
+   `<body>, 下午 9:05`, date `2026年12月10日`. `parsing.py` already handled these; synthetic
+   test added. The live smoke (read + real send in a popped-out group) passed in zh-TW.
+3. [x] **Group chat headers**: live finding: the header is `"<name>, <N people>"`, not
+   `" (N)"`. Groups are opt-in (`"group": true`) and popped-out only: the window title must be
+   the bare name (a contact named like the suffix is refused); `plan/004-group-headers.md`.
 4. [x] **Popped-out chat windows**: live dump confirmed root class `ChatWindow` (Win32 class
    `Qt663QWindowIcon`); synthetic fixture `popout_root` and tests added. Detection is
    structural, not by class name.

@@ -14,6 +14,7 @@ from .errors import LineError
 _ALLOWED_FORMAT = frozenset("\u200d")
 # Every line break: LF, CR, VT, FF, NEL, LS, PS. A posted Return sends the message, so a
 # multi-line text cannot be typed.
+MENTION_CHARS = "@\uff20"  # ASCII and full-width (CJK IMEs) at sign
 _LINE_BREAKS = frozenset("\n\r\v\f\x85\u2028\u2029")
 
 
@@ -54,6 +55,13 @@ def final_text(settings: Settings, text: str) -> str:
     return final
 
 
+def require_no_mention(final: str, group: bool) -> None:
+    """In a group, "@" opens LINE's mention suggestions and Return may pick one instead of
+    sending (unverified live): refuse. Also checked in `LineUi.send` as a second guard."""
+    if group and any(c in final for c in MENTION_CHARS):
+        raise LineError("mention_text")
+
+
 def send_wait_seconds(settings: Settings, send_times: list[datetime], now: datetime) -> int:
     """Seconds until the rate limit allows a send (0 = now). `send_times`: last hour's sends."""
     rl = settings.rate_limit
@@ -78,10 +86,10 @@ def widening_changes(changes: dict[str, dict]) -> list[str]:
     for key, ch in changes.items():
         before, after = ch["before"], ch["after"]
         if key.startswith("chats["):
-            b = before or {"read": False, "send": False}
-            a = after or {"read": False, "send": False}
-            for perm in ("read", "send"):
-                if a[perm] and not b[perm]:
+            b = before or {"read": False, "send": False, "group": False}
+            a = after or {"read": False, "send": False, "group": False}
+            for perm in ("read", "send", "group"):
+                if a.get(perm) and not b.get(perm):
                     out.append(f"{key} {perm} granted")
         elif key in ("send_enabled", "read_opens_chat", "switch_main_chat"):
             if after and not before:

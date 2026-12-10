@@ -37,8 +37,10 @@ Window AllInOneWindow
   previews may themselves contain ", ".
 - Message item: `body, H:MM AM|PM`. Date separators are separate items (`Month D, YYYY`).
   System notices have no time.
-- Header title: `name`. Group chats may add ` (N)`; not yet confirmed, so the matcher
-  accepts exact names only (a `(N)` rule would also match a chat literally named `X (2025)`).
+- Header title: `name` for a 1:1 chat; a group's header Button is `"<name>, <N person|N people>"`
+  (live, 2026-12-10; the chat-list row has the same token). In a popped-out group window the
+  UIA root Name is the bare chat name (a 1:1's equals its header): this is what tells a
+  group from a contact named `<name>, N people`. Matching: see `plan/004-*.md`.
 
 ## Behaviour verified live
 - Reading the chat list and the open chat changed neither foreground window, cursor nor
@@ -69,6 +71,11 @@ Window AllInOneWindow
   No `MainChatPanel` (chat list) inside. Detection stays structural (`_is_popout`), not by the
   root class name, so a renamed class does not break it. Fixture: `tests/fakes.py:popout_root`.
 
+## zh-TW UI (live dump, 2026-12-10, LINE 26.6.0.4004)
+- Same tree and class names as English; only Names differ (e.g. input placeholder `輸入訊息`).
+- Group header Button and chat-list row: `<name>, 1人` (token `N人`); row date `2026年12月10日`.
+- Message item: `<body>, 下午 9:05`; date separator `2026年12月10日`.
+- `parsing.py` needed no change. Smoke (read + real send in a popped-out group) passed.
+
 ## Still unknown
-- zh-TW UI strings (needs one dump with LINE in 繁體中文).
 - Behaviour when minimized vs. hidden to the tray (the code relies on IsIconic / IsWindowVisible).

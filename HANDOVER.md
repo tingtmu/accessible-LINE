@@ -5,39 +5,41 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-10)
-- M0, M1 (read), M2 (send) done. 1.0 items 5, 6 and 7-prep done, committed locally on `main`
-  (check `git log origin/main..` for whether they were pushed). Plan/outcome: `plan/003-1.0-prep.md`.
-- Item 5: `send_message` refuses any line break with `multiline_text` (policy.py).
-- Item 6: `winapi.line_version()` reads LINE.exe's file version; `compat.py` holds the tested
-  series (26.6, baseline 26.6.0.4004); `get_status` shows version/support/warning (warning
-  only). A main window with a changed layout fails closed (`ui_not_recognized`, status
-  `main_window: "unrecognized"`); `_is_popout()` keeps the main window from passing as a chat.
-- Item 7 (prep only, nothing published): dist renamed to `accessible-line-mcp`, metadata,
-  `CHANGELOG.md`, `docs/RELEASING.md`, `.github/workflows/release.yml` (tag-triggered, runs
-  CI, trusted publishing), `uv build` in CI. Wheel + `uvx --from <wheel>` verified locally.
-  Version is still 0.1.0 (do not bump to 1.0.0 before items 1-4).
-- `uv sync` was run after the rename and the `line` MCP server connects again (verified in a
-  fresh session: version 26.6.0.4004, `supported`). Two local commits are not pushed yet.
-- Live smoke `scripts/smoke.py --send` passed on Keep Memo (popped out) after these changes:
-  read ok, real send `sent`, `multiline_text` refused, foreground/clipboard unchanged.
+- M0, M1 (read), M2 (send) done. All seven 1.0 "must" items are done or prepared; version is
+  bumped to 1.0.0 (pyproject, `__init__`, uv.lock, CHANGELOG `[1.0.0] - 2026-12-10`).
+  Commits are local on `main`: check `git log origin/main..` (nothing has been pushed).
+- Item 4: popped-out chat root class is `ChatWindow`; fixture `tests/fakes.py:popout_root`.
+- Item 3: LIVE FINDING: a group header is `"<name>, <N person|N people>"` (zh-TW `N人`), not
+  `" (N)"`. Groups are opt-in (`"group": true` in config.json) and popped-out only: the
+  window's UIA title must be the bare name (tells a group from a contact named like the
+  suffix; the virtualized chat list cannot). `plan/004-group-headers.md` has the rejected
+  first design.
+- Item 1: the test group has one member and shows no `@` suggestions, so mentions were NOT
+  verified live. Decision: `@`/`＠` in a group is refused (`mention_text`). Live check -> 1.x.
+- Item 2: zh-TW dump done (same tree, only Names differ); `parsing.py` already handled it.
+- Live smokes passed after the final design (zh-TW UI): `--chat <group> --group --send` in a
+  popped-out group (refused without `--group`) and `--chat "Keep筆記" --send` for the 1:1
+  self-chat (its name follows the UI language). Opus reviewed the diff twice; findings fixed.
+- Wheel built (`uv build --no-sources`) and `uvx --from <wheel>` answers `initialize`.
 
 ## Next
-1. 1.0 items 1-4 in `ROADMAP.md` (all need the user's LINE): AutoSuggest `@` in a group,
-   zh-TW fixture, group header ` (N)`, popped-out window class fixture.
-2. Release (the user): PyPI pending publisher + GitHub `pypi` environment, then follow
-   `docs/RELEASING.md`. Check the PyPI name `accessible-line-mcp` is free.
-3. Should-have: structured MCP output, README.zh-TW, one more agent verified, audit rotation,
+1. Release (the user): PyPI pending publisher + GitHub `pypi` environment, check the name
+   `accessible-line-mcp` is free, then follow `docs/RELEASING.md` from step 5 (steps 2-4 and
+   7 are already done locally). Ask before pushing or tagging.
+2. 1.0.x / 1.x: live-verify `@` mentions with a 2+ member group (then maybe allow them),
+   structured MCP output, README.zh-TW, one more agent verified, audit rotation,
    pyright/coverage in CI.
 
 ## Waiting on the user
-- Switch LINE to 繁體中文 once for a redacted zh-TW dump (item 2).
+- LINE UI is currently in 繁體中文 (switch back if wanted). The test group and Keep Memo
+  hold `accessible-LINE ... smoke` test messages; delete if wanted.
 - Optionally fill `.tmp/private-terms.txt` for `privacy_check.py`.
-- Keep Memo holds `accessible-LINE ... experiment/smoke` test messages; the user can delete them.
 
 ## Gotchas
 - If `uv sync` ever fails with "Access denied": the `line` MCP server (started by Claude Code)
-  holds `.venv\Scripts\accessible-line-mcp.exe` open. Use `uv run --no-sync ...` or `.venv/Scripts/python.exe -m pytest` meanwhile. `scripts/smoke.py`
-  now starts the server with the current interpreter, so it does not need `uv run`.
+  holds `.venv\Scripts\accessible-line-mcp.exe` open. Use `uv run --no-sync ...` or
+  `.venv/Scripts/python.exe -m pytest` meanwhile. `scripts/smoke.py` starts the server with
+  the current interpreter, so it does not need `uv run`.
 - Live tests must start with LINE in the background (`winapi.foreground_pid()` not LINE's pid).
 - The smoke's last step expects `pending_review`; it writes a fresh `.tmp/smoke-config.json`.
 - Switching chats cannot be done in the background (it brings LINE to the front), so

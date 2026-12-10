@@ -7,7 +7,8 @@
   "read_opens_chat": false,
   "switch_main_chat": false,
   "chats": [
-    { "name": "Keep Memo", "read": true, "send": false }
+    { "name": "Keep Memo", "read": true, "send": false },
+    { "name": "Example Group", "read": true, "send": false, "group": true }
   ],
   "agent_changes_to_review": []
 }

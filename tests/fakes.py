@@ -58,12 +58,13 @@ class Aliased:
 
 
 def chat_panel(fake: FakeLine, title: str) -> DictNode:
+    shown = f"{title}, {fake.groups[title]}" if title in fake.groups else title
     header = DictNode(
         "Group",
         "LcWidget",
         kids=[
             DictNode("Button", "LcButton"),
-            DictNode("Button", "LcButton", title),
+            DictNode("Button", "LcButton", shown),
             DictNode("Button", "LcButton", "Start a call"),
             DictNode("Button", "LcButton", "More"),
         ],
@@ -192,6 +193,7 @@ class FakeLine:
             "Family, 3, 4 people, Mom, dinner at 7?, December 7, 2026",
             f"{SECRET_CHAT}, 12, secret plans, December 8, 2026",
         ]
+        self.groups: dict[str, str] = {}  # chat -> member token its header shows ("4 people")
         self.open_chat: str | None = None
         self.popped: list[str] = []
         self.iconic = False
