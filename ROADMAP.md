@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: **M0 (foundation), M1 (read) and M2 (send) done.** Windows only. Current version 1.0.0 (prepared; tag and publish pending).
+Status: **M0 (foundation), M1 (read) and M2 (send) done.** Windows only. Current version 1.0.0.
 
 ## 1.0 (stable release)
 Must all be done before tagging 1.0. Order is a suggestion; items marked (user) need the user's

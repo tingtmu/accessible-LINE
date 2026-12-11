@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-10
+## [1.0.0] - 2026-12-11
 
 ### Added
 - First feature set (never published before): M0 foundation, M1 read (`list_allowed_chats`,
