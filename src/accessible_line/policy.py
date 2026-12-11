@@ -12,9 +12,12 @@ from .errors import LineError
 # Invisible format characters (category Cf: bidi controls, zero-width, soft hyphen...) can
 # disguise what a message says. U+200D (zero-width joiner) stays allowed: emoji need it.
 _ALLOWED_FORMAT = frozenset("\u200d")
+MENTION_CHARS = "@\uff20"  # ASCII and full-width (CJK IMEs) at sign
+# Zero-width marks that do not separate characters: skipped when looking at what is before "@".
+# (Of Cf, only U+200D gets here: `final_text` refuses the rest.)
+_INVISIBLE_CATEGORIES = ("Mn", "Me", "Cf")
 # Every line break: LF, CR, VT, FF, NEL, LS, PS. A posted Return sends the message, so a
 # multi-line text cannot be typed.
-MENTION_CHARS = "@\uff20"  # ASCII and full-width (CJK IMEs) at sign
 _LINE_BREAKS = frozenset("\n\r\v\f\x85\u2028\u2029")
 
 
@@ -55,10 +58,27 @@ def final_text(settings: Settings, text: str) -> str:
     return final
 
 
+def mention_trigger(final: str) -> bool:
+    """True if an "@"/"＠" in `final` would open LINE's mention suggestions: one at the start
+    of the input or after a space (Zs), ignoring zero-width marks in between. Observed live
+    (2026-12-11, LINE 26.6, zh-TW UI, plan/005): the list opens there and not after a
+    letter, CJK character or punctuation. Re-check on a LINE update or another UI language.
+    `final_text` has already refused control characters and line/paragraph separators."""
+    for i, ch in enumerate(final):
+        if ch not in MENTION_CHARS:
+            continue
+        j = i - 1
+        while j >= 0 and unicodedata.category(final[j]) in _INVISIBLE_CATEGORIES:
+            j -= 1
+        if j < 0 or unicodedata.category(final[j]) == "Zs":
+            return True
+    return False
+
+
 def require_no_mention(final: str, group: bool) -> None:
-    """In a group, "@" opens LINE's mention suggestions and Return may pick one instead of
-    sending (unverified live): refuse. Also checked in `LineUi.send` as a second guard."""
-    if group and any(c in final for c in MENTION_CHARS):
+    """In a group, an "@" that opens LINE's mention suggestions could make Return pick an
+    entry instead of sending: refuse. Also checked in `LineUi.send` as a second guard."""
+    if group and mention_trigger(final):
         raise LineError("mention_text")
 
 

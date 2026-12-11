@@ -6,9 +6,10 @@ Status: **M0 (foundation), M1 (read) and M2 (send) done.** Windows only. Current
 Must all be done before tagging 1.0. Order is a suggestion; items marked (user) need the user's
 LINE or accounts.
 
-1. [x] **AutoSuggest (`@` mentions) in a group**: not verifiable with the one-member test
-   group, so detect and refuse: `@` or `＠` in a group chat is refused with `mention_text`
-   before anything is typed. Live verification of mentions moves to 1.x.
+1. [x] **AutoSuggest (`@` mentions) in a group**: live (2-member group, zh-TW UI): the list
+   opens only for `@` at the start or after a space. Exactly those are refused with
+   `mention_text` before anything is typed; other `@` (email, after CJK or punctuation) are
+   sent and confirmed by the group smoke (`plan/005-mention-trigger-only.md`).
 2. [x] **zh-TW UI fixture**: live dump with LINE in 繁體中文 (2026-12-10): structure is
    identical (class-based lookup unaffected); group header/row `<name>, 1人`, messages
    `<body>, 下午 9:05`, date `2026年12月10日`. `parsing.py` already handled these; synthetic

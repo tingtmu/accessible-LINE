@@ -79,3 +79,12 @@ def test_granting_group_is_a_widening_change():
     before = Settings(chats=[{"name": "A"}])
     after = Settings(chats=[{"name": "A", "group": True}])
     assert policy.widening_changes(diff(before, after)) == ["chats[A] group granted"]
+
+
+def test_mention_check_runs_on_the_prefixed_text():
+    final = policy.final_text(Settings(message_prefix="[bot] "), "@Mom")
+    with pytest.raises(LineError) as e:  # the prefix's trailing space precedes the "@"
+        policy.require_no_mention(final, group=True)
+    assert e.value.code == "mention_text"
+    policy.require_no_mention(final, group=False)  # 1:1 chats have no mention list
+    policy.require_no_mention(policy.final_text(Settings(message_prefix="[bot]"), "@x"), True)

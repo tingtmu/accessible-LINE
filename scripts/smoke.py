@@ -1,6 +1,7 @@
 """Live end-to-end smoke test over real MCP stdio against a running LINE Desktop.
 
-Usage:  uv run python scripts/smoke.py [--chat "Keep Memo"] [--group] [--show] [--send]
+Usage:  uv run python scripts/smoke.py [--chat "Keep Memo"] [--group [--at NAME]] [--show]
+        [--send]
 
 - Starts `accessible-line-mcp` as an MCP stdio server with a throwaway config in
   .tmp/ that allowlists only --chat (default: Keep Memo, your private self-chat).
@@ -9,6 +10,10 @@ Usage:  uv run python scripts/smoke.py [--chat "Keep Memo"] [--group] [--show] [
 - send_message runs as a dry run and on refusal paths. Only with --send does it send one
   REAL message ("accessible-LINE smoke <time>") to --chat: use your own Keep Memo.
   Keep LINE in the background (sends refuse while LINE is the active window).
+- With --group the message also carries "@" in spots that must NOT open LINE's mention list
+  (after a letter, CJK character or punctuation), and the real send must report "sent" (the
+  last message equals the text). Pass --at with the start of a member's name so the list
+  would have a match if it opened (default "x").
 - Output is shape-redacted unless --show (prints real text to your terminal).
 """
 
@@ -51,7 +56,7 @@ def redact(obj, show: bool):
     return obj
 
 
-async def run(chat: str, show: bool, send: bool, group: bool) -> int:
+async def run(chat: str, show: bool, send: bool, group: bool, at: str) -> int:
     TMP.mkdir(exist_ok=True)
     cfg = TMP / "smoke-config.json"
     cfg.write_text(
@@ -80,6 +85,8 @@ async def run(chat: str, show: bool, send: bool, group: bool) -> int:
 
         bad = "__definitely_not_allowed__"
         text = "accessible-LINE smoke " + datetime.now().isoformat(timespec="seconds")
+        if group:  # "@" spots that do not open LINE's mention list (plan/005)
+            text += f" a@{at} 你好@{at} (@{at} ,@{at} [x]@{at} a＠{at}"
         calls = [  # (tool, args, expect_error)
             ("get_status", {}, False),
             ("list_allowed_chats", {}, False),
@@ -89,6 +96,9 @@ async def run(chat: str, show: bool, send: bool, group: bool) -> int:
             ("send_message", {"chat_name": bad, "text": text}, True),
             ("send_message", {"chat_name": chat, "text": "two\nlines", "dry_run": True}, True),
         ]
+        if group:
+            calls.append(("send_message", {"chat_name": chat, "text": f"hi @{at}",
+                                           "dry_run": True}, True))  # fmt: skip
         if send:
             calls.append(("send_message", {"chat_name": chat, "text": text}, False))
         calls += [
@@ -124,9 +134,10 @@ async def run(chat: str, show: bool, send: bool, group: bool) -> int:
                 err = "".join(getattr(c, "text", "") for c in result.content)
                 print("   error code:", next((c for c in MESSAGES if f"{c}:" in err), "?"))
             if name == "send_message" and not expect_error and not args.get("dry_run"):
-                if result.is_error or payload.get("status") not in ("sent", "unconfirmed"):
+                wanted = ("sent",) if group else ("sent", "unconfirmed")
+                if result.is_error or payload.get("status") not in wanted:
                     failures += 1
-                    print("!! real send did not report sent/unconfirmed")
+                    print(f"!! real send did not report {'/'.join(wanted)}")
             if result.is_error != expect_error:
                 failures += 1
                 print("!! unexpected error state")
@@ -140,9 +151,10 @@ def main() -> int:
     ap.add_argument("--show", action="store_true", help="print real text (local terminal only)")
     ap.add_argument("--group", action="store_true", help="--chat is a group (popped-out window)")
     ap.add_argument("--send", action="store_true", help="send one REAL message to --chat")
+    ap.add_argument("--at", default="x", help="with --group: start of a member's name")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    return asyncio.run(run(args.chat, args.show, args.send, args.group))
+    return asyncio.run(run(args.chat, args.show, args.send, args.group, args.at))
 
 
 if __name__ == "__main__":

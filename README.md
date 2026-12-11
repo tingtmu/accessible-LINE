@@ -148,8 +148,9 @@ startup_timeout_sec = 30
   `Family, 4 people` has the full name as its title and is refused). A group in LINE's main
   window is refused (`group_not_popped_out`). Entries without `group` keep exact matching.
   A chat is identified by its name: another group renamed to the same name would also match.
-- Mentions are not supported: a message with `@` (or `＠`) sent to a group is refused
-  (`mention_text`), because LINE's mention suggestions could change what Return sends.
+- Mentions are not supported: in a group, an `@` (or `＠`) at the start of the message or
+  after a space is refused (`mention_text`), because it opens LINE's mention suggestions,
+  which could change what Return sends. Other `@`, as in `me@example.com` or after CJK text, are sent.
 
 ## Development
 See [AGENTS.md](AGENTS.md). `uv run accessible-line-inspect` prints a shape-redacted dump of

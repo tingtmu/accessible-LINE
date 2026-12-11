@@ -21,8 +21,9 @@ All notable changes to this project are documented here. The format follows
   group header is `<name>, <N people>` (zh-TW `N人`); a group entry matches only a popped-out
   window titled exactly the chat name (new code `group_not_popped_out` otherwise). Entries
   without `group` keep exact header matching, so a renamed group cannot pass as a contact.
-- `send_message` refuses `@` / `＠` in a group chat with the new code `mention_text` (mention
-  suggestions are unverified).
+- `send_message` refuses, in a group chat, an `@` / `＠` at the start of the message or after
+  a space, with the new code `mention_text`: that is where LINE opens its mention suggestions
+  (observed live). `@` elsewhere (an email address, after CJK text) is sent.
 - `scripts/smoke.py --group` for a group chat.
 - Package metadata: classifiers, project URLs and license file.
 

@@ -98,11 +98,31 @@ def test_two_windows_for_the_group_are_ambiguous():
     assert fake.poster.log == []
 
 
-@pytest.mark.parametrize("at", ["@", "＠"])
-def test_mention_is_refused_in_a_group_before_anything_is_posted(at):
+@pytest.mark.parametrize(
+    "text",
+    [
+        "@Mom",
+        "hi @Mom",
+        "＠Mom",
+        "hi ＠Mom",
+        "hi\u3000@Mom",
+        "hi\u00a0@Mom",
+        "\u200d@Mom",
+        "hi \ufe0f@Mom",
+        "ok a@b @Mom",
+    ],
+)
+def test_an_at_that_opens_mention_suggestions_is_refused_before_anything_is_posted(text):
     fake = group_fake()
-    assert code_of(lambda: send(fake, f"hi {at}Mom")) == "mention_text"
+    assert code_of(lambda: send(fake, text)) == "mention_text"
     assert fake.poster.log == [] and fake.sent == []
+
+
+@pytest.mark.parametrize("text", ["mail a@b.example", "你好@Mom", "（@Mom", "(@Mom", "hi＠Mom"])
+def test_an_at_after_a_letter_or_punctuation_is_sent_in_a_group(text):
+    fake = group_fake()
+    assert send(fake, text)["status"] == "sent"
+    assert fake.sent == [("Family", text)]
 
 
 def test_at_sign_is_fine_in_a_one_to_one_chat():

@@ -16,7 +16,7 @@ from typing import NoReturn
 from . import parsing
 from .errors import LineError
 from .nodes import Node, find_first
-from .policy import MENTION_CHARS
+from .policy import mention_trigger
 from .postinput import Poster, utf16_units
 from .winapi import TopWindow, foreground_pid
 
@@ -276,9 +276,9 @@ class LineUi:
         See plan/002-m2-send.md. Every step reads back before the next. LINE must stay in
         the background (so the user cannot be typing in it); the input must start empty.
         """
-        if group and any(c in final for c in MENTION_CHARS):
-            # In a group, "@" opens LINE's mention suggestions and Return may pick one instead
-            # of sending (not verified live: refuse rather than risk a changed message).
+        if group and mention_trigger(final):
+            # This "@" opens LINE's mention suggestions: Return may pick an entry instead of
+            # sending (see policy.mention_trigger).
             raise LineError("mention_text")
         self._require_background()
         win, panel, source = self._locate(name, allow_switch, strict=True, group=group)

@@ -377,8 +377,9 @@ def group_env(env):
     return fake, app
 
 
-def test_group_send_works_and_mention_is_refused_even_as_a_dry_run(group_env):
+def test_group_send_works_and_a_mention_trigger_is_refused_even_as_a_dry_run(group_env):
     fake, _app = group_env
+    assert server.send_message("Family", "mail a@b.example", dry_run=True)["policy_allows"]
     assert server.send_message("Family", "hi all")["status"] == "sent"
     for dry_run in (True, False):
         with pytest.raises(ToolError) as e:

@@ -34,9 +34,10 @@ MESSAGES: dict[str, str] = {
     "invalid_text": "The message text contains characters that cannot be sent.",
     "multiline_text": "The message has more than one line. LINE's Return key sends, and a line "
     "break cannot be posted. Send one line per message.",
-    "mention_text": "The message contains '@' and the chat is a group: LINE's mention "
-    "suggestions could change the message when it is sent, so nothing was typed. Leave out "
-    "the '@' (mentions are not supported).",
+    "mention_text": "The chat is a group and the message has '@' at its start or after a "
+    "space, which opens LINE's mention suggestions: they could change the message when it is "
+    "sent, so nothing was typed. Mentions are not supported; an '@' right after other text "
+    "(e.g. in an email address) is sent.",
     "group_not_popped_out": "Group chats (group: true in config.json) can only be used in a "
     "popped-out chat window titled exactly with the chat name.",
     "too_long": "The message (with message_prefix) is longer than max_length.",
