@@ -5,25 +5,21 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-11)
-- M0, M1 (read), M2 (send) done. All 1.0 "must" items done; version 1.0.0 (pyproject,
-  `__init__`, uv.lock, CHANGELOG `[1.0.0] - 2026-12-10`: update the date on release day).
-  Pushed to `origin/main` and CI green up to the 1.0.0 prep commit; the `@` relaxation
-  commit (below) is local until the release push. No tags yet.
-- `@` in groups (plan/005): live hand test in a 2-member group (zh-TW UI) showed the mention
-  list opens only for `@` at the start or after a space. `policy.mention_trigger` refuses
-  exactly those (`mention_text`); other `@` are sent. The group smoke sends a real message
-  with `@` after a letter, CJK, `(`, `,`, `]` and `＠` and requires `status: "sent"`: passed.
-  Re-check on a LINE update or in the English UI.
-- The test group now has 2 members (the user's own bot account; names in Claude's memory
-  only). Use `scripts/smoke.py --chat <group> --group --send --at <first char of its name>`.
-- PyPI name `accessible-line-mcp` was free on 2026-12-11.
+- 1.0.0 RELEASED: tag `v1.0.0`, PyPI `accessible-line-mcp` (wheel + sdist), GitHub Release
+  created; `uvx --python 3.12 accessible-line-mcp` answers `initialize`. Release setup is
+  done: PyPI trusted publisher (repo `release.yml`, environment `pypi`), GitHub environment
+  `pypi` (required reviewer: the user; only `v*` tags). The user may tell Claude to approve
+  the deployment with `gh api .../pending_deployments`.
+- `@` in groups (plan/005): only `@` at the start or after a space opens LINE's mention list
+  (live, 2-member group, zh-TW UI); `policy.mention_trigger` refuses exactly those. Re-check
+  on a LINE update or in the English UI.
+- The test group has 2 members (the user's own bot; names in Claude's memory only). Smoke:
+  `scripts/smoke.py --chat <group> --group --send --at <first char of the bot's name>`.
+  Keep Memo is not open in LINE right now, so its smoke fails with `switch_disabled`.
 
 ## Next
-1. Release (the user does the web setup, see `docs/RELEASING.md` "One-time setup"): PyPI
-   pending publisher, GitHub environment `pypi` (did not exist on 2026-12-11). Then
-   RELEASING.md steps 5-6 again, step 8 (ask before pushing or tagging), 9-11.
-2. 1.x: structured MCP output, README.zh-TW, one more agent verified, audit rotation,
-   pyright/coverage in CI.
+1. 1.x: structured MCP output, README.zh-TW, one more agent verified, audit rotation,
+   pyright/coverage in CI. Next release: bump the patch/minor version per docs/RELEASING.md.
 
 ## Waiting on the user
 - LINE UI is currently in 繁體中文 (switch back if wanted). The test group and Keep Memo
