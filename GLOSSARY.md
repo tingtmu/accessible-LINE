@@ -124,3 +124,26 @@ typing or scrolling while LINE is in the **Foreground**; any new input aborts.
 Returning the **Foreground** to the window the **User** had before an **Auto pop-out** brought
 LINE forward.
 _Avoid_: focus restore, refocus
+
+## Scheduling
+
+**Scheduled message**:
+A **Message** the **Agent** asked to be sent at a **Due time**, sent by the **Scheduler** in the
+settings tray app. With `approve_scheduled` on, it waits for the **User**'s approval first.
+States: pending approval, scheduled, sending, sent, missed, cancelled, failed, unknown.
+_zh-TW_: 排程訊息
+_Avoid_: delayed message, timed send
+
+**Due time**:
+When a **Scheduled message** should go out; delivery is best effort.
+_zh-TW_: 預定時間
+
+**Send window**:
+How long after its **Due time** a **Scheduled message** may still be sent (retries); after it,
+the message is missed.
+_zh-TW_: 送出時限
+
+**Scheduler**:
+The part of the settings tray app that sends due **Scheduled messages**; nothing is sent
+while the tray is not running.
+_Avoid_: sender (that is a **Message**'s writer)

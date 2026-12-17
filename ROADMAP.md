@@ -7,11 +7,8 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
 ## Next (2.x)
 - [x] `hand_back_focus` on by default; *Restore defaults* in the settings app (plan/009).
 - **Scheduled messages**: the user asks for a message to be sent at a later time.
-  Open design points: who sends when no MCP client is running (the tray app is long-lived
-  but never imports `uiautomation`; a one-shot send process or Windows Task Scheduler);
-  permissions, rate limit and review are checked at send time, not when scheduling; the
-  tray app lists pending scheduled messages and lets the user cancel them; a send the input
-  guard blocks is retried within a window, so delivery time is best effort.
+  Planned and reviewed in `plan/010-scheduled-messages.md` (tray-hosted Scheduler,
+  approval by default, per-message send window).
 - **Send stickers** (research spike first): the Stickers button is in the UIA tree; open the
   panel with a posted click and dump it. Worth building only if stickers can be told apart
   without pixels (names or stable structure).
