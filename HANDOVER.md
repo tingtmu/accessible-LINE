@@ -5,32 +5,20 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-17)
-- 1.0.0 is released (PyPI `accessible-line-mcp`, tag `v1.0.0`). Main holds the unreleased
-  1.1 work (CHANGELOG `[Unreleased]`); the version is still 1.0.0.
-- plan/006 (settings tray app, Pick from LINE, opt-in `auto_popout`, `ready_to_send`) was
-  live-tested by the user on the real config: auto_popout + send to a popped-out group,
-  read_messages, agent change flagged for review, Approve all, narrowing not flagged. All OK.
-- The tray survives the end of the Claude Code session and stays usable (user-confirmed), so
-  the open question about the MCP client killing it is closed. Worth one line in the docs.
-- plan/007 (commit `f950d10`, one Opus plan+implement, one Opus review, findings fixed):
-  - Rounded Canvas-drawn cards and buttons (`gui/rounded.py`), keyboard accessible.
-  - Human-only `font_size` (small / medium / large / xlarge), applied live; agents cannot
-    set it (not in `UPDATABLE_KEYS`).
-  - Review entries in plain language, en and zh-TW (`gui/changes.py`); `policy.py` records
-    old -> new numbers in the entry string. Agent-written chat names and prefixes are
-    sanitised before display. Confirm dialog (`gui/dialogs.py`) focuses "Not now".
-  - Redrawn, smoother shield icon.
-- The user approved the result after looking at it. Known cosmetic gaps: chat-name column
-  and picker columns do not follow DPI or a live size change; GUI logic has no automated
-  Tk tests (the reviewer checked focus, stale approval and size switching by hand).
+- 1.1.0 is released (PyPI `accessible-line-mcp`, tag `v1.1.0`, GitHub Release). Main has no
+  unreleased work; CHANGELOG `[Unreleased]` is empty.
+- 1.1.0 holds: settings tray app, Pick from LINE, opt-in `auto_popout`, `ready_to_send`
+  (plan/006); rounded UI, human-only `font_size`, plain-language review entries, new
+  shield icon (plan/007). The user live-tested all of it on the real config.
+- The tray survives the end of the Claude Code session and stays usable (user-confirmed).
+  Worth one line in the docs.
+- Known cosmetic gaps: chat-name and picker columns do not follow DPI or a live size
+  change; GUI logic has no automated Tk tests (checked by hand in review).
 
 ## Next
-1. Release 1.1.0: bump the version in pyproject.toml and `__init__.py`, date the CHANGELOG,
-   follow docs/RELEASING.md. The CHANGELOG already has the upgrade note (a 1.0.x server
-   cannot read the new config keys, e.g. `font_size`; quit the old tray and restart agents).
-2. Optional before release: document that the tray outlives the agent session; a small Tk
-   test for the confirm dialog and `font_size` round trip.
-3. Later 1.x: structured MCP output, README.zh-TW, verifying one more agent, audit
+1. Optional: document that the tray outlives the agent session; a small Tk test for the
+   confirm dialog and the `font_size` round trip.
+2. Later 1.x: structured MCP output, README.zh-TW, verifying one more agent, audit
    rotation, pyright and coverage in CI.
 
 ## Waiting on the user
