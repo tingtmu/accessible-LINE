@@ -58,6 +58,7 @@ coordinates. See `research/line-uia-tree.md`.
 4. ruff + pytest + privacy check green, then commit; CI must stay green.
 5. Unsure about a library or behaviour? Research first (primary sources), save to `research/topic.md`.
 Scratch files go in `.tmp/` (gitignored). Roadmap lives in `ROADMAP.md`.
+Shared vocabulary lives in `GLOSSARY.md`: use its terms in code, docs and discussion.
 
 ## Session handoff
 Read `HANDOVER.md` at session start. At session end, rewrite it whole: it is a relay, not a
