@@ -46,6 +46,11 @@ class Settings(BaseModel):
     # Off by default: switching chats (row Invoke) brings LINE to the foreground.
     read_opens_chat: bool = False
     switch_main_chat: bool = False
+    # Opt-in: pop a chat that is not open out into its own window (row Invoke + the header's
+    # "open in separate window" Button). This brings LINE to the front once per chat.
+    auto_popout: bool = False
+    # Human-only (not in UPDATABLE_KEYS): the MCP server starts the settings tray app.
+    start_tray: bool = True
     chats: list[ChatRule] = Field(default_factory=list)
     # Filled by the server when an agent widens permissions; a human deletes
     # entries to acknowledge them. Agents cannot edit this list.
@@ -73,6 +78,7 @@ UPDATABLE_KEYS: tuple[str, ...] = (
     "rate_limit.per_hour",
     "read_opens_chat",
     "switch_main_chat",
+    "auto_popout",
 )
 
 

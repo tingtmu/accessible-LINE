@@ -52,6 +52,12 @@ _ROW_DATE_SUFFIX = re.compile(
 _UNREAD = re.compile(r"^\d{1,3}(?:,\d{3})*$")
 
 
+# Name of the chat-header Button that pops the chat out into its own window (live,
+# 2026-12-17, research/m2-send-options.md). Matched by exact name, never by position: its
+# neighbours include "Start a call". A name not listed here fails closed.
+POPOUT_BUTTON_NAMES: frozenset[str] = frozenset({"Open in separate window", "以個別視窗開啟"})
+
+
 def row_matches(row_name: str, chat_name: str) -> bool:
     return row_name == chat_name or row_name.startswith(chat_name + ", ")
 
@@ -76,6 +82,16 @@ def header_member_token(header_name: str, chat_name: str) -> str | None:
         return None
     token = header_name[len(prefix) :]
     return token if _MEMBER_TOKEN.fullmatch(token) else None
+
+
+def row_candidate(row_name: str) -> tuple[str, bool]:
+    """(name, looks_like_group) of a chat-list row, for the settings app's picker only.
+
+    The name is the text up to the first ", " (a name that itself contains ", " comes out
+    cut; the user can still type it). A group row carries a member token right after the
+    name (or after the unread count)."""
+    parts = row_name.split(", ")
+    return parts[0], any(_MEMBER_TOKEN.fullmatch(p) for p in parts[1:3])
 
 
 @dataclass(frozen=True)

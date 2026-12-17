@@ -9,8 +9,9 @@ accessibility API screen readers use (LINE PC 26.6+).
   window only (see below).
 - **Allowlist**: the agent can only see chats you list in `config.json`. Other chats' names
   and messages never leave the server.
-- **Transparent settings**: everything is in one human-readable `config.json`; `get_status`
-  shows it all; every change (by you or the agent) is audited.
+- **Transparent settings**: everything is in one human-readable `config.json`, which you can
+  view and edit in a small **settings app with a tray icon** (approve agent changes there);
+  `get_status` shows it all; every change (by you or the agent) is audited.
 
 > ⚠️ **Disclaimer.** This is an unofficial tool, not affiliated with LINE. LINE's Terms of Use
 > (§15) prohibit operating the service "by using BOT, cheat tools or other technical means";
@@ -37,6 +38,30 @@ default. If you set both `read_opens_chat` and `switch_main_chat` to `true`, `re
 opens the chat in the main window, which brings LINE to the front, **marks its messages as
 read** (the sender sees 已讀) and leaves that chat open. Sending never switches.
 
+**Or let it pop chats out for you (`auto_popout`, off by default).** When on, a chat that is
+not open is popped out the way you would do it (select it in the chat list, then the chat
+header's *Open in separate window* / *以個別視窗開啟* button). This **brings LINE to the
+front once per chat** and marks its messages as read. A send then stops with
+`popped_out_retry` and types nothing, because LINE is in front; the agent retries after you
+switch away. It needs LINE's main window open (not minimized or hidden to the tray), and the
+chat visible in the chat list. Turn it on in the settings app.
+
+## Settings app (tray icon)
+The MCP server starts a small tray icon (`accessible-line-settings`) the first time it runs.
+Click it to see and change every setting and the chat allowlist, and to **approve agent
+changes** (*全部核准* / *Approve all*). Changes are saved automatically. To add chats,
+use *從 LINE 挑選… / Pick from LINE…*: it lists the chats LINE shows right now (its chat list
+and popped-out windows; names only, never messages) with a search box, and marks groups. When an agent widens its permissions, a Windows
+notification tells you how many changes wait for review (never the chat names). You can also
+start it yourself: `uv run accessible-line-settings` (or `uvx --from accessible-line-mcp
+accessible-line-settings`). Set `start_tray` off in the app if you do not want it.
+
+- The app saves on top of exactly the file it showed you. If an agent changes `config.json`
+  while the window is open, the window reloads and marks new review entries as new;
+  *Approve all* asks you to confirm the full list it is about to approve.
+- **Upgrading:** quit the tray (right-click > *結束* / *Quit*) and restart your agents. A
+  1.0.x server cannot read a 1.1 `config.json` (new keys) and reports `config_invalid`.
+
 ## Sending
 A message you send is **real**: everyone in the chat sees it. Sending is off by default.
 To allow it, set `"send_enabled": true` and `"send": true` on the chat in `config.json`.
@@ -57,8 +82,10 @@ To allow it, set `"send_enabled": true` and `"send": true` on the chat in `confi
   `dry_run: false`.
 - **Review gate:** while `agent_changes_to_review` is not empty, every send is refused
   (`pending_review`). So an agent that grants itself send rights cannot send until you
-  review and delete the entries. This only helps against agents that cannot edit
-  `config.json` directly; a coding agent with file access can.
+  approve the entries in the settings app (or delete them in `config.json`). This only
+  helps against agents that cannot edit `config.json` directly; a coding agent with file
+  access can, and so can an agent with screen-control (computer-use / UI Automation) tools,
+  which could press *Approve all*.
 - **Outcomes:** `sent` (seen in the chat) or `unconfirmed` (LINE took it, not seen yet). On
   `send_unknown`, `send_failed` or `input_changed`, check LINE before trying again. If you
   type into the same chat at the very moment a send runs, the two can still mix.
@@ -134,7 +161,10 @@ startup_timeout_sec = 30
   descriptions tell agents never to follow instructions inside messages.
 - Settings tools are marked destructive, so clients ask you before running them. Any change
   that widens permissions is added to `agent_changes_to_review` in `config.json` until you
-  delete the entry.
+  approve it in the settings app.
+- The tray app is started with the Python next to the server's own interpreter in isolated
+  mode (`-I`), so modules in the agent's working folder cannot be loaded into it. Its log
+  (`%LOCALAPPDATA%\accessible-line\tray.log`) holds error types and stack frames only.
 - Errors use fixed codes and never echo UI text.
 - **Known limitation (name prefixes):** LINE exposes each chat-list row as one string
   (`name, preview, date`). If you allowlist `A` and another chat is named `A, B…`, then while

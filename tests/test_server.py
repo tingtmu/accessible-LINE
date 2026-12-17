@@ -393,3 +393,34 @@ def test_removing_and_readding_a_group_entry_drops_the_flag_and_is_flagged(group
     out = server.set_chat_permission("Family", read=True, send=True)
     assert out["settings"]["chats"][0]["group"] is False
     assert "warning" in out
+
+
+def _write(app, data):
+    app.store.path.write_text(json.dumps(data))
+
+
+def test_status_ready_to_send_lists_all_blockers(env):
+    fake, app = env
+    _write(app, {
+        "agent_changes_to_review": ["x"],
+        "chats": [{"name": "Keep Memo", "send": True}, {"name": "Family", "send": False}],
+    })  # fmt: skip
+    out = server.get_status()["ready_to_send"]
+    assert out == {"Keep Memo": {"ready": False,
+                                 "blockers": ["send_disabled", "pending_review", "not_open"]}}  # fmt: skip
+    _write(app, {"send_enabled": True, "auto_popout": True,
+                 "chats": [{"name": "Keep Memo", "send": True}]})  # fmt: skip
+    assert server.get_status()["ready_to_send"]["Keep Memo"]["blockers"] == ["will_pop_out"]
+    fake.popped.append("Keep Memo")
+    assert server.get_status()["ready_to_send"]["Keep Memo"] == {"ready": True, "blockers": []}
+    assert fake.invoked == []  # status never switches or pops out
+
+
+def test_send_with_auto_popout_returns_retry(env):
+    fake, app = env
+    fake.invoke_brings_front = True
+    _write(app, {"send_enabled": True, "auto_popout": True,
+                 "chats": [{"name": "Keep Memo", "send": True}]})  # fmt: skip
+    with pytest.raises(ToolError, match="popped_out_retry"):
+        server.send_message("Keep Memo", "hi")
+    assert fake.popped == ["Keep Memo"] and fake.sent == []

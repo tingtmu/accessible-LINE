@@ -1,0 +1,165 @@
+"""`accessible-line-settings`: tray icon + settings window (plan/006).
+
+Threading: Tk owns the main thread; pystray runs detached on its own thread. pystray
+callbacks only put commands on a queue that Tk drains with `after`, so Tk is never touched
+from another thread. Under pythonw there is no stderr: errors go to tray.log (exception type
+and stack only, never messages, which could hold UI or config text).
+"""
+
+from __future__ import annotations
+
+import ctypes
+import logging
+import os
+import queue
+import sys
+import threading
+import tkinter as tk
+import traceback
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
+from tkinter import messagebox
+
+import pystray
+
+from ..config import ConfigStore
+from . import icon, model, single_instance, theme
+from .strings import t
+from .window import SettingsWindow
+
+POLL_MS = 2000
+log = logging.getLogger("accessible_line.tray")
+
+
+def log_dir() -> Path:
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".local")
+    return Path(base) / "accessible-line"
+
+
+def _setup_logging() -> None:
+    path = log_dir()
+    path.mkdir(parents=True, exist_ok=True)
+    handler = RotatingFileHandler(path / "tray.log", maxBytes=200_000, backupCount=1,
+                                  encoding="utf-8")  # fmt: skip
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    log.addHandler(handler)
+    log.setLevel(logging.INFO)
+
+
+def log_exception(exc_type: type[BaseException], tb: object) -> None:
+    """Type and stack frames only: an exception message may quote config or UI text."""
+    frames = "".join(traceback.format_tb(tb))  # type: ignore[arg-type]
+    log.error("%s\n%s", exc_type.__name__, frames)
+
+
+class TrayApp:
+    def __init__(self, root: tk.Tk, store: ConfigStore) -> None:
+        self.root = root
+        self.store = store
+        self.commands: queue.Queue[str] = queue.Queue()
+        self.window: SettingsWindow | None = None
+        self.count = 0
+        self.digest: str | None = None
+        self.icon = pystray.Icon(
+            "accessible-line",
+            icon.image(64),
+            t("app_title"),
+            menu=pystray.Menu(
+                pystray.MenuItem(t("menu_open"), lambda: self.commands.put("open"), default=True),
+                pystray.MenuItem(
+                    lambda _item: t("menu_review", n=self.count),
+                    lambda: self.commands.put("open"),
+                    enabled=lambda _item: self.count > 0,
+                ),
+                pystray.Menu.SEPARATOR,
+                pystray.MenuItem(t("menu_quit"), lambda: self.commands.put("quit")),
+            ),
+        )
+
+    def run(self, open_window: bool) -> None:
+        self.root.report_callback_exception = self._tk_error  # type: ignore[assignment]
+        self.icon.run_detached()
+        event = single_instance.open_event(self.store.path)
+        threading.Thread(target=self._wait_open, args=(event,), daemon=True).start()
+        self.root.after(100, self._drain)
+        self.root.after(0, self._poll)
+        if open_window:
+            self.commands.put("open")
+        self.root.mainloop()
+        self.icon.stop()
+
+    def _wait_open(self, event: int) -> None:
+        while single_instance.wait(event):
+            self.commands.put("open")
+
+    def _drain(self) -> None:
+        while True:
+            try:
+                cmd = self.commands.get_nowait()
+            except queue.Empty:
+                break
+            if cmd == "open":
+                self.open_window()
+            elif cmd == "quit":
+                self.root.quit()
+                return
+        self.root.after(100, self._drain)
+
+    def _poll(self) -> None:
+        self.root.after(POLL_MS, self._poll)  # first: one error must not stop polling
+        if not self.icon.visible:
+            return  # a notification before the icon exists is lost: wait for it
+        digest = model.file_digest(self.store.path)
+        if digest != self.digest:
+            self.digest = digest
+            count = model.review_count(self.store) or 0
+            if count and not self.count:
+                # Only a count: review entries hold chat names, and toasts persist in the
+                # Action Center and may show on the lock screen.
+                self.icon.notify(t("toast_body", n=count), t("toast_title"))
+            self.count = count
+            self.icon.update_menu()
+            if self.window is not None and self.window.alive():
+                self.window.file_changed(digest)
+
+    def open_window(self) -> None:
+        if self.window is None or not self.window.alive():
+            self.window = SettingsWindow(self.root, self.store, on_saved=self._after_save)
+        self.window.show()
+
+    def _after_save(self) -> None:
+        self.digest = None  # re-read on the next poll (count, menu)
+
+    def _tk_error(self, exc_type, _exc, tb) -> None:
+        log_exception(exc_type, tb)
+        messagebox.showerror(t("app_title"), t("error"))
+
+
+def _dpi_aware() -> None:
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)  # per-monitor
+    except (AttributeError, OSError):
+        log.info("DPI awareness not set")
+
+
+def main() -> None:
+    _setup_logging()
+    sys.excepthook = lambda et, _e, tb: log_exception(et, tb)
+    threading.excepthook = lambda a: log_exception(a.exc_type, a.exc_traceback)
+    store = ConfigStore()
+    # Started by the MCP server: stay in the tray. Started by the user: show the window.
+    background = "--background" in sys.argv
+    mutex = single_instance.acquire(store.path)
+    if mutex is None:  # a tray for this config file already runs
+        if not background:
+            single_instance.signal_open(store.path)
+        return
+    _dpi_aware()
+    root = tk.Tk()
+    root.withdraw()
+    theme.apply(root)
+    TrayApp(root, store).run(open_window=not background)
+
+
+if __name__ == "__main__":
+    main()

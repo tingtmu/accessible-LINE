@@ -63,6 +63,7 @@ async def run(chat: str, show: bool, send: bool, group: bool, at: str) -> int:
         json.dumps(
             {
                 "send_enabled": True,
+                "start_tray": False,  # no tray for a throwaway config
                 "chats": [{"name": chat, "read": True, "send": True, "group": group}],
             }
         )

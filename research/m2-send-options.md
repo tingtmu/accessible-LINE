@@ -108,6 +108,27 @@ Sources are primary (qtbase/qtdeclarative `dev`, Microsoft Learn) unless marked 
   background, `scripts/smoke.py --send` read from and sent to the popped-out window
   (source `popped_out_window`, status `sent`); foreground and clipboard unchanged on every call.
 - Still to test: a non-Keep-Memo chat; AutoSuggest (`@`) in a group.
+- **Popping a chat out (2026-12-17, LINE 26.6.0.4004, English UI; plan/006).**
+  - A posted double-click (`WM_LBUTTONDOWN/UP/DBLCLK/UP`) on a chat-list row does nothing
+    except bring LINE to the front.
+  - The chat header (first `LcWidget` of `ChatMessagePanel`) has a Button named
+    `Open in separate window` (class `LcButton`; the 3rd Button child, for both a 1:1 chat
+    and a group; the other Buttons include call / search / more, so never pick by position
+    alone). UIA Invoke on it opens a top-level window with UIA root class `ChatWindow`,
+    Name = the bare chat name, in ~0.7 s; it becomes the foreground window, and the main
+    window then shows no `ChatMessagePanel` (no `ambiguous` match).
+  - So pop-out = row Invoke (switches the main chat, brings LINE forward) → wait for the
+    header to show the chat → Invoke that header button → wait for the `ChatWindow`.
+    The button is matched by its localized Name: `Open in separate window` (English UI),
+    `以個別視窗開啟` (繁體中文 UI, live 2026-12-17; same position, same neighbours).
+  - Not checked: whether LINE reopens popped-out windows after a restart.
+- **Chat-list row names for the settings picker (2026-12-17, zh-TW UI, ~100 rows).** An
+  unnamed group's name joins members with `、` (one segment), so the member token always
+  follows the name directly: `name, [unread,] N人, preview, date`. No row had the token
+  later. The picker takes the name up to the first ", " (never later segments, which could
+  be preview text). Same result with the English UI (same account, ~100 rows, 30 group
+  rows detected in both): the unnamed group's name still joins members with `、`, and no
+  row had the member token later.
 
 ## Prior art (send path)
 - No project found sends to a Qt messenger truly in the background.

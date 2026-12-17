@@ -11,6 +11,7 @@ from accessible_line.winapi import TopWindow
 SECRET_CHAT = "Secret Neighbour Group"  # must never appear in any tool output
 POPOUT_CLASS = "ChatWindow"  # root UIA class of a popped-out chat window (live dump, 2026-12-10)
 LINE_PID = 100
+POPOUT_BUTTON = "Open in separate window"
 MAIN_HWND = 1
 EDIT_RECT = (400, 700, 900, 740)
 
@@ -65,7 +66,8 @@ def chat_panel(fake: FakeLine, title: str) -> DictNode:
         kids=[
             DictNode("Button", "LcButton"),
             DictNode("Button", "LcButton", shown),
-            DictNode("Button", "LcButton", "Start a call"),
+            DictNode("Button", "LcButton", POPOUT_BUTTON, on_invoke=lambda: fake.pop_out(title)),
+            DictNode("Button", "LcButton", "Start a call", on_invoke=fake.call_started),
             DictNode("Button", "LcButton", "More"),
         ],
     )
@@ -213,6 +215,21 @@ class FakeLine:
         self.after_chars: Callable[[], None] | None = None
         self.poster = FakePoster(self)
         self.class_aliases: dict[str, str] = {}  # real class name -> renamed (structure change)
+        self.calls = 0  # "Start a call" presses: must stay 0
+        self.popout_works = True
+        self.invoke_brings_front = False
+
+    def pop_out(self, title: str) -> None:
+        """The header's "open in separate window": like LINE, the chat leaves the main window
+        and its new window comes to the front."""
+        self.fg_pid = LINE_PID
+        if self.popout_works and title not in self.popped:
+            self.popped.append(title)
+            if self.open_chat == title:
+                self.open_chat = None
+
+    def call_started(self) -> None:
+        self.calls += 1
 
     def _row(self, row_name: str) -> DictNode:
         node = DictNode("Button", "", row_name)
@@ -220,6 +237,8 @@ class FakeLine:
 
         def on_invoke() -> None:
             self.invoked.append(row_name)
+            if self.invoke_brings_front:  # live: a row Invoke brings LINE to the front
+                self.fg_pid = LINE_PID
             if self.switch_works and chat:
                 self.open_chat = chat
 

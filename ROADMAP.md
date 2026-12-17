@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: **M0 (foundation), M1 (read) and M2 (send) done.** Windows only. Current version 1.0.0.
+Status: **M0 (foundation), M1 (read) and M2 (send) done.** Windows only. Current version 1.0.0 (1.1.0 in progress).
 
 ## 1.0 (stable release)
 Must all be done before tagging 1.0. Order is a suggestion; items marked (user) need the user's
@@ -37,15 +37,20 @@ Raises trust and maintainability; may slip to 1.0.x if needed.
   more agent (Codex is currently unverified).
 - **Audit-log rotation**; type checking (pyright) and coverage in CI.
 
+## 1.1 (usability, plan/006)
+- [x] Settings app with tray icon: view/edit config, approve `agent_changes_to_review`.
+- [x] Opt-in `auto_popout` (header "open in separate window" Button; LINE comes forward).
+- [x] `get_status.ready_to_send`: all send blockers at once.
+
 ## Known limitation (document in README, not a task)
 Switching chats in the background is not possible (row Invoke and a posted row click both
-bring LINE to the front), so `read_opens_chat` / `switch_main_chat` are off by default.
-Chats must be popped out or already open in the main window. Revisit only with a new mechanism.
+bring LINE to the front), so `read_opens_chat` / `switch_main_chat` / `auto_popout` are off
+by default. Chats must be popped out or already open in the main window, or the user opts in
+to `auto_popout`. Revisit only with a new mechanism.
 
 ## Later (1.x)
 - Read history beyond what's rendered (scroll the message list via UIA ScrollPattern).
 - Find chats not visible in the list (via the search box, without focus stealing).
 - New-message notifications (UIA events or polling with change detection, token-friendly).
-- Simple settings GUI (view/edit config.json, review `agent_changes_to_review`).
 - Test and document more agents (Gemini CLI, Cursor, VS Code, others); MCP registry listing.
 - macOS support (Accessibility/AX API), if there is demand.

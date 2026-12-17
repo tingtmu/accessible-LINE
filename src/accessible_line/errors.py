@@ -15,7 +15,13 @@ MESSAGES: dict[str, str] = {
     "more specific allowlist name.",
     "switch_failed": "Could not switch LINE's main window to this chat.",
     "switch_disabled": "The chat is not open in LINE. Ask the user to pop it out into its own "
-    "window (or open it in LINE). Switching chats is off because it brings LINE to the front.",
+    "window (or open it in LINE), or to turn on auto_popout in the accessible-LINE settings "
+    "(tray icon). Switching chats is off because it brings LINE to the front.",
+    "popped_out_retry": "The chat was popped out into its own LINE window (auto_popout), "
+    "which brought LINE to the front, so nothing was typed. Retry the send once the user "
+    "has switched away from LINE.",
+    "popout_failed": "Could not pop the chat out into its own LINE window. Ask the user to "
+    "pop it out by hand.",
     "line_not_running": "LINE Desktop is not running.",
     "line_minimized": "LINE's window is minimized. Restore it (it may stay behind other windows).",
     "line_hidden": "LINE's window is hidden (e.g. closed to the tray). Open LINE's window "
@@ -28,8 +34,9 @@ MESSAGES: dict[str, str] = {
     "internal_error": "Unexpected internal error (details are kept out of this message "
     "for privacy; see the server's stderr for the error type).",
     "send_disabled": "Sending is disabled (send_enabled is false in config.json).",
-    "pending_review": "Sending is blocked until a human reviews the agent permission changes "
-    "listed under agent_changes_to_review in config.json (and deletes them).",
+    "pending_review": "Sending is blocked until the user reviews the agent permission changes "
+    "(agent_changes_to_review). Ask the user to open the accessible-LINE tray icon > "
+    "Review changes and approve them (or run accessible-line-settings).",
     "empty_message": "The message text is empty.",
     "invalid_text": "The message text contains characters that cannot be sent.",
     "multiline_text": "The message has more than one line. LINE's Return key sends, and a line "

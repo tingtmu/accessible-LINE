@@ -206,13 +206,42 @@ class LineUi:
             out.append(entry)
         return out
 
-    def _locate(
-        self, name: str, allow_switch: bool, strict: bool, group: bool
-    ) -> tuple[Window, Node, str]:
-        """(window, chat panel, source) for `name`. `strict` (sends) refuses any ambiguity."""
+    def pickable_chats(self) -> list[dict]:
+        """Names of the chats a user can pick in the settings app: popped-out windows (exact
+        titles) and the rows visible in the main window's chat list. Names only, never
+        previews. ONLY for the local settings app, on the user's click: never exposed
+        through MCP (AGENTS.md)."""
         main, others = self._snapshot()
-        popped = [(w, _chat_panel(w.root)) for w in others if _is_popout(w)]
-        popped = [(w, p) for w, p in popped if shows_chat(w.root, p, name, group)]
+        out: dict[str, dict] = {}
+        for w in others:
+            if _is_popout(w) and w.root is not None and w.root.name:
+                title = w.root.name
+                group = bool(header_token(_chat_panel(w.root), title))
+                out[title] = {"name": title, "group": group, "popped_out": True}
+        try:
+            root = self._require_main_tree(main, others)
+            rows = chat_rows(root)
+        except LineError:
+            if not out:
+                raise
+            rows = []
+        for r in rows:
+            name, group = parsing.row_candidate(r.name)
+            if name and name not in out:
+                out[name] = {"name": name, "group": group, "popped_out": False}
+        return list(out.values())
+
+    def _locate(
+        self, name: str, allow_switch: bool, strict: bool, group: bool, allow_popout: bool = False
+    ) -> tuple[Window, Node, str]:
+        """(window, chat panel, source) for `name`. `strict` (sends) refuses any ambiguity.
+
+        `allow_popout` (opt-in `auto_popout`): a chat that is not popped out is popped out
+        first, which brings LINE to the front. A send (`strict`) then stops with
+        `popped_out_retry` (LINE must be in the background to type); a read goes on.
+        """
+        main, others = self._snapshot()
+        popped = self._popped(others, name, group)
         root = main.root if main is not None and main.root is not None else None
         open_main = _chat_panel(root) if root is not None else None
         if strict:
@@ -222,6 +251,15 @@ class LineUi:
                 raise LineError("ambiguous")
         if popped:
             return popped[0][0], popped[0][1], "popped_out_window"
+        # A 1:1 chat already open in the main window is used there: popping it out would
+        # bring LINE forward for nothing (root is only read while visible, not minimized).
+        if main is not None and not group and shows_chat(root, open_main, name, False):
+            return main, open_main, "main_window"  # type: ignore[return-value]
+        if allow_popout:
+            win, panel = self._popout(name, group)
+            if strict:
+                raise LineError("popped_out_retry")
+            return win, panel, "popped_out_now"
         if group:
             raise LineError("group_not_popped_out")
 
@@ -246,21 +284,87 @@ class LineUi:
                 raise LineError("switch_failed")
             time.sleep(0.15)
 
-    def read(self, name: str, limit: int, allow_switch: bool, group: bool = False) -> dict:
-        _, panel, source = self._locate(name, allow_switch, strict=False, group=group)
-        if source != "main_window_switched":
+    @staticmethod
+    def _popped(others: list[Window], name: str, group: bool) -> list[tuple[Window, Node]]:
+        popped = [(w, _chat_panel(w.root)) for w in others if _is_popout(w)]
+        return [(w, p) for w, p in popped if shows_chat(w.root, p, name, group)]  # type: ignore[misc]
+
+    def _popout(self, name: str, group: bool) -> tuple[Window, Node]:
+        """Pop `name` out of the main window: row Invoke (switches the main chat), then the
+        header's "open in separate window" Button. Both bring LINE to the front (opt-in only,
+        research/m2-send-options.md). A minimized or hidden main window is refused (restoring
+        windows stays forbidden)."""
+        main, others = self._snapshot()
+        root = self._require_main_tree(main, others)
+        if not self._shows_in_main(root, name, group):
+            matches = [r for r in chat_rows(root) if parsing.row_matches(r.name, name)]
+            if not matches:
+                raise LineError("not_visible")
+            if len(matches) > 1:
+                raise LineError("ambiguous")
+            matches[0].invoke()
+            if not _wait_until(
+                lambda: self._shows_in_main(root, name, group), self._switch_timeout, 0.15
+            ):
+                raise LineError("switch_failed")
+        panel = _chat_panel(root)
+        buttons = [
+            b
+            for b in (panel.children()[0].children() if panel and panel.children() else [])
+            if b.control_type == "Button" and b.name in parsing.POPOUT_BUTTON_NAMES
+        ]
+        if len(buttons) != 1:
+            raise LineError("ui_not_recognized")
+        buttons[0].invoke()
+        found: list[tuple[Window, Node]] = []
+
+        def appeared() -> bool:
+            found[:] = self._popped(self._snapshot()[1], name, group)
+            return bool(found)
+
+        if not _wait_until(appeared, max(self._switch_timeout, 3.0), 0.15):
+            raise LineError("popout_failed")
+        return found[0]
+
+    @staticmethod
+    def _shows_in_main(root: Node, name: str, group: bool) -> bool:
+        """The main window's header names `name` (a group by its member token)."""
+        token = header_token(_chat_panel(root), name)
+        return bool(token) if group else token == ""
+
+    def read(
+        self,
+        name: str,
+        limit: int,
+        allow_switch: bool,
+        group: bool = False,
+        allow_popout: bool = False,
+    ) -> dict:
+        _, panel, source = self._locate(
+            name, allow_switch, strict=False, group=group, allow_popout=allow_popout
+        )
+        if source not in ("main_window_switched", "popped_out_now"):
             return _messages(panel, limit, source=source)
         # Require two identical reads so a message list that lags behind the header (still
-        # showing the previous chat) is never returned.
-        deadline = time.monotonic() + self._switch_timeout
+        # showing the previous chat, or still loading in a new window) is never returned.
+        # A new window's message view may not be built yet: not ready, not unrecognized.
+        new_window = source == "popped_out_now"
+        deadline = time.monotonic() + (
+            max(self._switch_timeout, 3.0) if new_window else self._switch_timeout
+        )
         previous = None
         while True:
-            current = _messages(panel, limit, source=source)
-            if current == previous:
+            try:
+                current = _messages(panel, limit, source=source)
+            except LineError as exc:
+                if not new_window or exc.code != "ui_not_recognized":
+                    raise
+                current = None
+            if current is not None and current == previous:
                 return current
             previous = current
             if time.monotonic() >= deadline:
-                raise LineError("switch_failed")
+                raise LineError("popout_failed" if new_window else "switch_failed")
             time.sleep(0.15)
 
     def send(
@@ -270,6 +374,7 @@ class LineUi:
         allow_switch: bool,
         abort: threading.Event,
         group: bool = False,
+        allow_popout: bool = False,
     ) -> dict:
         """Type `final` into the chat's input with posted messages and post Return.
 
@@ -281,7 +386,9 @@ class LineUi:
             # sending (see policy.mention_trigger).
             raise LineError("mention_text")
         self._require_background()
-        win, panel, source = self._locate(name, allow_switch, strict=True, group=group)
+        win, panel, source = self._locate(
+            name, allow_switch, strict=True, group=group, allow_popout=allow_popout
+        )
         self._require_background()  # a switch must not have brought LINE forward
         edit = input_edit(panel)
         if edit.value() != "":

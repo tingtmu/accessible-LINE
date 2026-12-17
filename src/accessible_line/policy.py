@@ -111,7 +111,7 @@ def widening_changes(changes: dict[str, dict]) -> list[str]:
             for perm in ("read", "send", "group"):
                 if a.get(perm) and not b.get(perm):
                     out.append(f"{key} {perm} granted")
-        elif key in ("send_enabled", "read_opens_chat", "switch_main_chat"):
+        elif key in ("send_enabled", "read_opens_chat", "switch_main_chat", "auto_popout"):
             if after and not before:
                 out.append(f"{key} enabled")
         elif key == "message_prefix":

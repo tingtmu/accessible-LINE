@@ -1,0 +1,337 @@
+"""The settings window (Tk main thread only). Logic lives in `model.py`.
+
+Every change is saved at once (text fields after a short pause). When config.json changes
+elsewhere the window reloads itself and marks new review entries; approval stays a
+separate, confirmed action bound to the file on screen (plan/006)."""
+
+from __future__ import annotations
+
+import tkinter as tk
+from collections.abc import Callable
+from tkinter import messagebox, simpledialog, ttk
+
+from PIL import ImageTk
+
+from ..config import ConfigStore
+from ..errors import LineError
+from . import icon, model, theme
+from .picker import PickerDialog
+from .strings import t
+
+_BOOL_KEYS = ("send_enabled", "dry_run_default", "auto_popout", "start_tray")
+_ADVANCED_KEYS = ("read_opens_chat", "switch_main_chat")
+_TEXT_KEYS = ("message_prefix", "max_length", "min_interval", "per_hour")
+_CHAT_COLS = ("read", "send", "group")
+TEXT_SAVE_DELAY_MS = 700
+
+
+class SettingsWindow:
+    def __init__(self, root: tk.Tk, store: ConfigStore, on_saved: Callable[[], None]) -> None:
+        self.store = store
+        self.on_saved = on_saved
+        self.snapshot: model.Snapshot | None = None
+        self.seen_review: set[str] | None = None  # None until the first load
+        self._loading = False
+        self._pending: str | None = None
+        self.top = tk.Toplevel(root, background=theme.CREAM)
+        self.top.title(t("app_title"))
+        self._icon = ImageTk.PhotoImage(icon.image(64))
+        self._logo = ImageTk.PhotoImage(icon.image(44))
+        self.top.iconphoto(True, self._icon)  # also for dialogs
+        self.top.protocol("WM_DELETE_WINDOW", self.close)
+        self.top.minsize(860, 560)
+        self.vars: dict[str, tk.Variable] = {}
+        self._build()
+        self.reload()
+        for var in self.vars.values():
+            delay = 0 if isinstance(var, tk.BooleanVar) else TEXT_SAVE_DELAY_MS
+            var.trace_add("write", lambda *_a, d=delay: self._schedule(d))
+
+    # -- layout -------------------------------------------------------------
+    def _build(self) -> None:
+        f = ttk.Frame(self.top, padding=(18, 14))
+        f.pack(fill="both", expand=True)
+
+        head = ttk.Frame(f)
+        head.pack(fill="x", pady=(0, 12))
+        ttk.Label(head, image=self._logo).pack(side="left", padx=(0, 10))
+        titles = ttk.Frame(head)
+        titles.pack(side="left")
+        ttk.Label(titles, text="accessible-LINE", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(titles, text=t("subtitle"), style="Subtitle.TLabel").pack(anchor="w")
+
+        self.review = ttk.LabelFrame(f, text=t("review_title"), style="Review.TLabelframe")
+        # No wraplength: Tk wraps only at spaces, not between CJK characters, so the
+        # strings carry their own line breaks.
+        ttk.Label(self.review, text=t("review_hint"), style="Review.TLabel",
+                  justify="left").pack(anchor="w")  # fmt: skip
+        self.review_list = tk.Listbox(self.review, height=3)
+        theme.style_listbox(self.review_list)
+        self.review_list.pack(fill="x", pady=(8, 0))
+        xscroll = ttk.Scrollbar(self.review, orient="horizontal", command=self.review_list.xview)
+        xscroll.pack(fill="x")
+        self.review_list.configure(xscrollcommand=xscroll.set)
+        self.approve_btn = ttk.Button(self.review, text=t("approve_all"),
+                                      style="Accent.TButton", command=self.approve)  # fmt: skip
+        self.approve_btn.pack(anchor="e", pady=(8, 0))
+        self._review_anchor = ttk.Frame(f)
+        self._review_anchor.pack(fill="x")
+
+        cols = ttk.Frame(f)
+        cols.pack(fill="both", expand=True)
+        cols.columnconfigure(0, weight=3, uniform="c")
+        cols.columnconfigure(1, weight=2, uniform="c")
+        cols.rowconfigure(0, weight=1)
+        self._build_chats(cols).grid(row=0, column=0, sticky="nsew", padx=(0, 12))
+        right = ttk.Frame(cols)
+        right.grid(row=0, column=1, sticky="nsew")
+        self._build_general(right).pack(fill="x")
+        self._build_advanced(right).pack(fill="x", pady=(12, 0))
+
+        self.status = ttk.Label(f, style="Status.TLabel", justify="left")
+        self.status.pack(fill="x", pady=(10, 0))
+
+    def _build_chats(self, parent: ttk.Frame) -> ttk.LabelFrame:
+        box = ttk.LabelFrame(parent, text=t("chats_title"))
+        ttk.Label(box, text=t("chats_hint"), style="Muted.Card.TLabel").pack(anchor="w")
+        self.tree = ttk.Treeview(box, columns=("name", *_CHAT_COLS), show="headings", height=8)
+        self.tree.heading("name", text=t("col_name"), anchor="w")
+        self.tree.column("name", width=220, anchor="w")
+        for col in _CHAT_COLS:
+            self.tree.heading(col, text=t(f"col_{col}"))
+            self.tree.column(col, width=56, anchor="center", stretch=False)
+        self.tree.pack(fill="both", expand=True, pady=(6, 0))
+        self.tree.bind("<Button-1>", self._toggle_cell)
+        row = ttk.Frame(box, style="Card.TFrame")
+        row.pack(fill="x", pady=(10, 0))
+        ttk.Button(row, text=t("pick_from_line"), command=self._pick).pack(side="left")
+        ttk.Button(row, text=t("add"), style="Soft.TButton", command=self._add_chat).pack(
+            side="left", padx=6
+        )
+        ttk.Button(row, text=t("remove"), style="Soft.TButton", command=self._remove_chat).pack(
+            side="right"
+        )
+        return box
+
+    def _build_general(self, parent: ttk.Frame) -> ttk.LabelFrame:
+        gen = ttk.LabelFrame(parent, text=t("general_title"))
+        for key in _BOOL_KEYS:
+            self.vars[key] = tk.BooleanVar()
+            ttk.Checkbutton(gen, text=t(key), variable=self.vars[key]).pack(anchor="w")
+        grid = ttk.Frame(gen, style="Card.TFrame")
+        grid.pack(fill="x", pady=(8, 0))
+        grid.columnconfigure(1, weight=1)
+        for row, key in enumerate(_TEXT_KEYS):
+            self.vars[key] = tk.StringVar()
+            ttk.Label(grid, text=t(key), style="Card.TLabel").grid(
+                row=row, column=0, sticky="w", padx=(0, 10), pady=3
+            )
+            ttk.Entry(grid, textvariable=self.vars[key], width=12).grid(
+                row=row, column=1, sticky="ew", pady=3
+            )
+        return gen
+
+    def _build_advanced(self, parent: ttk.Frame) -> ttk.LabelFrame:
+        adv = ttk.LabelFrame(parent, text=t("advanced_title"))
+        for key in _ADVANCED_KEYS:
+            self.vars[key] = tk.BooleanVar()
+            ttk.Checkbutton(adv, text=t(key), variable=self.vars[key]).pack(anchor="w")
+        return adv
+
+    # -- data -----------------------------------------------------------------
+    def reload(self) -> None:
+        try:
+            snap = model.load(self.store)
+        except LineError:
+            self.snapshot = None
+            self._set_status(t("config_invalid"), "error")
+            return
+        self.snapshot = snap
+        s = snap.settings
+        self._loading = True
+        try:
+            for key in (*_BOOL_KEYS, *_ADVANCED_KEYS):
+                self.vars[key].set(getattr(s, key))
+            self.vars["message_prefix"].set(s.message_prefix)
+            self.vars["max_length"].set(str(s.max_length))
+            self.vars["min_interval"].set(f"{s.rate_limit.min_interval_sec:g}")
+            self.vars["per_hour"].set(str(s.rate_limit.per_hour))
+            self.tree.delete(*self.tree.get_children())
+            for c in s.chats:
+                values = (c.name, *(_mark(getattr(c, k)) for k in _CHAT_COLS))
+                self.tree.insert("", "end", values=values)
+        finally:
+            self._loading = False
+        self._show_review(s.agent_changes_to_review)
+        self._set_status("")
+
+    def _show_review(self, entries: list[str]) -> None:
+        """Entries not shown before are marked as new: approval needs a fresh look."""
+        self.review_list.delete(0, "end")
+        for e in entries:
+            new = self.seen_review is not None and e not in self.seen_review
+            self.review_list.insert("end", (t("new_mark") if new else "") + e)
+            if new:
+                self.review_list.itemconfig("end", foreground=theme.ERROR)
+        self.seen_review = set(entries)
+        self.review_list.configure(height=max(1, min(len(entries), 5)))
+        if entries:
+            self.review.pack(fill="x", pady=(0, 12), before=self._review_anchor)
+        else:
+            self.review.pack_forget()
+
+    def file_changed(self, digest: str | None) -> None:
+        """Called by the tray's poll when config.json changed on disk."""
+        if self.snapshot is not None and digest == self.snapshot.digest:
+            return
+        if self._pending is not None:  # the user's last edit goes first, on the old file:
+            self.top.after_cancel(self._pending)  # it fails as stale and the window reloads
+            self._pending = None
+            self._autosave()
+            return
+        self.reload()
+        self._set_status(t("reloaded"))
+
+    def _form(self) -> dict:
+        def num(key: str, cast: type) -> object:
+            raw = self.vars[key].get().strip()
+            try:
+                return cast(raw)
+            except ValueError:
+                return raw  # pydantic reports the key
+
+        chats = []
+        for item in self.tree.get_children():
+            name, *flags = self.tree.item(item, "values")
+            perms = {k: f == _mark(True) for k, f in zip(_CHAT_COLS, flags, strict=True)}
+            chats.append({"name": name, **perms})
+        return {
+            **{k: bool(self.vars[k].get()) for k in (*_BOOL_KEYS, *_ADVANCED_KEYS)},
+            "message_prefix": self.vars["message_prefix"].get(),
+            "max_length": num("max_length", int),
+            "rate_limit": {"min_interval_sec": num("min_interval", float),
+                           "per_hour": num("per_hour", int)},
+            "chats": chats,
+        }  # fmt: skip
+
+    def _schedule(self, delay: int) -> None:
+        if self._loading or self.snapshot is None:
+            return
+        if self._pending is not None:
+            self.top.after_cancel(self._pending)
+        self._pending = self.top.after(delay, self._autosave)
+
+    def _autosave(self) -> None:
+        self._pending = None
+        self._save(approve=False)
+
+    def _save(self, approve: bool) -> bool:
+        if self.snapshot is None:
+            return False
+        try:
+            new = model.build(self.snapshot.settings, self._form())
+        except LineError as exc:
+            self._set_status(t("invalid", keys=exc.detail or ""), "error")
+            return False
+        if new == self.snapshot.settings and not approve:
+            return True
+        try:
+            self.snapshot = model.save(self.store, self.snapshot, new, approve)
+        except LineError as exc:
+            if exc.code != "config_changed_externally":
+                self._set_status(t("config_invalid"), "error")
+                return False
+            self.reload()  # an agent wrote meanwhile: show its file; the edit is not applied
+            self._set_status(t("stale"), "error")
+            return False
+        self._show_review(self.snapshot.settings.agent_changes_to_review)
+        self._set_status(t("approved") if approve else t("saved"), "ok")
+        self.on_saved()
+        return True
+
+    def approve(self) -> None:
+        if self.snapshot is None:
+            return
+        shown = self.snapshot
+        entries = shown.settings.agent_changes_to_review
+        if not entries:
+            return
+        listing = "\n".join(f"• {e}" for e in entries)
+        if not messagebox.askyesno(
+            t("app_title"), t("approve_confirm", n=len(entries), items=listing), parent=self.top
+        ):
+            return
+        # The tray keeps polling while the dialog is open: if the file changed meanwhile, the
+        # window reloaded and the new entries were never in the dialog. Approve nothing.
+        if self.snapshot is not shown:
+            self._set_status(t("approve_stale"), "error")
+            return
+        self._save(approve=True)
+
+    # -- chat table -------------------------------------------------------------
+    def _toggle_cell(self, event: tk.Event) -> None:
+        if self.tree.identify_region(event.x, event.y) != "cell":
+            return
+        item = self.tree.identify_row(event.y)
+        col = self.tree.identify_column(event.x)  # "#1" = name
+        if not item or col in ("", "#1"):
+            return
+        values = list(self.tree.item(item, "values"))
+        idx = int(col[1:]) - 1
+        values[idx] = _mark(values[idx] != _mark(True))
+        self.tree.item(item, values=values)
+        self._schedule(0)
+
+    def _names(self) -> set[str]:
+        return {self.tree.item(i, "values")[0] for i in self.tree.get_children()}
+
+    def _add_rows(self, chats: list[dict]) -> None:
+        names = self._names()
+        for c in chats:
+            if c["name"] not in names:
+                group = c.get("group", False)
+                values = (c["name"], _mark(True), _mark(False), _mark(group))
+                self.tree.insert("", "end", values=values)
+        self._schedule(0)
+
+    def _pick(self) -> None:
+        PickerDialog(self.top, self._names(), self._add_rows)
+
+    def _add_chat(self) -> None:
+        name = simpledialog.askstring(t("app_title"), t("add_prompt"), parent=self.top)
+        name = (name or "").strip()
+        if not name:
+            return
+        if name in self._names():
+            self._set_status(t("duplicate"), "error")
+            return
+        self._add_rows([{"name": name}])
+
+    def _remove_chat(self) -> None:
+        for item in self.tree.selection():
+            self.tree.delete(item)
+        self._schedule(0)
+
+    # -- helpers ------------------------------------------------------------------
+    def _set_status(self, text: str, kind: str = "") -> None:
+        color = {"error": theme.ERROR, "ok": theme.OK}.get(kind, theme.MUTED)
+        self.status.configure(text=text, foreground=color)
+
+    def show(self) -> None:
+        self.top.deiconify()
+        self.top.lift()
+        self.top.focus_force()
+
+    def close(self) -> None:
+        """Save an edit still waiting for its pause before the window goes away."""
+        if self._pending is not None:
+            self.top.after_cancel(self._pending)
+            self._autosave()
+        self.top.destroy()
+
+    def alive(self) -> bool:
+        return bool(self.top.winfo_exists())
+
+
+def _mark(flag: bool) -> str:
+    return "✓" if flag else ""

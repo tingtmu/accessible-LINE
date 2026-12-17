@@ -6,6 +6,30 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Settings app with a tray icon (`accessible-line-settings`, tkinter + pystray): view and
+  edit every setting and the chat allowlist, approve agent changes. Saves only on top of the
+  file it showed (an agent's change meanwhile needs a reload). A Windows notification
+  reports how many changes wait for review, never their content. UI in English or
+  Traditional Chinese, following Windows' language. Pastel theme matching the icon;
+  changes save automatically; "Pick from LINE" lists the chats LINE shows (names only) with
+  a search box, so users need not type exact names.
+- The MCP server starts the tray app (isolated `pythonw -I`, one per config file); new
+  human-only setting `start_tray` (default `true`).
+- Opt-in `auto_popout` (default `false`, a widening change): a chat that is not open is
+  popped out into its own window through the chat header's pop-out Button. This brings LINE
+  to the front once per chat. `read_messages` then reads it; `send_message` stops with the
+  new code `popped_out_retry` (nothing typed) and the agent retries. New code
+  `popout_failed`.
+- `get_status` reports `ready_to_send`: every blocker per chat at once (`send_disabled`,
+  `pending_review`, `not_open`, `will_pop_out`).
+
+### Changed
+- `pending_review` and `switch_disabled` messages point to the settings app.
+- New dependencies: `pystray`, `pillow`.
+- Upgrading: a 1.0.x server cannot read a config written by this version (new keys); quit
+  the old tray and restart agents after upgrading.
+
 ## [1.0.0] - 2026-12-11
 
 ### Added

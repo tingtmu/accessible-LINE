@@ -23,6 +23,8 @@ classifiers = [
 ]
 dependencies = [
     "mcp>=2.3,<3",
+    "pillow>=11,<14",
+    "pystray>=0.19.5,<0.20",
     "uiautomation>=2.0.29,<3",
 ]
 
@@ -35,6 +37,9 @@ Changelog = "https://github.com/tingtmu/accessible-LINE/blob/main/CHANGELOG.md"
 [project.scripts]
 accessible-line-mcp = "accessible_line.server:main"
 accessible-line-inspect = "accessible_line.inspect_cli:main"
+
+[project.gui-scripts]
+accessible-line-settings = "accessible_line.gui.tray:main"
 
 [tool.uv.build-backend]
 module-name = "accessible_line"  # the distribution is accessible-line-mcp (the uvx name)
