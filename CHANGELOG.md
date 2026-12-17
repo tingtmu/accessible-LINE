@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-17
+
 ### Added
 - Settings app with a tray icon (`accessible-line-settings`, tkinter + pystray): view and
   edit every setting and the chat allowlist, approve agent changes. Saves only on top of the
