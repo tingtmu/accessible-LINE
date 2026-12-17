@@ -5,9 +5,11 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-17)
-- 1.1.0 is released (PyPI `accessible-line-mcp`, tag `v1.1.0`).
-- plan/008 is implemented and committed on main, **not released** (CHANGELOG `[Unreleased]`,
-  breaking: `popped_out_retry` gone, `rendered_only` dropped). It holds:
+- **2.0.0 tagged and pushed** (plan/008; major because `popped_out_retry` and `rendered_only`
+  were removed). GitHub Release v2.0.0 is created. The Release workflow passed CI + build and
+  **waits for the user to approve the `pypi` environment**; after that, verify
+  `uvx accessible-line-mcp` and the PyPI page (docs/RELEASING.md steps 9 and 11).
+- 2.0.0 holds:
   - Sends work while LINE is in front, behind `line_ui.InputGuard` (idle 1.5 s, no
     modifier/mouse button held, abort + clean up on new input). A pop-out send sends in the
     same call.
@@ -16,33 +18,33 @@ and keep it under 100 lines.
   - `read` field + time fixed for own messages ("<time>, Read N").
   - Human-only `hand_back_focus`: after a pop-out jump, `SetForegroundWindow(prev)`, and if
     refused (always, from a console-less MCP server) one zero-distance `SendInput` mouse move
-    (`focusback.py`) and one more try. AGENTS.md hard rules updated accordingly.
-- Verified: 275 unit tests; live smoke OK on Keep Memo and the test group, including
-  `--auto-popout --hand-back --send` (pop-out, hand-back, scroll, real send). Opus reviewed
-  the plan and the diff; all confirmed findings fixed.
+    (`focusback.py`) and one more try.
+- Verified: 275 unit tests, wheel handshake (venv + uvx), live smoke incl.
+  `--auto-popout --hand-back --send`. Manual guard test by the user: holding Shift →
+  `line_in_use`, nothing typed. Typing mid-send → stopped after ~500 chars; the user's
+  letters were mixed in, so cleanup left the box as is (`input_changed`, by design: never
+  delete the user's text). The user accepted that behaviour.
 
-## Not verified yet
-- Guard with the user at the keyboard (an agent must not inject keys): with LINE in front,
-  hold Shift during a send → `line_in_use` and nothing typed; type during a long send →
-  `line_in_use` and our text removed. Ask the user to do these by hand.
+## Known limits / not verified
 - The hand-back fixes made after the Opus diff review (wait for LINE's second jump, idle
   criterion, zero-move fallback) were checked live but not re-reviewed by Opus.
-- Known limitation: `hand_back_focus` restores keyboard focus, not the z-order; LINE's
-  windows stay above other windows (visible on a second monitor). Fix sketched in
-  research/foreground.md, not done (cosmetic).
+- `hand_back_focus` restores keyboard focus, not the z-order; LINE's windows stay above
+  other windows (visible on a second monitor). Fix sketched in research/foreground.md, not
+  done (cosmetic).
 - Wheel scrolling in the main window (only popped-out windows scroll); zh-TW `已讀` marker
   shape (only the English UI was seen).
 - The running `line` MCP server in Claude Code still runs the old code until restarted.
 
 ## Next
-1. Optional manual guard checks above; then release 1.2.0 (version bump, tag, PyPI).
-2. Later 1.x: structured MCP output, README.zh-TW, audit rotation, pyright and coverage in CI.
+1. After the PyPI approval: verify the release (above).
+2. Later 2.x: structured MCP output, README.zh-TW, audit rotation, pyright and coverage in CI.
 
 ## Waiting on the user
 - Real config: `send_enabled` true, Keep Memo and the test group have send, `auto_popout`
   on. `hand_back_focus` is off until the user turns it on in the settings app.
 - Several popped-out windows are open (test group, Keep Memo, one read-only group the user
-  opened for scroll probes); Keep Memo and the test group hold smoke messages.
+  opened for scroll probes); Keep Memo and the test group hold smoke messages. Keep Memo's
+  input box holds leftover text from the manual guard test: the user clears it.
 - Optionally fill `.tmp/private-terms.txt` for `privacy_check.py`.
 
 ## Gotchas
