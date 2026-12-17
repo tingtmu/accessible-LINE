@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-17
+
 ### Changed
 - `send_message` works while LINE is the active window (plan/008): it waits until the user
   has not touched the keyboard or mouse for 1.5 s with no modifier key or mouse button
