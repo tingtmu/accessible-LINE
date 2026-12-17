@@ -5,45 +5,48 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-17)
-- **2.0.0 is released** (PyPI `accessible-line-mcp`, tag `v2.0.0`, GitHub Release; plan/008;
-  major because `popped_out_retry` and `rendered_only` were removed). Verified: PyPI has the
-  wheel + sdist and renders the README; `uvx accessible-line-mcp@2.0.0` answers MCP
-  `initialize`.
-- 2.0.0 holds:
-  - Sends work while LINE is in front, behind `line_ui.InputGuard` (idle 1.5 s, no
-    modifier/mouse button held, abort + clean up on new input). A pop-out send sends in the
-    same call.
-  - `read_messages` scrolls popped-out chats with posted `WM_MOUSEWHEEL` for older history
-    (`limit` up to 300, fields `scrolled` / `reached_top`), then scrolls back.
-  - `read` field + time fixed for own messages ("<time>, Read N").
-  - Human-only `hand_back_focus`: after a pop-out jump, `SetForegroundWindow(prev)`, and if
-    refused (always, from a console-less MCP server) one zero-distance `SendInput` mouse move
-    (`focusback.py`) and one more try.
-- Verified: 275 unit tests, wheel handshake (venv + uvx), live smoke incl.
-  `--auto-popout --hand-back --send`. Manual guard test by the user: holding Shift →
-  `line_in_use`, nothing typed. Typing mid-send → stopped after ~500 chars; the user's
-  letters were mixed in, so cleanup left the box as is (`input_changed`, by design: never
-  delete the user's text). The user accepted that behaviour.
+- **2.0.0 is released** (PyPI `accessible-line-mcp`). `main` is ahead of it with unreleased
+  work (CHANGELOG `[Unreleased]`), all pushed:
+  - `GLOSSARY.md`: shared vocabulary for the user and agents. Use its terms; challenge
+    conflicting ones. Key split: **Read permission** / **Read receipt** (zh-TW 我被已讀:
+    others read our message) / **Mark as read** (zh-TW 我已讀對方: LINE marks others'
+    messages read once the chat is popped out or shown in the main window; the sender sees
+    it). Also Foreground (not "front"), User (not "human", except Human-only setting).
+  - plan/009: `hand_back_focus` default on (human-only; acts only after an `auto_popout`
+    jump; an agent can turn `auto_popout` on, recorded for review). Existing configs keep
+    their stored value. Settings app *Restore defaults* button: resets every setting, keeps
+    the chat list and the review list, hash-checked. Plan and diff reviewed by Opus;
+    findings fixed.
+- Hand-back verified live this session: after an auto pop-out the foreground returned to
+  the user's window.
+- Verified: 278 unit tests, ruff, privacy check. **Not verified:** the Restore defaults
+  button in the real tray app (only exercised headless).
+- `ROADMAP.md` rewritten for 2.x. Next big item: **scheduled messages** (open design
+  points listed there). Sticker sending needs a UIA dump of the sticker panel first.
+  Send files and calls are "Not planned" (reasons in ROADMAP): do not re-propose.
+- Competitive note: OpenAI "Skydive" (2026-12-14) is ChatGPT-Mac-only, foreground,
+  Pro plans; OpenAI computer use on Windows is foreground-only. Windows versions are
+  announced as "soon". Our edge: Windows, fully background, per-chat allowlist, review
+  gate, any MCP client. Favour MCP-only features (e.g. scheduling).
 
 ## Known limits / not verified
-- The hand-back fixes made after the Opus diff review (wait for LINE's second jump, idle
-  criterion, zero-move fallback) were checked live but not re-reviewed by Opus.
-- `hand_back_focus` restores keyboard focus, not the z-order; LINE's windows stay above
-  other windows (visible on a second monitor). Fix sketched in research/foreground.md, not
-  done (cosmetic).
+- `hand_back_focus` restores keyboard focus, not the z-order (LINE stays above other
+  windows; cosmetic, sketch in research/foreground.md).
 - Wheel scrolling in the main window (only popped-out windows scroll); zh-TW `已讀` marker
   shape (only the English UI was seen).
-- The running `line` MCP server in Claude Code still runs the old code until restarted.
+- Restore defaults: if an agent writes in the instant between the reset write and the
+  reload, the status says "restored" instead of "reloaded" (approval safety unaffected).
 
 ## Next
-1. Later 2.x: structured MCP output, README.zh-TW, audit rotation, pyright and coverage in CI.
+1. User checks Restore defaults in the tray app (needs a tray restart to load the new code).
+2. Plan scheduled messages (plan/010), probably in a fresh session.
+3. Later 2.x: structured MCP output, README.zh-TW, audit rotation, pyright and coverage.
+4. Release 2.1.0 when a user-visible feature lands (docs/RELEASING.md).
 
 ## Waiting on the user
 - Real config: `send_enabled` true, Keep Memo and the test group have send, `auto_popout`
-  on. `hand_back_focus` is off until the user turns it on in the settings app.
-- Several popped-out windows are open (test group, Keep Memo, one read-only group the user
-  opened for scroll probes); Keep Memo and the test group hold smoke messages. Keep Memo's
-  input box holds leftover text from the manual guard test: the user clears it.
+  and `hand_back_focus` on.
+- The running `line` MCP server and the user's tray still run 2.0.0 code until restarted.
 - Optionally fill `.tmp/private-terms.txt` for `privacy_check.py`.
 
 ## Gotchas
@@ -59,9 +62,11 @@ and keep it under 100 lines.
   message to one page (post one per notch); message items carry no structure (sender and
   reply quotes are text only).
 - Posted keys go to Qt's focus widget: always click the input and probe one char first.
-- Never print real chat names or messages; keep the test group and bot names (in Claude's
-  memory) out of repo files. `uiautomation` is imported only on worker threads.
+- Never print real chat names or messages (the audit log holds real names: don't tail it
+  to the console); keep the test group and bot names (in Claude's memory) out of repo files.
+  `uiautomation` is imported only on worker threads.
 - Smoke config sets `start_tray: false`. Test trays use a .tmp config plus `LOCALAPPDATA` and
   are stopped by PID. Never stop the user's own tray.
+- GUI strings are literal Unicode in `gui/strings.py` (EN and zh-TW parity is tested).
 - Talk to the user in Traditional Chinese, with English for technical terms. Repo files are
   in English.
