@@ -10,6 +10,7 @@ import pytest
 from accessible_line.config import ConfigStore, Settings
 from accessible_line.errors import LineError
 from accessible_line.gui import launch, model, single_instance, strings
+from accessible_line.schedule import ScheduleStore
 
 SECRET = "Secret Neighbour Group"
 
@@ -121,7 +122,14 @@ def test_server_respects_start_tray(monkeypatch, tmp_path: Path) -> None:
 
     store = ConfigStore(tmp_path / "config.json")
     store.path.write_text(Settings(start_tray=False).model_dump_json(), encoding="utf-8")
-    server.set_app(server.App(store=store, audit=AuditLog(tmp_path / "a.jsonl")))
+    server.set_app(
+        server.App(
+            line_mutex=None,
+            schedule=ScheduleStore(tmp_path / "s.json"),
+            store=store,
+            audit=AuditLog(tmp_path / "a.jsonl"),
+        )
+    )
     started: list[Path] = []
     monkeypatch.setattr(server, "spawn_tray", started.append)
     try:

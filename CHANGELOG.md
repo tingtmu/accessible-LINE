@@ -7,10 +7,18 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
+- The rate limit counts a send once it starts typing; sends refused before that (chat not
+  open, user busy in LINE, draft in the box) no longer use it up.
+- The MCP server and the tray app never drive LINE at the same time (a session-wide lock).
 - `hand_back_focus` is on by default (plan/009). It still acts only after an `auto_popout`
   jump, and `auto_popout` stays off by default. Existing config.json files keep their value.
 
 ### Added
+- **Scheduled messages** (plan/010): `schedule_message`, `list_scheduled_messages`,
+  `cancel_scheduled_message`. The tray app sends them at their time (retries within a send
+  window). New human-only setting `approve_scheduled` (default on): a scheduled message
+  waits for your approval in the tray's *Scheduled messages* window. `get_status` shows the
+  PC's local time and UTC offset.
 - Settings app: a *Restore defaults* button. Every setting goes back to its default; the
   chat list and the agent changes awaiting review are kept.
 

@@ -6,28 +6,25 @@ and keep it under 100 lines.
 
 ## State (2026-12-17)
 - **2.0.0 is released** (PyPI `accessible-line-mcp`). `main` is ahead of it with unreleased
-  work (CHANGELOG `[Unreleased]`), all pushed:
-  - `GLOSSARY.md`: shared vocabulary for the user and agents. Use its terms; challenge
-    conflicting ones. Key split: **Read permission** / **Read receipt** (zh-TW 我被已讀:
-    others read our message) / **Mark as read** (zh-TW 我已讀對方: LINE marks others'
-    messages read once the chat is popped out or shown in the main window; the sender sees
-    it). Also Foreground (not "front"), User (not "human", except Human-only setting).
-  - plan/009: `hand_back_focus` default on (human-only; acts only after an `auto_popout`
-    jump; an agent can turn `auto_popout` on, recorded for review). Existing configs keep
-    their stored value. Settings app *Restore defaults* button: resets every setting, keeps
-    the chat list and the review list, hash-checked. Plan and diff reviewed by Opus;
-    findings fixed.
-- Hand-back verified live this session: after an auto pop-out the foreground returned to
-  the user's window.
-- Verified: 278 unit tests, ruff, privacy check. **Not verified:** the Restore defaults
-  button in the real tray app (only exercised headless).
-- `ROADMAP.md` rewritten for 2.x. Next big item: **scheduled messages** (open design
-  points listed there). Sticker sending needs a UIA dump of the sticker panel first.
-  Send files and calls are "Not planned" (reasons in ROADMAP): do not re-propose.
-- Competitive note: OpenAI "Skydive" (2026-12-14) is ChatGPT-Mac-only, foreground,
-  Pro plans; OpenAI computer use on Windows is foreground-only. Windows versions are
-  announced as "soon". Our edge: Windows, fully background, per-chat allowlist, review
-  gate, any MCP client. Favour MCP-only features (e.g. scheduling).
+  work (CHANGELOG `[Unreleased]`):
+  - `GLOSSARY.md`: shared vocabulary. Use its terms; challenge conflicting ones. Key split:
+    **Read receipt** (zh-TW 我被已讀) / **Mark as read** (zh-TW 我已讀對方). Also Foreground
+    (not "front"), User (not "human", except Human-only setting), Scheduler (not "sender").
+  - plan/009: `hand_back_focus` default on; settings app *Restore defaults*.
+  - **plan/010 scheduled messages** (implemented, Opus plan + diff reviews applied):
+    `schedule_message` / `list_scheduled_messages` / `cancel_scheduled_message`; the tray's
+    Scheduler (`gui/scheduler.py`) sends due ones via `sending.py` on its own UIA worker
+    thread; `scheduled.json` in LocalAppData (`schedule.py`, store mutex); Human-only
+    `approve_scheduled` (default on) with a *Scheduled messages* window; session-wide LINE
+    mutex (`winmutex.py`) for send/read across processes; rate limit now counts a send only
+    once typing starts.
+- Verified: 316 unit tests, ruff, privacy check; live Scheduler E2E to Keep Memo (sent on
+  time, foreground unchanged, no text in audit). **Not verified:** the tray's *Scheduled
+  messages* window and approve flow in the real tray; sending while the session is locked;
+  the Restore defaults button in the real tray.
+- Competitive note: OpenAI "Skydive" (2026-12-14) is Mac-only, foreground; OpenAI computer use
+  on Windows is foreground-only. Our edge: Windows, fully background, per-chat allowlist,
+  review gate, any MCP client. Favour MCP-only features.
 
 ## Known limits / not verified
 - `hand_back_focus` restores keyboard focus, not the z-order (LINE stays above other
@@ -38,10 +35,11 @@ and keep it under 100 lines.
   reload, the status says "restored" instead of "reloaded" (approval safety unaffected).
 
 ## Next
-1. User checks Restore defaults in the tray app (needs a tray restart to load the new code).
-2. Plan scheduled messages (plan/010), probably in a fresh session.
-3. Later 2.x: structured MCP output, README.zh-TW, audit rotation, pyright and coverage.
-4. Release 2.1.0 when a user-visible feature lands (docs/RELEASING.md).
+1. User checks in the real tray (restart it to load new code): *Scheduled messages* window
+   (approve / cancel), `approve_scheduled` checkbox, Restore defaults.
+2. Live check: a scheduled send while Windows is locked; document the result in README.
+3. Release 2.1.0 (docs/RELEASING.md): scheduled messages are the user-visible feature.
+4. Later 2.x: structured MCP output, README.zh-TW, audit rotation, pyright and coverage.
 
 ## Waiting on the user
 - Real config: `send_enabled` true, Keep Memo and the test group have send, `auto_popout`

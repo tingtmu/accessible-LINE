@@ -27,6 +27,8 @@ Read (M1) and send (M2). See [ROADMAP.md](ROADMAP.md).
 | `list_allowed_chats` | Allowlisted chats as seen in the chat list (unread count, preview). Does **not** mark anything read |
 | `read_messages(chat_name, limit)` | Latest messages of an allowlisted chat (up to 300; scrolls a popped-out chat for older ones) |
 | `send_message(chat_name, text, dry_run)` | Send a one-line message to a chat allowed to send |
+| `schedule_message(chat_name, text, send_at, window_minutes)` | Schedule a message for later; the tray app sends it (needs your approval by default) |
+| `list_scheduled_messages` / `cancel_scheduled_message(id)` | See or cancel scheduled messages |
 | `update_settings(changes)` | Change settings (returns a diff; widening changes are flagged for your review) |
 | `set_chat_permission(chat_name, read, send, remove)` | Edit the allowlist |
 
@@ -86,8 +88,8 @@ To allow it, set `"send_enabled": true` and `"send": true` on the chat in `confi
   The chat's message box must be empty: a draft is never touched (`input_not_empty`). The chat must already be open in LINE's main window or popped
   out: sending never switches chats. One line only: any line break (even a trailing
   one) is refused with `multiline_text` and nothing is typed, because a posted Return sends.
-- **Limits:** `max_length`, `rate_limit` (counted from the audit log, failed attempts
-  included), and `message_prefix` (put in front of every message, e.g. `"[bot] "`).
+- **Limits:** `max_length`, `rate_limit` (counted from the audit log: every send that got
+  as far as typing, failed ones included; a send refused before typing does not count), and `message_prefix` (put in front of every message, e.g. `"[bot] "`).
   `dry_run_default: true` makes every send a dry run unless the agent passes
   `dry_run: false`.
 - **Review gate:** while `agent_changes_to_review` is not empty, every send is refused
@@ -100,6 +102,30 @@ To allow it, set `"send_enabled": true` and `"send": true` on the chat in `confi
   `send_unknown`, `send_failed` or `input_changed`, check LINE before trying again. If you
   type into the same chat at the very moment a send runs, the two can still mix.
 - The audit log records each attempt (chat, length, outcome), never the text.
+
+## Scheduled messages
+Ask your agent to send something later ("send this to Keep Memo at 9:00 tomorrow"). The agent
+calls `schedule_message`; the **tray app** sends it at that time, so it must be running
+(nothing is sent while it is not; MCP clients can come and go).
+
+- **Your approval first (default):** with *Messages the AI agent schedules need my approval*
+  on, a new scheduled message waits in the tray app's *Scheduled messages* window until you
+  approve it there; a Windows notification tells you how many wait (never names or text).
+  The window shows the text exactly as it will be typed. Only you can turn this off.
+- **Checked at send time:** send permission, `send_enabled`, the review gate, the rate limit
+  and the prefix are those in force when it is sent, not when it was scheduled.
+- **Best effort:** if the send is blocked (you are using LINE, the chat is not open, rate
+  limit...), it is retried (1, 2, 4, 8, then every 15 minutes) until `window_minutes`
+  (default 30, up to 240) after the time; then it is marked *missed*. A send that may have
+  gone out halfway is never retried (*may have been sent: check LINE*).
+- Times without an offset are the PC's local time; at most 30 days ahead, at most 20
+  waiting. You or the agent can cancel a waiting message.
+- The text is kept in `%LOCALAPPDATA%\accessible-line\scheduled.json` (not roaming) only
+  until the message is finished; finished entries disappear after a day. The audit log never
+  holds the text.
+- Not verified yet: sending while Windows is locked.
+- After upgrading, restart your agents too: an MCP server from before scheduled messages does
+  not take the lock that keeps it from typing into LINE while the tray sends.
 
 ## Install
 Requirements: Windows 10/11, LINE Desktop 26.6+ running (its window may be behind others, but

@@ -20,7 +20,10 @@ from .picker import PickerDialog
 from .rounded import RoundButton, RoundCard
 from .strings import t
 
-_BOOL_KEYS = ("send_enabled", "dry_run_default", "auto_popout", "hand_back_focus", "start_tray")
+_BOOL_KEYS = (
+    "send_enabled", "dry_run_default", "approve_scheduled", "auto_popout", "hand_back_focus",
+    "start_tray",
+)  # fmt: skip
 _ADVANCED_KEYS = ("read_opens_chat", "switch_main_chat")
 _TEXT_KEYS = ("message_prefix", "max_length", "min_interval", "per_hour")
 _CHAT_COLS = ("read", "send", "group")
@@ -29,9 +32,16 @@ REVIEW_MAX_LINES = 8
 
 
 class SettingsWindow:
-    def __init__(self, root: tk.Tk, store: ConfigStore, on_saved: Callable[[], None]) -> None:
+    def __init__(
+        self,
+        root: tk.Tk,
+        store: ConfigStore,
+        on_saved: Callable[[], None],
+        on_scheduled: Callable[[], None] | None = None,
+    ) -> None:
         self.store = store
         self.on_saved = on_saved
+        self.on_scheduled = on_scheduled
         self.snapshot: model.Snapshot | None = None
         self.seen_review: set[str] | None = None  # None until the first load
         self._loading = False
@@ -157,7 +167,11 @@ class SettingsWindow:
             ttk.Entry(grid, textvariable=self.vars[key], width=12).grid(
                 row=row, column=1, sticky="ew", pady=3
             )
-        RoundButton(gen, t("reset"), self.restore_defaults, "soft").pack(anchor="e", pady=(10, 0))
+        row = ttk.Frame(gen, style="Card.TFrame")
+        row.pack(fill="x", pady=(10, 0))
+        if self.on_scheduled is not None:
+            RoundButton(row, t("sched_open"), self.on_scheduled, "soft").pack(side="left")
+        RoundButton(row, t("reset"), self.restore_defaults, "soft").pack(side="right")
         return card
 
     def _build_advanced(self, parent: ttk.Frame) -> RoundCard:

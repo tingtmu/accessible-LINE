@@ -15,14 +15,18 @@ do not over engineering. focus on long term maintainability and scalability and 
 - `uv run python scripts/privacy_check.py` - run before every commit
 
 ## Architecture (src/accessible_line/)
-`server.py` (MCP tools, thin) → `config.py` (pydantic settings, atomic save) / `policy.py`
-(allowlist, send checks, permission-widening detection) / `audit.py` (JSONL) → `worker.py`
+`server.py` (MCP tools, thin) → `sending.py` (`App`, the one send path) → `config.py` (pydantic
+settings, atomic save) / `policy.py` (allowlist, send checks, permission-widening detection) /
+`audit.py` (JSONL) / `schedule.py` (`scheduled.json`, Scheduled message states) → `worker.py`
 (one dedicated UIA/COM thread; timeouts restart it) → `line_ui.py` (LINE logic over the
 `nodes.py` tree abstraction) + `parsing.py` (en/zh-TW strings) + `winapi.py` (Win32,
 read-only except the foreground hand-back) + `postinput.py` (the only input:
-PostMessage to LINE's window).
+PostMessage to LINE's window). `winmutex.py`: named mutexes shared across processes (UI calls
+that may post input, send and read, hold the session-wide LINE mutex on their worker thread).
 `gui/` is the settings tray app (tkinter + pystray), a separate process started by
-`server.py` via `gui/launch.py`; it never imports `uiautomation`.
+`server.py` via `gui/launch.py`; it hosts the Scheduler (`gui/scheduler.py`), which sends due
+Scheduled messages through `sending.py`. It uses `uiautomation` only on UIA worker threads
+(the Scheduler and "Pick from LINE"), never on the Tk thread.
 LINE PC (26.6+) is Qt: locate elements by ClassName + structure, never by localized text or
 coordinates. See `research/line-uia-tree.md`.
 

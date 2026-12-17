@@ -11,6 +11,7 @@ import json
 import os
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
@@ -54,6 +55,9 @@ class Settings(BaseModel):
     # foreground back to the window the user was using (best effort, research/foreground.md).
     # On by default: it only acts after an opt-in auto_popout jump (plan/009).
     hand_back_focus: bool = True
+    # Human-only (not in UPDATABLE_KEYS): a Scheduled message the agent creates waits for the
+    # user's approval in the settings app before it can be sent (plan/010).
+    approve_scheduled: bool = True
     # Human-only (not in UPDATABLE_KEYS): the MCP server starts the settings tray app.
     start_tray: bool = True
     # Human-only (not in UPDATABLE_KEYS): text size of the settings app.
@@ -127,22 +131,32 @@ class ConfigStore:
         self._write(settings)
 
     def _write(self, settings: Settings) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
         data = (json.dumps(settings.model_dump(), ensure_ascii=False, indent=2) + "\n").encode()
-        fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".config-", suffix=".tmp")
-        with os.fdopen(fd, "wb") as f:
-            f.write(data)
-        self.last_seen_hash = _hash(data)  # before replace: readers never see it as external
-        for attempt in range(5):  # an editor may briefly hold the file
-            try:
-                os.replace(tmp, self.path)
-                break
-            except PermissionError:
-                if attempt == 4:
-                    os.unlink(tmp)
-                    raise
-                time.sleep(0.1 * (attempt + 1))
+        # Before replace: readers never see our own write as external.
+        atomic_write(self.path, data, before_replace=lambda: self._seen(data))
+        self._seen(data)
+
+    def _seen(self, data: bytes) -> None:
         self.last_seen_hash = _hash(data)
+
+
+def atomic_write(path: Path, data: bytes, before_replace: Callable[[], None] | None = None) -> None:
+    """Write `data` to a temp file next to `path`, then replace `path` with it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.stem}-", suffix=".tmp")
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+    if before_replace is not None:
+        before_replace()
+    for attempt in range(5):  # an editor may briefly hold the file
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if attempt == 4:
+                os.unlink(tmp)
+                raise
+            time.sleep(0.1 * (attempt + 1))
 
 
 def _describe_invalid(exc: Exception) -> str:

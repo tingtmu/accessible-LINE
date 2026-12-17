@@ -174,3 +174,14 @@ outcome mapping (`internal_error` -> unknown, `config_invalid` retryable, `sendi
 `schema_version`; locked-session live check; local time and offset for the Agent; card shows
 prefix + text; due check every poll; "Scheduler", not "Sender"; one `schedule_state` audit
 event; 24 h retention; dropped `schedule_changed` and status counts.
+
+## Review (Opus, implement stage)
+No blockers. Applied: the LINE mutex only for calls that may post input (send, read), so a
+hung read-only walk cannot block the other process; a second tray takes over the Scheduler
+when the first quits; quitting stops new sends and keeps the worker for a running one; a send
+outcome that cannot be written is retried and re-applied on the next tick; the Scheduler's
+App has its own ConfigStore and records no "human" config changes; aware timestamps only and
+every tick error caught; the attempt record runs before the input guard check (a locked audit
+log is `send_busy`, nothing typed); `popout_failed` retryable; the window refreshes on a
+prefix change; `schedule_message` warns `tray_starting` / `tray_not_running`; `App` takes
+the LINE mutex only when given one (tests never touch the real one).

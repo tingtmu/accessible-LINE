@@ -9,6 +9,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from accessible_line import server
 from accessible_line.audit import AuditLog
 from accessible_line.config import ConfigStore
+from accessible_line.schedule import ScheduleStore
 from tests.fakes import SECRET_CHAT, FakeLine
 
 
@@ -32,7 +33,11 @@ def env(tmp_path):
         )
     )
     app = server.App(
-        store=store, audit=AuditLog(tmp_path / "audit.jsonl"), ui_call=lambda fn: fn(fake.ui())
+        line_mutex=None,
+        schedule=ScheduleStore(tmp_path / "scheduled.json"),
+        store=store,
+        audit=AuditLog(tmp_path / "audit.jsonl"),
+        ui_call=lambda fn: fn(fake.ui()),
     )
     server.set_app(app)
     yield fake, app
@@ -297,7 +302,7 @@ def test_send_message_pending_review_after_self_grant(send_env):
     assert str(e.value).startswith("pending_review")
 
 
-def test_send_message_timeout_is_unknown_and_counted(send_env):
+def test_send_message_timeout_is_unknown(send_env):
     _fake, app = send_env
     from accessible_line.errors import LineError
 
@@ -310,7 +315,9 @@ def test_send_message_timeout_is_unknown_and_counted(send_env):
     assert str(e.value).startswith("send_unknown")
     events = audit_events(app)
     assert events[-1]["outcome"] == "unknown"
-    assert len(app.audit.sends_within(3600)) == 1
+    # The attempt is recorded on the worker right before the first posted input (plan/010):
+    # this call never got there, so it does not use up the rate limit.
+    assert len(app.audit.sends_within(3600)) == 0
 
 
 def test_ui_refused_while_timed_out_send_still_runs(send_env):

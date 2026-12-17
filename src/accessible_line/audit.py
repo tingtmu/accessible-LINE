@@ -12,7 +12,11 @@ import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from . import winmutex
+
 ENV_AUDIT = "ACCESSIBLE_LINE_AUDIT"
+# The MCP server and the tray's Scheduler both append (plan/010): one writer at a time.
+WRITE_TIMEOUT = 10.0
 
 
 def default_audit_path() -> Path:
@@ -31,11 +35,14 @@ class AuditLog:
     def __init__(self, path: Path | None = None) -> None:
         self.path = path or default_audit_path()
         self._lock = threading.Lock()
+        self._mutex = winmutex.name_for("audit", self.path)
 
     def record(self, event: str, **fields) -> dict:
         entry = {"ts": now_iso(), "event": event, **fields}
         line = json.dumps(entry, ensure_ascii=False) + "\n"
-        with self._lock:
+        with self._lock, winmutex.held(self._mutex, WRITE_TIMEOUT) as ok:
+            if not ok:
+                raise TimeoutError("audit log lock")  # never write interleaved lines
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with self.path.open("a", encoding="utf-8") as f:
                 f.write(line)

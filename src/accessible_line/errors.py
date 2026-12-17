@@ -65,6 +65,15 @@ MESSAGES: dict[str, str] = {
     "sent: do NOT retry; call read_messages to check.",
     "send_unknown": "The send did not finish in time; it may or may not have been sent. Do NOT "
     "retry; call read_messages to check.",
+    "invalid_schedule": "Invalid scheduled message (see the detail: send_at must be in the "
+    "future and at most 30 days ahead, window_minutes 1-240, at most 20 waiting messages).",
+    "schedule_not_found": "No scheduled message with this id.",
+    "schedule_not_cancellable": "This scheduled message is being sent or already finished, so "
+    "it cannot be cancelled. Call list_scheduled_messages to see its state.",
+    "schedule_invalid": "scheduled.json is invalid or was written by a newer version of "
+    "accessible-LINE, so scheduled messages cannot be changed. Ask the user to check it.",
+    "schedule_changed": "The scheduled message changed since it was shown; nothing was done.",
+    "schedule_busy": "scheduled.json is locked by another process. Retry in a moment.",
     "invalid_setting": "Invalid setting key or value.",
     "config_invalid": "config.json is invalid.",
     "config_changed_externally": "config.json was changed on disk since it was loaded. "

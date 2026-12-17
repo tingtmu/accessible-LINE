@@ -22,8 +22,12 @@ from tkinter import messagebox
 
 import pystray
 
+from .. import schedule
+from ..audit import AuditLog
 from ..config import ConfigStore
 from . import icon, model, single_instance, theme
+from .scheduled_window import ScheduledWindow
+from .scheduler import Scheduler
 from .strings import t
 from .window import SettingsWindow
 
@@ -60,6 +64,12 @@ class TrayApp:
         self.window: SettingsWindow | None = None
         self.count = 0
         self.digest: str | None = None
+        self.audit = AuditLog()
+        self.schedule = schedule.ScheduleStore()
+        self.scheduler = Scheduler(store, self.schedule, self.audit)
+        self.sched_window: ScheduledWindow | None = None
+        self.sched_digest: str | None = "unset"
+        self.pending = 0
         self.icon = pystray.Icon(
             "accessible-line",
             icon.image(64),
@@ -70,6 +80,14 @@ class TrayApp:
                     lambda _item: t("menu_review", n=self.count),
                     lambda: self.commands.put("open"),
                     enabled=lambda _item: self.count > 0,
+                ),
+                pystray.MenuItem(
+                    lambda _item: (
+                        t("menu_scheduled_pending", n=self.pending)
+                        if self.pending
+                        else t("menu_scheduled")
+                    ),
+                    lambda: self.commands.put("scheduled"),
                 ),
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem(t("menu_quit"), lambda: self.commands.put("quit")),
@@ -87,6 +105,7 @@ class TrayApp:
             self.commands.put("open")
         self.root.mainloop()
         self.icon.stop()
+        self.scheduler.stop()  # let a running scheduled send finish
 
     def _wait_open(self, event: int) -> None:
         while single_instance.wait(event):
@@ -100,6 +119,8 @@ class TrayApp:
                 break
             if cmd == "open":
                 self.open_window()
+            elif cmd == "scheduled":
+                self.open_scheduled()
             elif cmd == "quit":
                 self.root.quit()
                 return
@@ -107,8 +128,10 @@ class TrayApp:
 
     def _poll(self) -> None:
         self.root.after(POLL_MS, self._poll)  # first: one error must not stop polling
+        self.scheduler.tick()  # time-based: every poll, also before the icon shows
         if not self.icon.visible:
             return  # a notification before the icon exists is lost: wait for it
+        self._poll_schedule()
         digest = model.file_digest(self.store.path)
         if digest != self.digest:
             self.digest = digest
@@ -122,10 +145,40 @@ class TrayApp:
             if self.window is not None and self.window.alive():
                 self.window.file_changed(digest)
 
+    def _poll_schedule(self) -> None:
+        digest = model.file_digest(self.schedule.path)
+        if digest == self.sched_digest:
+            return
+        self.sched_digest = digest
+        try:
+            entries = self.schedule.load().entries
+        except Exception:  # noqa: BLE001 - schedule_invalid / unreadable: show no count
+            entries = ()
+        pending = sum(e.state == "pending_approval" for e in entries)
+        if pending > self.pending:
+            # A count only: never a chat name or message text in a toast.
+            self.icon.notify(t("toast_scheduled", n=pending), t("toast_title"))
+        self.pending = pending
+        self.icon.update_menu()
+        if self.sched_window is not None and self.sched_window.alive():
+            self.sched_window.refresh()
+
     def open_window(self) -> None:
         if self.window is None or not self.window.alive():
-            self.window = SettingsWindow(self.root, self.store, on_saved=self._after_save)
+            self.window = SettingsWindow(self.root, self.store, on_saved=self._after_save,
+                                         on_scheduled=self.open_scheduled)  # fmt: skip
         self.window.show()
+
+    def open_scheduled(self) -> None:
+        if self.sched_window is None or not self.sched_window.alive():
+            self.sched_window = ScheduledWindow(
+                self.root, self.schedule, self.store, self.audit, self.scheduler.active,
+                on_change=self._after_schedule_change,
+            )  # fmt: skip
+        self.sched_window.show()
+
+    def _after_schedule_change(self) -> None:
+        self.sched_digest = "unset"  # re-read on the next poll (count, menu)
 
     def _after_save(self) -> None:
         self.digest = None  # re-read on the next poll (count, menu)

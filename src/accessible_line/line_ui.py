@@ -579,12 +579,14 @@ class LineUi:
         abort: threading.Event,
         group: bool = False,
         allow_popout: bool = False,
+        on_typing: Callable[[], None] | None = None,
     ) -> dict:
         """Type `final` into the chat's input with posted messages and post Return.
 
         See plan/002-m2-send.md and plan/008. Every step reads back before the next. With LINE
         in front, the input guard keeps the user's own input out (`InputGuard`); the input
-        must start empty.
+        must start empty. `on_typing` runs once right before the first posted input (the
+        caller counts the attempt there, plan/010); if it raises, nothing is typed.
         """
         if group and mention_trigger(final):
             # This "@" opens LINE's mention suggestions: Return may pick an entry instead of
@@ -604,6 +606,8 @@ class LineUi:
         before = message_names(panel)
         job = _Job(win.info.hwnd, win, name, edit, final, group, guard)
         _check_abort(abort)
+        if on_typing is not None:
+            on_typing()  # before any posted input; may raise (nothing typed)
         try:
             self._type(job, abort)
         except LineError:
