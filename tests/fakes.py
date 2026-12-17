@@ -14,6 +14,9 @@ LINE_PID = 100
 POPOUT_BUTTON = "Open in separate window"
 MAIN_HWND = 1
 EDIT_RECT = (400, 700, 900, 740)
+LIST_RECT = (400, 100, 900, 200)  # shows 10 message items of ITEM_H
+ITEM_H = 10
+LOAD_PAGE = 5  # older items LINE loads per scroll at the top
 
 
 class LiveNode(DictNode):
@@ -71,11 +74,19 @@ def chat_panel(fake: FakeLine, title: str) -> DictNode:
             DictNode("Button", "LcButton", "More"),
         ],
     )
-    msg_list = LiveNode(
-        "List",
-        "LcListView",
-        kids_fn=lambda: [DictNode("Text", "", m) for m in fake.chats[title]],
-    )
+
+    def items() -> list[DictNode]:
+        msgs = fake.chats[title]
+        n, s = len(msgs), fake.scroll.get(title, 0)
+        left, _, right, bottom = LIST_RECT
+        out = []
+        for i, m in enumerate(msgs):  # item i's bottom: the list bottom + scroll, stacked up
+            b = bottom + s * ITEM_H - (n - 1 - i) * ITEM_H
+            out.append(DictNode("Text", "", m, bounds=(left, b - ITEM_H, right, b)))
+        return out
+
+    msg_list = LiveNode("List", "LcListView", kids_fn=items)
+    msg_list.bounds = LIST_RECT
     view = DictNode(
         "Group", "ChatMessageView", kids=[DictNode("Group", "LcWidget", kids=[msg_list])]
     )
@@ -120,6 +131,7 @@ class FakePoster:
         self.log: list[str] = []
         self.caret = 0
         self.fail_chars_after: int | None = None  # raise OSError after N chars() calls
+        self.backspaces: list[int] = []  # batch sizes
 
     def _chat_for(self, hwnd: int) -> str | None:
         if hwnd == MAIN_HWND:
@@ -167,12 +179,33 @@ class FakePoster:
             self.fake.inputs[chat] = ""
             self.caret = 0
 
+    def wheel(self, hwnd: int, screen_x: int, screen_y: int, notches: int) -> None:
+        """One notch scrolls one item; at the top, LINE loads LOAD_PAGE older items."""
+        self.log.append("wheel")
+        chat = self._chat_for(hwnd)
+        if chat is None:
+            return
+        f = self.fake
+        for _ in range(abs(notches)):
+            top = max(0, len(f.chats[chat]) - (LIST_RECT[3] - LIST_RECT[1]) // ITEM_H)
+            s = f.scroll.get(chat, 0)
+            if notches > 0 and s >= top and f.older.get(chat):
+                page = f.older[chat][-LOAD_PAGE:]
+                f.older[chat] = f.older[chat][: -len(page)]
+                f.chats[chat] = page + f.chats[chat]
+            elif notches > 0:
+                f.scroll[chat] = min(top, s + 1)
+            else:
+                f.scroll[chat] = max(0, s - 1)
+            f.wheel_total += 1 if notches > 0 else -1
+
     def end(self, hwnd: int) -> None:
         self.log.append("end")
         self.caret = len(self.fake.inputs.get(self.fake.focus or "", ""))
 
     def backspace(self, hwnd: int, count: int) -> None:
         self.log.append("backspace")
+        self.backspaces.append(count)
         chat = self.fake.focus
         if chat is not None:
             value = self.fake.inputs.get(chat, "")
@@ -211,6 +244,17 @@ class FakeLine:
         self.stray = ""  # chars that went to a non-input widget
         self.sent: list[tuple[str, str]] = []
         self.fg_pid = 999  # some other app is in the foreground
+        self.input_time = 1000  # GetLastInputInfo().dwTime
+        self.idle_ms = 60_000  # time since that input
+        self.keys_held = False
+        self.on_input_poll: Callable[[], None] | None = None
+        self.root_at = 0  # top-level window under a point (0: none / not LINE)
+        self.handed_back: list[int] = []
+        self.hand_back_works = True
+        # scrolling: older items not loaded yet, notches scrolled up from the bottom
+        self.older: dict[str, list[str]] = {}
+        self.scroll: dict[str, int] = {}
+        self.wheel_total = 0
         self.typing_filter: Callable[[str], str] = lambda t: t
         self.after_chars: Callable[[], None] | None = None
         self.poster = FakePoster(self)
@@ -273,10 +317,57 @@ class FakeLine:
         """A main root whose children are re-built on every access (reflects switches)."""
         return LiveNode("Window", MAIN_CLASS, kids_fn=lambda: self.main_root().children())
 
-    def ui(self) -> LineUi:
+    def ui(self, hand_back_focus: bool = False) -> LineUi:
         return LineUi(
             self.windows,
             switch_timeout=0.3,
             poster=self.poster,
-            foreground_pid=lambda: self.fg_pid,
+            desktop=FakeDesktop(self),
+            hand_back_focus=hand_back_focus,
+            grow_wait=0.1,
         )
+
+
+PREV_HWND = 777  # the user's own window, in front before LINE jumped
+
+
+class FakeDesktop:
+    """The user's desktop: `fake.fg_pid` says who is in front; `fake.input_time` /
+    `fake.idle_ms` / `fake.keys_held` simulate the user's input."""
+
+    def __init__(self, fake: FakeLine) -> None:
+        self.f = fake
+
+    def foreground_window(self) -> int:
+        if self.f.fg_pid != LINE_PID:
+            return PREV_HWND
+        return 10 + len(self.f.popped) - 1 if self.f.popped else MAIN_HWND  # newest window
+
+    def foreground_pid(self) -> int:
+        return self.f.fg_pid
+
+    def window_pid(self, hwnd: int) -> int:
+        return 999 if hwnd == PREV_HWND else LINE_PID
+
+    def last_input(self) -> int:
+        if self.f.on_input_poll:
+            self.f.on_input_poll()
+        return self.f.input_time
+
+    def tick(self) -> int:
+        return (self.f.input_time + self.f.idle_ms) & 0xFFFFFFFF
+
+    def keys_down(self) -> bool:
+        return self.f.keys_held
+
+    def root_at(self, screen_x: int, screen_y: int) -> int:
+        return self.f.root_at
+
+    def window_shown(self, hwnd: int) -> bool:
+        return True
+
+    def set_foreground(self, hwnd: int) -> bool:
+        self.f.handed_back.append(hwnd)
+        if self.f.hand_back_works:
+            self.f.fg_pid = 999
+        return self.f.hand_back_works

@@ -15,6 +15,7 @@ from typing import Protocol
 
 WM_KEYDOWN, WM_KEYUP, WM_CHAR = 0x0100, 0x0101, 0x0102
 WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, MK_LBUTTON = 0x0200, 0x0201, 0x0202, 0x0001
+WM_MOUSEWHEEL, WHEEL_DELTA = 0x020A, 120
 VK_RETURN, VK_BACK, VK_END = 0x0D, 0x08, 0x23
 # lParam: repeat count 1 + scan code; key-up adds the previous-state and transition bits.
 _RETURN_DOWN, _RETURN_UP = 0x001C0001, 0xC01C0001
@@ -32,6 +33,8 @@ class Poster(Protocol):
     def end(self, hwnd: int) -> None: ...
 
     def backspace(self, hwnd: int, count: int) -> None: ...
+
+    def wheel(self, hwnd: int, screen_x: int, screen_y: int, notches: int) -> None: ...
 
 
 def utf16_units(text: str) -> list[int]:
@@ -66,6 +69,20 @@ class LivePoster:
         self._post(hwnd, WM_MOUSEMOVE, 0, lparam)
         self._post(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lparam)
         self._post(hwnd, WM_LBUTTONUP, 0, lparam)
+
+    def wheel(self, hwnd: int, screen_x: int, screen_y: int, notches: int) -> None:
+        """Scroll at a screen point: one WM_MOUSEWHEEL per notch (Qt clamps one message to one
+        page), positive = up. lParam holds screen coordinates; Qt maps them itself and never
+        reads the real cursor (research/line-behaviors.md). No MK_* flags."""
+        rc = wintypes.RECT()
+        if not self._u32.GetWindowRect(wintypes.HWND(hwnd), ctypes.byref(rc)):
+            raise OSError("GetWindowRect failed")
+        if not (rc.left <= screen_x < rc.right and rc.top <= screen_y < rc.bottom):
+            raise OSError("wheel point outside LINE's window")
+        delta = (WHEEL_DELTA if notches > 0 else -WHEEL_DELTA) & 0xFFFF
+        lparam = ((screen_y & 0xFFFF) << 16) | (screen_x & 0xFFFF)
+        for _ in range(abs(notches)):
+            self._post(hwnd, WM_MOUSEWHEEL, delta << 16, lparam)
 
     def chars(self, hwnd: int, text: str) -> None:
         for unit in utf16_units(text):

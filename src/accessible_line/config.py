@@ -50,6 +50,9 @@ class Settings(BaseModel):
     # Opt-in: pop a chat that is not open out into its own window (row Invoke + the header's
     # "open in separate window" Button). This brings LINE to the front once per chat.
     auto_popout: bool = False
+    # Human-only (not in UPDATABLE_KEYS): after auto_popout brings LINE to the front, give the
+    # foreground back to the window the user was using (best effort, research/foreground.md).
+    hand_back_focus: bool = False
     # Human-only (not in UPDATABLE_KEYS): the MCP server starts the settings tray app.
     start_tray: bool = True
     # Human-only (not in UPDATABLE_KEYS): text size of the settings app.

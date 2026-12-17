@@ -159,11 +159,46 @@ def test_send_refuses_draft():
     assert fake.poster.log == [] and fake.inputs["Keep Memo"] == "user draft"
 
 
-def test_send_refuses_when_line_in_foreground():
+def test_send_refuses_while_user_busy_in_line(monkeypatch):
+    monkeypatch.setattr("accessible_line.line_ui.IDLE_WAIT", 0.2)
     fake = opened()
-    fake.fg_pid = LINE_PID
+    fake.fg_pid, fake.idle_ms = LINE_PID, 300
     assert code_of(lambda: send(fake)) == "line_in_use"
     assert fake.poster.log == []
+
+
+def test_send_with_line_in_front_and_user_idle():
+    fake = opened()
+    fake.fg_pid = LINE_PID
+    assert send(fake)["status"] == "sent"
+
+
+def test_send_refuses_while_a_modifier_is_held(monkeypatch):
+    monkeypatch.setattr("accessible_line.line_ui.IDLE_WAIT", 0.2)
+    fake = opened()
+    fake.fg_pid, fake.keys_held = LINE_PID, True
+    assert code_of(lambda: send(fake)) == "line_in_use"
+    assert fake.poster.log == []
+
+
+def test_held_key_ignored_with_line_in_background():
+    fake = opened()
+    fake.keys_held = True  # e.g. the user holds Shift in another app
+    assert send(fake)["status"] == "sent"
+
+
+def test_user_input_during_typing_aborts_and_cleans_up():
+    fake = opened()
+    fake.fg_pid = LINE_PID
+
+    def user_moves_mouse():
+        if len(fake.inputs.get("Keep Memo", "")) == 1:
+            fake.input_time += 7
+
+    fake.after_chars = user_moves_mouse
+    assert code_of(lambda: send(fake, text="a" * 300)) == "line_in_use"
+    assert fake.sent == [] and fake.inputs["Keep Memo"] == ""
+    assert fake.poster.backspaces and max(fake.poster.backspaces) <= 5  # LINE in front
 
 
 def test_send_refuses_ambiguous_open_panels():
@@ -252,9 +287,22 @@ def test_send_user_brings_line_forward_while_typing():
     def user_clicks_line():
         if len(fake.inputs.get("Keep Memo", "")) > 1:
             fake.fg_pid = LINE_PID
+            fake.input_time += 1  # the click is input
 
     fake.after_chars = user_clicks_line
-    # Not sent; the text is left alone because the user may be typing now.
+    # Not sent; our text (still ours, nothing held) is removed.
+    assert code_of(lambda: send(fake, text="abc")) == "line_in_use"
+    assert fake.sent == [] and fake.inputs["Keep Memo"] == ""
+
+
+def test_cleanup_skipped_while_a_key_is_held_in_front():
+    fake = opened()
+
+    def user_holds_shift_in_line():
+        if len(fake.inputs.get("Keep Memo", "")) > 1:
+            fake.fg_pid, fake.keys_held = LINE_PID, True
+
+    fake.after_chars = user_holds_shift_in_line
     assert code_of(lambda: send(fake, text="abc")) == "input_changed"
     assert fake.sent == []
 
@@ -308,3 +356,29 @@ def test_send_not_visible_and_minimized():
     fake = FakeLine()
     fake.iconic = True
     assert code_of(lambda: send(fake)) == "line_minimized"
+
+
+def test_send_confirms_text_that_looks_like_a_read_marker():
+    fake = opened()
+    assert send(fake, text="done, Read 2")["status"] == "sent"
+    assert send(fake, text="at, 9:05 PM")["status"] == "sent"
+
+
+def test_cleanup_stops_when_a_key_is_pressed_midway():
+    fake = opened()
+    fake.fg_pid = LINE_PID
+    orig = fake.poster.backspace
+
+    def user_presses_ctrl(hwnd, count):
+        orig(hwnd, count)
+        fake.keys_held = True  # after our first batch, the user holds Ctrl
+
+    fake.poster.backspace = user_presses_ctrl
+
+    def user_moves_mouse():
+        if len(fake.inputs.get("Keep Memo", "")) > 1:  # after the first 250-char chunk
+            fake.input_time += 1
+
+    fake.after_chars = user_moves_mouse
+    assert code_of(lambda: send(fake, text="a" * 300)) == "input_changed"
+    assert fake.poster.backspaces == [5]  # no Backspace posted while Ctrl is held

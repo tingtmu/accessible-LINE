@@ -1,4 +1,7 @@
-"""Minimal read-only Win32 helpers (ctypes). No input, focus or window changes."""
+"""Minimal Win32 helpers (ctypes). Read-only, except `LiveDesktop.set_foreground`: the opt-in
+`hand_back_focus` hand-back after an auto_popout jump (AGENTS.md, research/foreground.md),
+which may use the one zero-distance mouse move in `focusback.py`. No cursor or window
+changes."""
 
 from __future__ import annotations
 
@@ -13,6 +16,21 @@ _user32 = ctypes.WinDLL("user32", use_last_error=True) if os.name == "nt" else N
 _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True) if os.name == "nt" else None
 _version_dll = ctypes.WinDLL("version", use_last_error=True) if os.name == "nt" else None
 
+if _user32 is not None:
+    _user32.GetForegroundWindow.restype = wintypes.HWND
+    _user32.WindowFromPoint.argtypes = [wintypes.POINT]
+    _user32.WindowFromPoint.restype = wintypes.HWND
+    _user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+    _user32.GetAncestor.restype = wintypes.HWND
+    _user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+    _user32.SetForegroundWindow.restype = wintypes.BOOL
+    _user32.GetAsyncKeyState.argtypes = [ctypes.c_int]
+    _user32.GetAsyncKeyState.restype = ctypes.c_short
+    _user32.IsWindow.argtypes = [wintypes.HWND]
+    _user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    _user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+if _kernel32 is not None:
+    _kernel32.GetTickCount.restype = wintypes.DWORD
 if _kernel32 is not None:  # 64-bit safe: a HANDLE must not go through the default c_int
     _kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
     _kernel32.OpenProcess.restype = wintypes.HANDLE
@@ -181,3 +199,67 @@ def cursor_pos() -> tuple[int, int]:
 
 def clipboard_sequence() -> int:
     return int(_user32.GetClipboardSequenceNumber()) if _user32 else 0
+
+
+def window_pid(hwnd: int) -> int:
+    if not hwnd or _user32 is None:
+        return 0
+    pid = wintypes.DWORD()
+    _user32.GetWindowThreadProcessId(wintypes.HWND(hwnd), ctypes.byref(pid))
+    return int(pid.value)
+
+
+class _LastInputInfo(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+
+
+GA_ROOT = 2
+# Shift, Ctrl, Alt, LWin, RWin, left and right mouse buttons: held, they change what a posted
+# key means to LINE (Qt reads modifiers from the real keyboard when LINE is in front), or show
+# that the user is mid-drag (an idle test alone passes a held, unmoving button).
+_GUARD_KEYS = (0x10, 0x11, 0x12, 0x5B, 0x5C, 0x01, 0x02)
+
+
+class LiveDesktop:
+    """The user's desktop as `line_ui` sees it (worker thread). See `line_ui.Desktop`."""
+
+    def foreground_window(self) -> int:
+        return foreground_window()
+
+    def foreground_pid(self) -> int:
+        return foreground_pid()
+
+    def window_pid(self, hwnd: int) -> int:
+        return window_pid(hwnd)
+
+    def last_input(self) -> int:
+        """`GetLastInputInfo().dwTime`: session-wide, not monotonic (compare with !=)."""
+        info = _LastInputInfo(ctypes.sizeof(_LastInputInfo), 0)
+        if not _user32.GetLastInputInfo(ctypes.byref(info)):
+            raise OSError("GetLastInputInfo failed")
+        return int(info.dwTime)
+
+    def tick(self) -> int:
+        return int(_kernel32.GetTickCount())
+
+    def keys_down(self) -> bool:
+        """Secondary signal only: GetAsyncKeyState returns 0 when it fails (e.g. UIPI)."""
+        return any(_user32.GetAsyncKeyState(vk) & 0x8000 for vk in _GUARD_KEYS)
+
+    def root_at(self, screen_x: int, screen_y: int) -> int:
+        """Top-level window under a screen point (0 if none)."""
+        hwnd = _user32.WindowFromPoint(wintypes.POINT(screen_x, screen_y))
+        return int(_user32.GetAncestor(hwnd, GA_ROOT) or 0) if hwnd else 0
+
+    def window_shown(self, hwnd: int) -> bool:
+        return bool(_user32.IsWindow(hwnd) and _user32.IsWindowVisible(hwnd))
+
+    def set_foreground(self, hwnd: int) -> bool:
+        """Hand the foreground to `hwnd` (opt-in `hand_back_focus` only). A process without a
+        console (an MCP server) is refused by the foreground lock: then one zero-distance
+        mouse move (`focusback`) and one more try (research/foreground.md)."""
+        if _user32.SetForegroundWindow(hwnd):
+            return True
+        from .focusback import zero_mouse_move
+
+        return zero_mouse_move() and bool(_user32.SetForegroundWindow(hwnd))

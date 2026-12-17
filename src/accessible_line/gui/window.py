@@ -20,7 +20,7 @@ from .picker import PickerDialog
 from .rounded import RoundButton, RoundCard
 from .strings import t
 
-_BOOL_KEYS = ("send_enabled", "dry_run_default", "auto_popout", "start_tray")
+_BOOL_KEYS = ("send_enabled", "dry_run_default", "auto_popout", "hand_back_focus", "start_tray")
 _ADVANCED_KEYS = ("read_opens_chat", "switch_main_chat")
 _TEXT_KEYS = ("message_prefix", "max_length", "min_interval", "per_hour")
 _CHAT_COLS = ("read", "send", "group")

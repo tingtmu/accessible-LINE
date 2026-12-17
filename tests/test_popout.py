@@ -8,7 +8,7 @@ import pytest
 
 from accessible_line.errors import LineError
 from accessible_line.policy import widening_changes
-from tests.fakes import LINE_PID, FakeLine
+from tests.fakes import LINE_PID, PREV_HWND, FakeLine
 
 
 @pytest.fixture
@@ -33,24 +33,61 @@ def test_read_without_opt_in_never_pops_out(fake: FakeLine) -> None:
     assert fake.popped == [] and fake.invoked == []
 
 
-def test_send_pops_out_then_asks_for_retry(fake: FakeLine) -> None:
-    ui = fake.ui()
-    with pytest.raises(LineError) as exc:
-        ui.send("Keep Memo", "hi", False, threading.Event(), allow_popout=True)
-    assert exc.value.code == "popped_out_retry"
-    assert fake.popped == ["Keep Memo"]
-    assert fake.sent == [] and fake.poster.log == []  # nothing typed
-    fake.fg_pid = 999  # the user switched away
-    out = ui.send("Keep Memo", "hi", False, threading.Event(), allow_popout=True)
-    assert out["source"] == "popped_out_window" and fake.sent == [("Keep Memo", "hi")]
+def test_send_pops_out_and_sends_in_one_call(fake: FakeLine) -> None:
+    out = fake.ui().send("Keep Memo", "hi", False, threading.Event(), allow_popout=True)
+    assert out == {"status": "sent", "source": "popped_out_now"}
+    assert fake.popped == ["Keep Memo"] and fake.sent == [("Keep Memo", "hi")]
+    assert fake.fg_pid == LINE_PID and fake.handed_back == []  # no hand-back without opt-in
 
 
-def test_send_refused_while_line_in_front(fake: FakeLine) -> None:
-    fake.fg_pid = LINE_PID
+def test_send_not_popped_out_while_user_busy_in_line(fake: FakeLine, monkeypatch) -> None:
+    monkeypatch.setattr("accessible_line.line_ui.IDLE_WAIT", 0.2)
+    fake.fg_pid, fake.idle_ms = LINE_PID, 200  # the user is using LINE right now
     with pytest.raises(LineError) as exc:
         fake.ui().send("Keep Memo", "hi", False, threading.Event(), allow_popout=True)
     assert exc.value.code == "line_in_use"
     assert fake.popped == [] and fake.invoked == []
+
+
+def test_send_after_popout_waits_out_a_busy_user(fake: FakeLine, monkeypatch) -> None:
+    monkeypatch.setattr("accessible_line.line_ui.IDLE_WAIT", 0.3)
+    orig = fake.pop_out
+
+    def pop_out_while_user_moves_mouse(title: str) -> None:
+        orig(title)
+        fake.idle_ms = 100
+
+    fake.pop_out = pop_out_while_user_moves_mouse
+    with pytest.raises(LineError) as exc:
+        fake.ui().send("Keep Memo", "hi", False, threading.Event(), allow_popout=True)
+    assert exc.value.code == "line_in_use"
+    assert fake.popped == ["Keep Memo"] and fake.poster.log == []  # nothing typed
+
+
+def test_hand_back_focus_after_popout(fake: FakeLine) -> None:
+    out = fake.ui(hand_back_focus=True).send(
+        "Keep Memo", "hi", False, threading.Event(), allow_popout=True
+    )
+    assert out["status"] == "sent"
+    assert fake.handed_back == [PREV_HWND] and fake.fg_pid != LINE_PID
+
+
+def test_no_hand_back_after_user_input(fake: FakeLine) -> None:
+    orig = fake.pop_out
+
+    def user_clicks(title: str) -> None:
+        orig(title)
+        fake.idle_ms = 50  # the user is using the mouse right now
+
+    fake.pop_out = user_clicks
+    fake.ui(hand_back_focus=True).read("Keep Memo", 5, allow_switch=False, allow_popout=True)
+    assert fake.handed_back == []
+
+
+def test_hand_back_failure_is_ignored(fake: FakeLine) -> None:
+    fake.hand_back_works = False
+    out = fake.ui(hand_back_focus=True).read("Keep Memo", 5, False, allow_popout=True)
+    assert out["source"] == "popped_out_now" and fake.handed_back == [PREV_HWND]
 
 
 def test_open_in_main_is_used_without_popout(fake: FakeLine) -> None:
@@ -143,3 +180,35 @@ def test_row_candidate() -> None:
     assert row_candidate("Family, 3, 4 people, Mom, dinner, December 7, 2026") == ("Family", True)
     assert row_candidate("Keep Memo, hi, December 1, 2026") == ("Keep Memo", False)
     assert row_candidate("群組, 5人, 你好, 2026年12月10日") == ("群組", True)
+
+
+def test_hand_back_also_when_the_window_never_comes(fake: FakeLine, monkeypatch) -> None:
+    monkeypatch.setattr("accessible_line.line_ui.HAND_BACK_WAIT", 0.1)
+    fake.popout_works = False
+    with pytest.raises(LineError) as exc:
+        fake.ui(hand_back_focus=True).read("Keep Memo", 5, False, allow_popout=True)
+    assert exc.value.code == "popout_failed" and fake.handed_back == [PREV_HWND]
+
+
+def test_live_set_foreground_falls_back_to_one_zero_move(monkeypatch) -> None:
+    from accessible_line import focusback, winapi
+
+    calls: list[str] = []
+
+    class U32:
+        def __init__(self, answers):
+            self.answers = list(answers)
+
+        def SetForegroundWindow(self, hwnd):
+            calls.append("set")
+            return self.answers.pop(0)
+
+    monkeypatch.setattr(focusback, "zero_mouse_move", lambda: calls.append("zero") or True)
+    monkeypatch.setattr(winapi, "_user32", U32([True]))
+    assert winapi.LiveDesktop().set_foreground(5) and calls == ["set"]  # no input needed
+    calls.clear()
+    monkeypatch.setattr(winapi, "_user32", U32([False, True]))
+    assert winapi.LiveDesktop().set_foreground(5) and calls == ["set", "zero", "set"]
+    calls.clear()
+    monkeypatch.setattr(winapi, "_user32", U32([False, False]))
+    assert not winapi.LiveDesktop().set_foreground(5) and calls == ["set", "zero", "set"]

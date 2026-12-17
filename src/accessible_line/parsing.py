@@ -2,7 +2,10 @@
 
 Observed formats (LINE 26.6, English UI; see research/line-uia-tree.md):
 - chat-list row Name:  "<chat name>, [<unread>,] [<N members>,] [<preview>,] <date>"
-- message item Name:   "<body>, <h:mm AM|PM>"  or a date separator "<Month d, yyyy>"
+- message item Name:   "<body>, <h:mm AM|PM>"  or a date separator "<Month d, yyyy>"; an own
+                       message LINE marks as read ends "<body>, <time>, Read[ <N>]" (live,
+                       2026-12-17; N = readers in a group). The marker follows LINE's own
+                       time suffix, which a message body cannot reach.
 - chat header Button:  "<chat name>" (1:1) or "<chat name>, <N person|N people>" (group;
   live, 2026-12-10). The member token is the same one the chat-list row carries.
 
@@ -44,7 +47,10 @@ DATE_RE = re.compile(
 )
 TIME_RE = re.compile(r"(?:\d{1,2}:\d{2} ?[AP]M|(?:上午|下午) ?\d{1,2}:\d{2}|\d{1,2}:\d{2})")
 
-_MSG_TIME_SUFFIX = re.compile(rf"^(?P<body>.*), (?P<time>{TIME_RE.pattern})$", re.DOTALL)
+_READ_MARK = r"(?:Read|已讀)(?: ?\d+)?"
+_MSG_TIME_SUFFIX = re.compile(
+    rf"^(?P<body>.*), (?P<time>{TIME_RE.pattern})(?P<read>, {_READ_MARK})?$", re.DOTALL
+)
 # Greedy prefix: strip only the LAST date/time (plus an optional trailing ", <text>").
 _ROW_DATE_SUFFIX = re.compile(
     rf"^(?P<pre>.*), (?:{DATE_RE.pattern}|{TIME_RE.pattern})(?:, [^,]*)?$", re.DOTALL
@@ -124,6 +130,7 @@ class Message:
     text: str
     time: str | None
     date: str | None
+    read: bool | None = None  # True: an own message LINE marks as read
 
 
 def parse_messages(items: list[str]) -> list[Message]:
@@ -136,7 +143,8 @@ def parse_messages(items: list[str]) -> list[Message]:
             continue
         m = _MSG_TIME_SUFFIX.match(raw)
         if m:
-            out.append(Message(text=m.group("body"), time=m.group("time"), date=date))
+            read = True if m.group("read") else None
+            out.append(Message(text=m.group("body"), time=m.group("time"), date=date, read=read))
         else:
             out.append(Message(text=raw, time=None, date=date))
     return out

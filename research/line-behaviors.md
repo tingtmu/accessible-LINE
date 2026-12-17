@@ -13,3 +13,32 @@
 - **Terms of Use** §15(5) prohibit operating the service "by using BOT, cheat tools or other
   technical means". §17 allows suspension without notice. The Messaging API serves Official
   Accounts only; there is no personal-account API.
+
+# Scrolling and message shapes (probed 2026-12-17, LINE 26.6.0.4004, English UI)
+
+- **No UIA scrolling.** The message `LcListView` exposes only Invoke/LegacyIAccessible/
+  Selection/Value; no ScrollPattern, ScrollItemPattern or RangeValue scrollbar. Qt's UIA bridge
+  has no scroll provider ([qtbase uiautomation]).
+- **A posted `WM_MOUSEWHEEL` to the chat window's top-level HWND scrolls the message list**
+  with LINE in the background, even when another app covers the window. Foreground, cursor
+  and clipboard unchanged (popped-out windows: test group, Keep Memo, a long group). wParam
+  `delta << 16` with no MK flags, lParam = the list centre in screen coordinates.
+- **One message per notch.** Qt clamps the scroll of one wheel message to one page: a single
+  -3600 delta moved one page only. Post ±120 messages.
+- **Scrolling up loads older history** (a group went 65 → 113 items while climbing; loading
+  starts before the top of the loaded items is reached). **Loaded items stay in the tree**
+  after scrolling back to the bottom.
+- Item rects are reliable: "at the bottom" = last item's bottom ≤ list rect bottom;
+  "at the top of what is loaded" = first item's top ≥ list rect top.
+- Not probed: wheel on the main window's chat (it showed no chat at the time). Auto-scroll is
+  limited to popped-out windows until checked.
+- Qt routes a wheel by the Qt window under the point, so a LINE window overlapping the point
+  would get it: hit-test the point first (`WindowFromPoint` → `GetAncestor(GA_ROOT)`).
+- **Message items have no structure**: no children, empty LegacyIAccessible Description/Value/
+  Help. Sender, reply quote ("A reply from <X> to <Y>'s message. <Y>'s original message: …
+  Reply: …") and own-vs-other are only in the text, which message bodies can imitate.
+- **Own messages carry a read marker after the time**: `<body>, <h:mm AM|PM>, Read <N>` in a
+  group, `…, Read` expected in 1:1. This is why `time` used to be null. The marker sits after
+  LINE's own time suffix, which a message body cannot reach. zh-TW form (`已讀`) not seen yet.
+
+[qtbase uiautomation]: https://github.com/qt/qtbase/tree/dev/src/plugins/platforms/windows/uiautomation

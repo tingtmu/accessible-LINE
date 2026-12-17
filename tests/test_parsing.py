@@ -1,3 +1,5 @@
+import pytest
+
 from accessible_line import parsing
 from accessible_line.inspect_cli import shape
 
@@ -90,3 +92,20 @@ def test_zh_tw_group_header_row_and_messages_match_live_shapes():
     assert parsing.parse_row("家人群, 1人", "家人群").preview is None
     msgs = parsing.parse_messages(["2026年12月10日", "你好, 下午 9:05"])
     assert (msgs[0].text, msgs[0].time, msgs[0].date) == ("你好", "下午 9:05", "2026年12月10日")
+
+
+@pytest.mark.parametrize(
+    ("item", "text", "time", "read"),
+    [
+        ("see you, 9:05 AM, Read 2", "see you", "9:05 AM", True),  # own, group
+        ("see you, 9:05 AM, Read", "see you", "9:05 AM", True),  # own, 1:1
+        ("見面, 下午 9:05, 已讀 2", "見面", "下午 9:05", True),
+        ("hi, Read, 9:10 PM", "hi, Read", "9:10 PM", None),  # a body cannot fake the marker
+        ("x, 9:05 PM, Read 3, 9:10 PM", "x, 9:05 PM, Read 3", "9:10 PM", None),
+        ("x, 9:05 PM, Read 3, 9:10 PM, Read", "x, 9:05 PM, Read 3", "9:10 PM", True),
+        ("Ready, 9:10 PM", "Ready", "9:10 PM", None),
+    ],
+)
+def test_read_marker_after_the_time(item, text, time, read):
+    (m,) = parsing.parse_messages([item])
+    assert (m.text, m.time, m.read) == (text, time, read)

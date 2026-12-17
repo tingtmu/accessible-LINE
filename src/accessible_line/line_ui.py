@@ -11,19 +11,91 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import NoReturn
+from typing import NoReturn, Protocol
 
 from . import parsing
 from .errors import LineError
 from .nodes import Node, find_first
 from .policy import mention_trigger
 from .postinput import Poster, utf16_units
-from .winapi import TopWindow, foreground_pid
+from .winapi import LiveDesktop, TopWindow
 
 MAIN_CLASS = "AllInOneWindow"
 TYPE_CHUNK = 250  # code points per posted batch (<= 500 UTF-16 units)
 _NEWLINES = "\r\n\u2029"
+IDLE_MS = 1500  # with LINE in front: no user input for this long before typing or scrolling
+IDLE_WAIT = 5.0  # how long to wait for that
+SCROLL_BURST = 20  # wheel notches per step (one posted message each)
+SCROLL_BUDGET = 10.0  # seconds to scroll up for older messages; the same again to scroll back
+EDGE_PX = 2
+HAND_BACK_WAIT = 2.0  # how long LINE may take to activate a new popped-out window
+HAND_BACK_SETTLE = 0.3
+_POPPED_SOURCES = ("popped_out_window", "popped_out_now")
 log = logging.getLogger(__name__)
+
+
+class Desktop(Protocol):
+    """The user's desktop (live: `winapi.LiveDesktop`; tests: a fake)."""
+
+    def foreground_window(self) -> int: ...
+
+    def foreground_pid(self) -> int: ...
+
+    def window_pid(self, hwnd: int) -> int: ...
+
+    def last_input(self) -> int: ...
+
+    def tick(self) -> int: ...
+
+    def keys_down(self) -> bool: ...
+
+    def root_at(self, screen_x: int, screen_y: int) -> int: ...
+
+    def window_shown(self, hwnd: int) -> bool: ...
+
+    def set_foreground(self, hwnd: int) -> bool: ...
+
+
+class InputGuard:
+    """Keeps our posted input away from the user's own (plan/008, research/foreground.md).
+
+    With LINE in the background nothing is required (posted messages only reach LINE's queue).
+    With LINE in front, the user's keys land in LINE too and Qt reads modifiers from the real
+    keyboard: `begin` waits until the user is idle with no key or mouse button held, and
+    `ok` fails as soon as any new input arrives (`GetLastInputInfo` changes) or a key is held.
+    `begin` always records the input time, so a user who switches to LINE mid-call is caught.
+    """
+
+    def __init__(self, desktop: Desktop, line_in_front: Callable[[], bool]) -> None:
+        self._desktop = desktop
+        self._front = line_in_front
+        self._start: int | None = None
+
+    def begin(self, wait: float | None = None) -> None:
+        d = self._desktop
+        wait = IDLE_WAIT if wait is None else wait
+        if self._front():
+
+            def idle() -> bool:
+                t = d.last_input()
+                if (d.tick() - t) & 0xFFFFFFFF < IDLE_MS or d.keys_down():
+                    return False
+                self._start = t
+                return True
+
+            if not _wait_until(idle, wait, 0.1):
+                raise LineError("line_in_use")
+        else:
+            self._start = d.last_input()
+
+    def ok(self) -> bool:
+        if not self._front():
+            return True
+        return self._desktop.last_input() == self._start and not self._desktop.keys_down()
+
+    def check(self) -> None:
+        if not self.ok():
+            raise LineError("line_in_use")
 
 
 @dataclass
@@ -85,12 +157,20 @@ def shows_chat(root: Node | None, panel: Node | None, chat_name: str, group: boo
     return bool(token) and root.class_name != MAIN_CLASS and root.name == chat_name
 
 
-def message_names(panel: Node) -> list[str]:
+def _message_list(panel: Node) -> Node:
     view = find_first(panel, class_name="ChatMessageView")
     lst = view and find_first(view, control_type="List")
     if lst is None:
         raise LineError("ui_not_recognized")
-    return [c.name for c in lst.children() if c.control_type == "Text"]
+    return lst
+
+
+def _texts(lst: Node) -> list[Node]:
+    return [c for c in lst.children() if c.control_type == "Text"]
+
+
+def message_names(panel: Node) -> list[str]:
+    return [c.name for c in _texts(_message_list(panel))]
 
 
 def chat_rows(main_root: Node) -> list[Node]:
@@ -107,12 +187,16 @@ class LineUi:
         windows: WindowsProvider,
         switch_timeout: float = 2.0,
         poster: Poster | None = None,
-        foreground_pid: Callable[[], int] = foreground_pid,
+        desktop: Desktop | None = None,
+        hand_back_focus: bool = False,
+        grow_wait: float = 2.0,
     ) -> None:
         self._windows = windows
-        self._foreground_pid = foreground_pid
+        self._desktop: Desktop = desktop or LiveDesktop()
         self._switch_timeout = switch_timeout
         self._poster_override = poster
+        self._hand_back_focus = hand_back_focus
+        self._grow_wait = grow_wait  # at the top of what is loaded: wait this long for more
 
     @property
     def _poster(self) -> Poster:
@@ -237,8 +321,8 @@ class LineUi:
         """(window, chat panel, source) for `name`. `strict` (sends) refuses any ambiguity.
 
         `allow_popout` (opt-in `auto_popout`): a chat that is not popped out is popped out
-        first, which brings LINE to the front. A send (`strict`) then stops with
-        `popped_out_retry` (LINE must be in the background to type); a read goes on.
+        first, which brings LINE to the front; the call goes on (a send behind its input
+        guard).
         """
         main, others = self._snapshot()
         popped = self._popped(others, name, group)
@@ -256,9 +340,7 @@ class LineUi:
         if main is not None and not group and shows_chat(root, open_main, name, False):
             return main, open_main, "main_window"  # type: ignore[return-value]
         if allow_popout:
-            win, panel = self._popout(name, group)
-            if strict:
-                raise LineError("popped_out_retry")
+            win, panel = self._popout(name, group, strict)
             return win, panel, "popped_out_now"
         if group:
             raise LineError("group_not_popped_out")
@@ -289,11 +371,13 @@ class LineUi:
         popped = [(w, _chat_panel(w.root)) for w in others if _is_popout(w)]
         return [(w, p) for w, p in popped if shows_chat(w.root, p, name, group)]  # type: ignore[misc]
 
-    def _popout(self, name: str, group: bool) -> tuple[Window, Node]:
+    def _popout(self, name: str, group: bool, strict: bool = False) -> tuple[Window, Node]:
         """Pop `name` out of the main window: row Invoke (switches the main chat), then the
         header's "open in separate window" Button. Both bring LINE to the front (opt-in only,
         research/m2-send-options.md). A minimized or hidden main window is refused (restoring
-        windows stays forbidden)."""
+        windows stays forbidden). `strict` (sends) needs exactly one new matching window.
+        With `hand_back_focus`, the window that was in front gets the foreground back."""
+        prev = self._desktop.foreground_window()
         main, others = self._snapshot()
         root = self._require_main_tree(main, others)
         if not self._shows_in_main(root, name, group):
@@ -322,9 +406,43 @@ class LineUi:
             found[:] = self._popped(self._snapshot()[1], name, group)
             return bool(found)
 
-        if not _wait_until(appeared, max(self._switch_timeout, 3.0), 0.15):
-            raise LineError("popout_failed")
-        return found[0]
+        try:
+            if not _wait_until(appeared, max(self._switch_timeout, 3.0), 0.15):
+                raise LineError("popout_failed")
+            if strict and len(found) > 1:
+                raise LineError("ambiguous")
+            return found[0]
+        finally:  # also when the window did not come
+            self._hand_back(prev, found[0][0].info.hwnd if found else 0)
+
+    def _hand_back(self, prev: int, new_hwnd: int) -> None:
+        """Opt-in `hand_back_focus`: give the foreground back to `prev`, the window that was in
+        front before the pop-out, once, if the user is not using the keyboard or mouse right
+        now. Failure is ignored (best effort, research/foreground.md)."""
+        d = self._desktop
+        if not self._hand_back_focus or not prev:
+            return
+        try:
+            line_pids = {w.info.pid for w in self._windows()}
+            # LINE jumps twice (live, 2026-12-17): the row Invoke brings the main window
+            # forward, then LINE activates the new chat window a moment after it appears.
+            # Handing back before the second jump would only be undone: wait for it.
+            _wait_until(lambda: d.foreground_window() == new_hwnd, HAND_BACK_WAIT, 0.05)
+            time.sleep(HAND_BACK_SETTLE)
+            # LINE's pop-out itself registers as input (live, 2026-12-17), so "no input since
+            # the start" cannot be asked; ask for none during the settle and no key held.
+            idle = (d.tick() - d.last_input()) & 0xFFFFFFFF
+            checks = {
+                "prev_not_line": d.window_pid(prev) not in line_pids,
+                "prev_shown": d.window_shown(prev),
+                "user_idle": idle >= HAND_BACK_SETTLE * 1000,
+                "no_key_held": not d.keys_down(),
+                "line_in_front": d.foreground_pid() in line_pids,
+            }
+            done = all(checks.values()) and d.set_foreground(prev)
+            log.info("hand back: %s, handed back: %s", checks, done)  # booleans only
+        except Exception as exc:  # noqa: BLE001 - a convenience, never fails the call
+            log.warning("hand back error: %s", type(exc).__name__)
 
     @staticmethod
     def _shows_in_main(root: Node, name: str, group: bool) -> bool:
@@ -340,9 +458,15 @@ class LineUi:
         group: bool = False,
         allow_popout: bool = False,
     ) -> dict:
-        _, panel, source = self._locate(
+        win, panel, source = self._locate(
             name, allow_switch, strict=False, group=group, allow_popout=allow_popout
         )
+        result = self._read_stable(panel, limit, source)
+        if result["count"] >= limit or source not in _POPPED_SOURCES:
+            return {**result, "scrolled": False, "reached_top": False}
+        return self._read_older(win, panel, limit, source, result)
+
+    def _read_stable(self, panel: Node, limit: int, source: str) -> dict:
         if source not in ("main_window_switched", "popped_out_now"):
             return _messages(panel, limit, source=source)
         # Require two identical reads so a message list that lags behind the header (still
@@ -367,6 +491,86 @@ class LineUi:
                 raise LineError("popout_failed" if new_window else "switch_failed")
             time.sleep(0.15)
 
+    def _read_older(self, win: Window, panel: Node, limit: int, source: str, loaded: dict) -> dict:
+        """Scroll a popped-out chat up with posted wheel messages until `limit` messages are
+        loaded, the top is reached or the budget runs out; read; scroll back to the bottom.
+
+        Skipped (the loaded messages are returned) when the user has scrolled up to read
+        something (never move their place), when another LINE window is under the list
+        (Qt would give it the wheel), or when the user is busy in LINE (input guard).
+        research/line-behaviors.md, plan/008.
+        """
+        skip = {**loaded, "scrolled": False, "reached_top": False}
+        lst = _message_list(panel)
+        left, top, right, bottom = lst.rect()
+        items = _texts(lst)
+        if right - left < 4 or bottom - top < 4 or not items:
+            return skip
+        if items[-1].rect()[3] > bottom + EDGE_PX:
+            return skip  # not at the bottom: the user is reading older messages
+        cx, cy, hwnd = (left + right) // 2, (top + bottom) // 2, win.info.hwnd
+        hit = self._desktop.root_at(cx, cy)
+        if hit != hwnd and hit in {w.info.hwnd for w in self._windows()}:
+            return skip
+        guard = InputGuard(self._desktop, self._line_in_foreground)
+        try:
+            guard.begin(wait=1.0)
+        except LineError:
+            return skip
+        up = 0
+        reached_top = False
+
+        def wheel(notches: int) -> None:
+            nonlocal up
+            self._poster.wheel(hwnd, cx, cy, notches)
+            up += notches
+
+        try:
+            deadline = time.monotonic() + SCROLL_BUDGET
+            while guard.ok() and time.monotonic() < deadline:
+                items = _texts(lst)
+                if items and items[0].rect()[1] >= top - EDGE_PX:  # top of what is loaded
+                    count = len(items)
+
+                    def grew(n: int = count) -> bool:
+                        wheel(1)  # LINE loads older history on a scroll at the top
+                        return len(_texts(lst)) != n
+
+                    if not _wait_until(grew, self._grow_wait, 0.25):
+                        reached_top = True
+                        break
+                else:
+                    wheel(SCROLL_BURST)
+                    time.sleep(0.15)
+                if len(parsing.parse_messages(message_names(panel))) >= limit:
+                    break
+            result = _messages(panel, limit, source)
+        finally:
+            if up:
+                self._scroll_back(lst, hwnd, cx, cy, bottom, guard)
+        return {**result, "scrolled": up > 0, "reached_top": reached_top}
+
+    def _scroll_back(
+        self, lst: Node, hwnd: int, cx: int, cy: int, bottom: int, guard: InputGuard
+    ) -> None:
+        """Back to the bottom (the *current* last item in view: new messages may have come).
+        A mere mouse move must not leave the chat parked on old history (later reads would
+        take that for the user's own scrolling), so this stops only while LINE is in front
+        and a key or mouse button is held. Never raises (runs in a finally)."""
+        try:
+            deadline = time.monotonic() + SCROLL_BUDGET
+            while time.monotonic() < deadline:
+                if self._line_in_foreground() and self._desktop.keys_down():
+                    break
+                items = _texts(lst)
+                if not items or items[-1].rect()[3] <= bottom + EDGE_PX:
+                    return
+                self._poster.wheel(hwnd, cx, cy, -SCROLL_BURST)
+                time.sleep(0.1)
+            log.warning("scroll back incomplete")
+        except Exception as exc:  # noqa: BLE001
+            log.error("scroll back error: %s", type(exc).__name__)
+
     def send(
         self,
         name: str,
@@ -378,27 +582,27 @@ class LineUi:
     ) -> dict:
         """Type `final` into the chat's input with posted messages and post Return.
 
-        See plan/002-m2-send.md. Every step reads back before the next. LINE must stay in
-        the background (so the user cannot be typing in it); the input must start empty.
+        See plan/002-m2-send.md and plan/008. Every step reads back before the next. With LINE
+        in front, the input guard keeps the user's own input out (`InputGuard`); the input
+        must start empty.
         """
         if group and mention_trigger(final):
             # This "@" opens LINE's mention suggestions: Return may pick an entry instead of
             # sending (see policy.mention_trigger).
             raise LineError("mention_text")
-        self._require_background()
+        guard = InputGuard(self._desktop, self._line_in_foreground)
+        guard.begin()  # never pop out / switch under a user who is busy in LINE
         win, panel, source = self._locate(
             name, allow_switch, strict=True, group=group, allow_popout=allow_popout
         )
-        self._require_background()  # a switch must not have brought LINE forward
+        if source in ("main_window_switched", "popped_out_now"):
+            guard.begin()  # LINE may be in front now: wait for the user to be idle again
+            self._settle(panel, new_window=source == "popped_out_now")
         edit = input_edit(panel)
         if edit.value() != "":
             raise LineError("input_not_empty")
-        if source == "main_window_switched":  # a draft may load after the header
-            time.sleep(0.3)
-            if edit.value() != "":
-                raise LineError("input_not_empty")
         before = message_names(panel)
-        job = _Job(win.info.hwnd, win, name, edit, final, group)
+        job = _Job(win.info.hwnd, win, name, edit, final, group, guard)
         _check_abort(abort)
         try:
             self._type(job, abort)
@@ -416,8 +620,30 @@ class LineUi:
             log.error("send confirm error: %s", type(exc).__name__)
             raise LineError("send_unknown") from None
 
+    def _settle(self, panel: Node, new_window: bool) -> None:
+        """After a switch or pop-out: wait until the input and message list exist and read
+        the same twice (a draft or history may load after the header), then a short pause
+        for a draft that loads late."""
+        deadline = time.monotonic() + (max(self._switch_timeout, 3.0) if new_window else 1.0)
+        previous = None
+        while True:
+            try:
+                current = (input_edit(panel).value(), tuple(message_names(panel)))
+            except LineError as exc:
+                if not new_window or exc.code != "ui_not_recognized":
+                    raise
+                current = None
+            if current is not None and current == previous:
+                break
+            previous = current
+            if time.monotonic() >= deadline:
+                raise LineError("popout_failed" if new_window else "switch_failed")
+            time.sleep(0.15)
+        time.sleep(0.3)
+
     def _type(self, job: _Job, abort: threading.Event) -> None:
         edit, final = job.edit, job.final
+        job.guard.check()
         self._focus(job.hwnd, edit)
         self._poster.chars(job.hwnd, final[0])
         if not _wait_until(lambda: edit.value() == final[0], 1.0):
@@ -427,6 +653,8 @@ class LineUi:
         # In chunks, each read back: a bounded number of messages in LINE's queue at a time.
         pos = 1
         while pos < len(final):
+            if not job.guard.ok():
+                self._fail(job, "line_in_use")
             chunk = final[pos : pos + TYPE_CHUNK]
             pos += len(chunk)
             self._poster.chars(job.hwnd, chunk)
@@ -436,16 +664,17 @@ class LineUi:
             if typed != final[:pos]:
                 self._fail(job, "input_rejected")
         # TOCTOU: the window must still show this chat, with exactly our text in its input,
-        # and LINE must still be in the background.
+        # and the user must not have touched anything while LINE is in front. The caller
+        # posts Return right after this, with nothing in between.
         current = _chat_panel(job.win.root)
         if not shows_chat(job.win.root, current, job.name, job.group):
             self._fail(job, "switch_failed")
         if input_edit(current).value() != final:
             self._fail(job, "input_changed")
-        if self._line_in_foreground():
-            self._fail(job, "line_in_use")
         if abort.is_set():
             self._fail(job, "send_unknown")
+        if not job.guard.ok():
+            self._fail(job, "line_in_use")
 
     def _confirm(self, job: _Job, panel: Node, before: list[str], source: str) -> dict:
         edit, final = job.edit, job.final
@@ -462,11 +691,7 @@ class LineUi:
 
     def _line_in_foreground(self) -> bool:
         pids = {w.info.pid for w in self._windows()}
-        return self._foreground_pid() in pids
-
-    def _require_background(self) -> None:
-        if self._line_in_foreground():
-            raise LineError("line_in_use")
+        return self._desktop.foreground_pid() in pids
 
     def _focus(self, hwnd: int, edit: Node) -> None:
         left, top, right, bottom = edit.rect()
@@ -492,10 +717,12 @@ class LineUi:
         """Remove our text from the input, then raise `code`.
 
         Only text that is ours (a prefix of `final`, or `final` plus a newline) is removed,
-        only while the window still shows this chat and LINE is in the background (else the
-        user may be typing). The caret goes to the end (posted End), then Backspaces in
-        batches, each read back; stop when a batch did not shrink the value. Anything left
-        is reported as input_changed (the user must check LINE).
+        only while the window still shows this chat and no key is held. The guard decides
+        whether to abort, never whether to clean up: our text left in the box would be sent
+        by the user's next Enter. The caret goes to the end (posted End), then Backspaces in
+        batches, each read back (small batches while LINE is in front, where the user may
+        start typing); stop when a batch did not shrink the value or stopped being ours.
+        Anything left is reported as input_changed (the user must check LINE).
         """
         edit, final = job.edit, job.final
 
@@ -504,15 +731,20 @@ class LineUi:
 
         try:
             value = edit.value()
+
+            def held() -> bool:  # with LINE in front a held Ctrl/Alt changes our Backspace
+                return self._line_in_foreground() and self._desktop.keys_down()
+
             if (
                 value
                 and ours(value)
                 and shows_chat(job.win.root, _chat_panel(job.win.root), job.name, job.group)
-                and not self._line_in_foreground()
+                and not held()
             ):
                 self._poster.end(job.hwnd)
-                while value and ours(value):
-                    self._poster.backspace(job.hwnd, min(len(utf16_units(value)), 50))
+                while value and ours(value) and not held():
+                    batch = 5 if self._line_in_foreground() else 50
+                    self._poster.backspace(job.hwnd, min(len(utf16_units(value)), batch))
                     previous = value
                     _wait_until(lambda p=previous: edit.value() != p, 1.0, step=0.02)
                     value = edit.value()
@@ -535,6 +767,7 @@ class _Job:
     edit: Node
     final: str
     group: bool
+    guard: InputGuard
 
 
 def _check_abort(abort: threading.Event) -> None:
@@ -587,9 +820,11 @@ def _messages(panel: Node, limit: int, source: str) -> dict:
     picked = msgs[-limit:] if limit > 0 else []
     return {
         "source": source,
-        "rendered_only": True,
         "count": len(picked),
-        "messages": [{"untrusted_text": m.text, "time": m.time, "date": m.date} for m in picked],
+        "messages": [
+            {"untrusted_text": m.text, "time": m.time, "date": m.date, "read": m.read}
+            for m in picked
+        ],
     }
 
 

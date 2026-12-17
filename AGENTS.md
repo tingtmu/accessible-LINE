@@ -18,8 +18,9 @@ do not over engineering. focus on long term maintainability and scalability and 
 `server.py` (MCP tools, thin) → `config.py` (pydantic settings, atomic save) / `policy.py`
 (allowlist, send checks, permission-widening detection) / `audit.py` (JSONL) → `worker.py`
 (one dedicated UIA/COM thread; timeouts restart it) → `line_ui.py` (LINE logic over the
-`nodes.py` tree abstraction) + `parsing.py` (en/zh-TW strings) + `winapi.py` (read-only Win32)
-+ `postinput.py` (the only input: PostMessage to LINE's window).
+`nodes.py` tree abstraction) + `parsing.py` (en/zh-TW strings) + `winapi.py` (Win32,
+read-only except the opt-in foreground hand-back) + `postinput.py` (the only input:
+PostMessage to LINE's window).
 `gui/` is the settings tray app (tkinter + pystray), a separate process started by
 `server.py` via `gui/launch.py`; it never imports `uiautomation`.
 LINE PC (26.6+) is Qt: locate elements by ClassName + structure, never by localized text or
@@ -27,12 +28,20 @@ coordinates. See `research/line-uia-tree.md`.
 
 ## Hard rules
 - Never move the real cursor, inject input (`SendInput`/`keybd_event`/`mouse_event`), take
-  focus or the foreground, restore windows or use the clipboard. Sending may only
-  `PostMessage` key/mouse messages to LINE's own window (see `research/m2-send-options.md`).
-  Never use UIA `SetValue`/`SetFocus` on LINE's input: they bring LINE to the foreground.
-  Single exception: the opt-in `auto_popout` setting (default off) may Invoke a chat-list
-  row and the header's pop-out Button, which brings LINE forward once per chat; a send
-  never types in that call (`popped_out_retry`).
+  focus or the foreground, restore windows or use the clipboard. Input may only be
+  `PostMessage` key/mouse/wheel messages to LINE's own window (see `research/m2-send-options.md`,
+  `research/line-behaviors.md`). Never use UIA `SetValue`/`SetFocus` on LINE's input: they
+  bring LINE to the foreground.
+  While LINE is the foreground window, typing and scrolling run only behind the input guard
+  (`line_ui.InputGuard`: user idle, no key or mouse button held, abort on any new input).
+  Exceptions: the opt-in `auto_popout` setting (default off) may Invoke a chat-list row and
+  the header's pop-out Button, which brings LINE forward once per chat (the same call then
+  goes on, behind the guard); the opt-in `hand_back_focus` (default off) may then hand the
+  foreground back once, only to the window that was in front before that pop-out and only
+  while the user is idle: `SetForegroundWindow`, and if Windows refuses (a console-less MCP
+  server always is), one zero-distance relative mouse move via `SendInput` (`focusback.py`,
+  the only `SendInput`: no cursor move, no button, no key) and one more try
+  (`research/foreground.md`).
 - Data for non-allowlisted chats never leaves `line_ui.py`. Errors use fixed codes from
   `errors.py`; never put UI-derived text into errors, logs or the audit log.
   Single exception: the settings app's "Pick from LINE" (`LineUi.pickable_chats`) shows chat

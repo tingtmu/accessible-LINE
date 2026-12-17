@@ -36,6 +36,7 @@ from accessible_line.inspect_cli import shape
 
 ROOT = Path(__file__).resolve().parent.parent
 TMP = ROOT / ".tmp"
+POPOUT_TOOLS = ("read_messages", "send_message")
 
 
 def background_state() -> tuple:
@@ -56,7 +57,9 @@ def redact(obj, show: bool):
     return obj
 
 
-async def run(chat: str, show: bool, send: bool, group: bool, at: str) -> int:
+async def run(
+    chat: str, show: bool, send: bool, group: bool, at: str, popout: bool, hand_back: bool
+) -> int:
     TMP.mkdir(exist_ok=True)
     cfg = TMP / "smoke-config.json"
     cfg.write_text(
@@ -64,6 +67,8 @@ async def run(chat: str, show: bool, send: bool, group: bool, at: str) -> int:
             {
                 "send_enabled": True,
                 "start_tray": False,  # no tray for a throwaway config
+                "auto_popout": popout,
+                "hand_back_focus": hand_back,
                 "chats": [{"name": chat, "read": True, "send": True, "group": group}],
             }
         )
@@ -92,6 +97,8 @@ async def run(chat: str, show: bool, send: bool, group: bool, at: str) -> int:
             ("get_status", {}, False),
             ("list_allowed_chats", {}, False),
             ("read_messages", {"chat_name": chat, "limit": 5}, False),
+            # More than LINE has loaded: scrolls a popped-out chat up and back (plan/008).
+            ("read_messages", {"chat_name": chat, "limit": 150}, False),
             ("read_messages", {"chat_name": bad}, True),
             ("send_message", {"chat_name": chat, "text": text, "dry_run": True}, False),
             ("send_message", {"chat_name": bad, "text": text}, True),
@@ -120,12 +127,18 @@ async def run(chat: str, show: bool, send: bool, group: bool, at: str) -> int:
                 except json.JSONDecodeError:
                     payload = {"text": text}
             ok_bg = before[:2] == after[:2]
+            if not ok_bg and popout and not hand_back and name in POPOUT_TOOLS:
+                print("   (LINE came to the front: expected for an auto_popout pop-out)")
+                ok_bg = before[1] == after[1]  # the clipboard must still be untouched
             moved = " (cursor moved, likely by you)" if before[2] != after[2] else ""
             print(f"\n== {name}({args}) error={result.is_error} background_ok={ok_bg}{moved}")
             print(json.dumps(redact(payload, show), ensure_ascii=False, indent=1)[:2500])
             if not ok_bg:
                 failures += 1
                 print("!! foreground window or clipboard changed")
+            if name == "read_messages" and args.get("limit") == 150 and not result.is_error:
+                print("   scrolled:", payload.get("scrolled"), "reached_top:",
+                      payload.get("reached_top"), "count:", payload.get("count"))  # fmt: skip
             if name == "list_allowed_chats" and not result.is_error:
                 names = {c["name"] for c in payload["chats"]}
                 if names != {chat}:
@@ -153,9 +166,13 @@ def main() -> int:
     ap.add_argument("--group", action="store_true", help="--chat is a group (popped-out window)")
     ap.add_argument("--send", action="store_true", help="send one REAL message to --chat")
     ap.add_argument("--at", default="x", help="with --group: start of a member's name")
+    ap.add_argument("--auto-popout", action="store_true", help="turn on auto_popout")
+    ap.add_argument("--hand-back", action="store_true", help="turn on hand_back_focus")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    return asyncio.run(run(args.chat, args.show, args.send, args.group, args.at))
+    return asyncio.run(
+        run(args.chat, args.show, args.send, args.group, args.at, args.auto_popout, args.hand_back)
+    )
 
 
 if __name__ == "__main__":

@@ -410,17 +410,46 @@ def test_status_ready_to_send_lists_all_blockers(env):
                                  "blockers": ["send_disabled", "pending_review", "not_open"]}}  # fmt: skip
     _write(app, {"send_enabled": True, "auto_popout": True,
                  "chats": [{"name": "Keep Memo", "send": True}]})  # fmt: skip
-    assert server.get_status()["ready_to_send"]["Keep Memo"]["blockers"] == ["will_pop_out"]
+    assert server.get_status()["ready_to_send"]["Keep Memo"] == {
+        "ready": True,
+        "blockers": [],
+        "will_pop_out": True,
+    }
     fake.popped.append("Keep Memo")
     assert server.get_status()["ready_to_send"]["Keep Memo"] == {"ready": True, "blockers": []}
     assert fake.invoked == []  # status never switches or pops out
 
 
-def test_send_with_auto_popout_returns_retry(env):
+def test_send_with_auto_popout_sends_in_one_call(env):
     fake, app = env
     fake.invoke_brings_front = True
     _write(app, {"send_enabled": True, "auto_popout": True,
                  "chats": [{"name": "Keep Memo", "send": True}]})  # fmt: skip
-    with pytest.raises(ToolError, match="popped_out_retry"):
-        server.send_message("Keep Memo", "hi")
-    assert fake.popped == ["Keep Memo"] and fake.sent == []
+    out = server.send_message("Keep Memo", "hi")
+    assert out["status"] == "sent" and out["source"] == "popped_out_now"
+    assert fake.popped == ["Keep Memo"] and fake.sent == [("Keep Memo", "hi")]
+
+
+def test_read_limit_capped_at_300_and_scroll_fields(env):
+    fake, _app = env
+    fake.popped = ["Keep Memo"]
+    fake.older["Keep Memo"] = [f"old {i}, 8:00 PM" for i in range(400)]
+    out = server.read_messages("Keep Memo", limit=999)
+    assert out["count"] <= 300 and out["scrolled"] is True
+    assert "rendered_only" not in out and {"time", "date", "read"} <= out["messages"][0].keys()
+
+
+def test_calls_refused_while_a_read_is_still_scrolling(env):
+    _fake, app = env
+    app.reading.set()  # a timed-out read is still running on the abandoned worker thread
+    with pytest.raises(ToolError) as e:
+        server.read_messages("Keep Memo")
+    assert str(e.value).startswith("line_busy")
+    app.reading.clear()
+    assert server.read_messages("Keep Memo")["count"] >= 1
+    assert not app.reading.is_set()
+
+
+def test_hand_back_focus_is_human_only(env):
+    with pytest.raises(ToolError):
+        server.update_settings({"hand_back_focus": True})

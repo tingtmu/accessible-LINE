@@ -17,9 +17,6 @@ MESSAGES: dict[str, str] = {
     "switch_disabled": "The chat is not open in LINE. Ask the user to pop it out into its own "
     "window (or open it in LINE), or to turn on auto_popout in the accessible-LINE settings "
     "(tray icon). Switching chats is off because it brings LINE to the front.",
-    "popped_out_retry": "The chat was popped out into its own LINE window (auto_popout), "
-    "which brought LINE to the front, so nothing was typed. Retry the send once the user "
-    "has switched away from LINE.",
     "popout_failed": "Could not pop the chat out into its own LINE window. Ask the user to "
     "pop it out by hand.",
     "line_not_running": "LINE Desktop is not running.",
@@ -49,8 +46,10 @@ MESSAGES: dict[str, str] = {
     "popped-out chat window titled exactly with the chat name.",
     "too_long": "The message (with message_prefix) is longer than max_length.",
     "rate_limited": "Send rate limit reached (rate_limit in config.json).",
-    "line_in_use": "LINE is the active window (the user may be using it), so nothing was "
-    "typed. Retry when LINE is in the background.",
+    "line_in_use": "LINE is the active window and the user is using the keyboard or mouse, "
+    "so nothing was typed (or our text was removed again). Retry in a few seconds.",
+    "line_busy": "A previous read_messages call (it may scroll a chat) is still finishing. "
+    "Retry in a moment; if this persists, restart the MCP server.",
     "send_busy": "A previous send is still finishing. Retry in a moment; if this persists, "
     "restart the MCP server.",
     "input_not_empty": "LINE's message box for this chat already holds text (a draft or the "

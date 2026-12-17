@@ -25,7 +25,7 @@ Read (M1) and send (M2). See [ROADMAP.md](ROADMAP.md).
 |---|---|
 | `get_status` | Settings, allowlist, config/audit paths, agent changes awaiting your review, LINE state |
 | `list_allowed_chats` | Allowlisted chats as seen in the chat list (unread count, preview). Does **not** mark anything read |
-| `read_messages(chat_name, limit)` | Latest rendered messages of an allowlisted chat |
+| `read_messages(chat_name, limit)` | Latest messages of an allowlisted chat (up to 300; scrolls a popped-out chat for older ones) |
 | `send_message(chat_name, text, dry_run)` | Send a one-line message to a chat allowed to send |
 | `update_settings(changes)` | Change settings (returns a diff; widening changes are flagged for your review) |
 | `set_chat_permission(chat_name, read, send, remove)` | Edit the allowlist |
@@ -41,10 +41,18 @@ read** (the sender sees 已讀) and leaves that chat open. Sending never switche
 **Or let it pop chats out for you (`auto_popout`, off by default).** When on, a chat that is
 not open is popped out the way you would do it (select it in the chat list, then the chat
 header's *Open in separate window* / *以個別視窗開啟* button). This **brings LINE to the
-front once per chat** and marks its messages as read. A send then stops with
-`popped_out_retry` and types nothing, because LINE is in front; the agent retries after you
-switch away. It needs LINE's main window open (not minimized or hidden to the tray), and the
+front once per chat** and marks its messages as read; the same call then reads or sends.
+Turn on `hand_back_focus` too (settings app only) and the window you were using gets the
+screen back right after the pop out, if you are not using the keyboard or mouse at that
+moment. Windows only allows this after input, so the server makes one mouse "move" of zero
+pixels (the cursor does not move, nothing is clicked). It needs LINE's main window open
+(not minimized or hidden to the tray), and the
 chat visible in the chat list. Turn it on in the settings app.
+
+**Older messages.** In a popped-out chat, `read_messages` with a `limit` larger than what
+LINE has loaded scrolls the chat up in the background (window messages to LINE, like
+typing: your mouse and keyboard are untouched), reads, and scrolls back to the bottom. It
+leaves the chat alone if you have scrolled it up yourself or are using LINE.
 
 ## Settings app (tray icon)
 The MCP server starts a small tray icon (`accessible-line-settings`) the first time it runs.
@@ -67,13 +75,15 @@ A message you send is **real**: everyone in the chat sees it. Sending is off by 
 To allow it, set `"send_enabled": true` and `"send": true` on the chat in `config.json`.
 
 - **How it works:** the server posts a click on LINE's message box, then the characters and
-  Return, as window messages to LINE's own window (`PostMessage`). Your mouse, keyboard,
-  foreground window and clipboard are not touched. It reads the box back before each step
+  Return, as window messages to LINE's own window (`PostMessage`). Your mouse, keyboard and
+  clipboard are not touched, nor is the foreground window (only `auto_popout` brings LINE
+  forward, and `hand_back_focus` gives it back). It reads the box back before each step
   and only presses Return when the box holds exactly the message.
-- **Requirements:** LINE's send key must be **Enter** (LINE Settings > Chats). LINE must not
-  be the active window: if you are using LINE, the send is refused (`line_in_use`), so
-  nothing mixes with your typing. The chat's message box must be empty: a draft is never
-  touched (`input_not_empty`). The chat must already be open in LINE's main window or popped
+- **Requirements:** LINE's send key must be **Enter** (LINE Settings > Chats). If LINE is
+  the active window, the send waits until you have not touched the keyboard or mouse for
+  1.5 s (and no Shift/Ctrl/Alt/Win key or mouse button is held), and stops as soon as you
+  do; then it removes its text and returns `line_in_use`, so nothing mixes with your typing.
+  The chat's message box must be empty: a draft is never touched (`input_not_empty`). The chat must already be open in LINE's main window or popped
   out: sending never switches chats. One line only: any line break (even a trailing
   one) is refused with `multiline_text` and nothing is typed, because a posted Return sends.
 - **Limits:** `max_length`, `rate_limit` (counted from the audit log, failed attempts

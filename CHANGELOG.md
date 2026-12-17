@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- `send_message` works while LINE is the active window (plan/008): it waits until the user
+  has not touched the keyboard or mouse for 1.5 s with no modifier key or mouse button
+  held, and stops (removing its text) as soon as they do (`line_in_use`). A send that pops
+  the chat out (`auto_popout`) now sends in the same call. **Breaking:** the error code
+  `popped_out_retry` is gone.
+- `read_messages` scrolls a popped-out chat up in the background (posted mouse wheel) when
+  fewer than `limit` messages are loaded, then scrolls back; `limit` now goes up to 300.
+  **Breaking:** the output drops `rendered_only` and adds `scrolled` and `reached_top`.
+- Messages report `time` for own messages LINE marks as read (the "Read N" marker after
+  the time used to hide it) and a new `read` field.
+
+### Added
+- Human-only setting `hand_back_focus` (default `false`, settings app): after `auto_popout`
+  brings LINE to the front, give the foreground back to the window the user was using, if
+  they are idle (best effort). Windows refuses this to a console-less MCP server, so it may
+  make one zero-distance mouse move first (`SendInput`; the cursor does not move).
+- Error code `line_busy`: a timed-out read is still scrolling.
+
 ## [1.1.0] - 2026-12-17
 
 ### Added
