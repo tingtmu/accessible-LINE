@@ -4,7 +4,7 @@ An MCP server runs without a console, and Windows then refuses its `SetForegroun
 (foreground lock). One relative mouse move of 0 x 0 pixels, with no button and no key,
 counts as input from this process, after which `SetForegroundWindow` may hand the foreground
 back to the user's window. The cursor does not move (verified live, research/foreground.md).
-Used only by `winapi.LiveDesktop.set_foreground`, only with the opt-in `hand_back_focus`
+Used only by `winapi.LiveDesktop.set_foreground`, only with `hand_back_focus` (human-only, default on)
 (AGENTS.md hard rules).
 """
 

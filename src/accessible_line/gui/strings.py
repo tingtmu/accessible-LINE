@@ -66,7 +66,8 @@ EN: dict[str, str] = {
     "reset": "Restore defaults",
     "reset_confirm": "Put every setting back to its default?\n\nYour chat list stays as it is. "
     "Sending turns off (“Allow sending messages” is off by default), and so does "
-    "auto pop out. Dry run, the message prefix and the limits also go back to their defaults: "
+    "auto pop out. Dry run, the message prefix, the limits, the tray icon, the text size and the "
+    "Advanced switches also go back to their defaults: "
     "check them before you turn sending on again.",
     "reset_yes": "Restore defaults",
     "reset_done": "Settings restored to defaults. Your chat list was kept.",
@@ -167,7 +168,7 @@ ZH: dict[str, str] = {
     "reset": "恢復預設值",
     "reset_confirm": "要把所有設定恢復成預設值嗎？\n\n聊天清單會保留不變。"
     "傳送訊息會被關閉（「允許傳送訊息」預設為關），自動以個別視窗開啟聊天也會關閉。"
-    "「預設只檢查、不實際傳送」、訊息前綴和各項上限也會恢復預設值：重新開啟傳送前請先檢查。",
+    "「預設只檢查、不實際傳送」、訊息前綴、各項上限、tray 圖示、文字大小和進階選項也會恢復預設值：重新開啟傳送前請先檢查。",
     "reset_yes": "恢復預設值",
     "reset_done": "設定已恢復成預設值，聊天清單已保留。",
     "reloaded": "config.json 在別處被修改（可能是 agent），已重新載入。",

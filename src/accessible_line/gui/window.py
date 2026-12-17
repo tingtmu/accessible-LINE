@@ -325,6 +325,8 @@ class SettingsWindow:
         text = t("approve_confirm", n=len(entries), items=listing)
         if not ask_yes_no(self.top, t("app_title"), text, t("approve_yes"), t("approve_no")):
             return
+        if self.snapshot is None:  # config.json became invalid; reload() said so
+            return
         # The tray keeps polling while the dialog is open: if the file changed meanwhile, the
         # window reloaded and the new entries were never in the dialog. Approve nothing.
         if self.snapshot is not shown:
@@ -334,14 +336,16 @@ class SettingsWindow:
 
     def restore_defaults(self) -> None:
         """Every setting back to its default; chats and the review list stay (plan/009)."""
+        if self._pending is not None:  # save a typed edit still waiting (kept on Cancel); it
+            self.top.after_cancel(self._pending)  # must not fire inside the dialog
+            self._autosave()
         if self.snapshot is None:
             return
-        if self._pending is not None:  # drop a typed edit still waiting: the reset replaces it,
-            self.top.after_cancel(self._pending)  # and it must not fire inside the dialog
-            self._pending = None
         shown = self.snapshot
         if not ask_yes_no(self.top, t("app_title"), t("reset_confirm"), t("reset_yes"),
                           t("cancel")):  # fmt: skip
+            return
+        if self.snapshot is None:  # config.json became invalid; reload() said so
             return
         if self.snapshot is not shown:  # reloaded while the dialog was open
             self._set_status(t("stale"), "error")

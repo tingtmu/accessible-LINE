@@ -416,7 +416,7 @@ class LineUi:
             self._hand_back(prev, found[0][0].info.hwnd if found else 0)
 
     def _hand_back(self, prev: int, new_hwnd: int) -> None:
-        """Opt-in `hand_back_focus`: give the foreground back to `prev`, the window that was in
+        """`hand_back_focus` (human-only, default on): give the foreground back to `prev`, the window that was in
         front before the pop-out, once, if the user is not using the keyboard or mouse right
         now. Failure is ignored (best effort, research/foreground.md)."""
         d = self._desktop

@@ -1,4 +1,4 @@
-"""Minimal Win32 helpers (ctypes). Read-only, except `LiveDesktop.set_foreground`: the opt-in
+"""Minimal Win32 helpers (ctypes). Read-only, except `LiveDesktop.set_foreground`: the
 `hand_back_focus` hand-back after an auto_popout jump (AGENTS.md, research/foreground.md),
 which may use the one zero-distance mouse move in `focusback.py`. No cursor or window
 changes."""
@@ -255,7 +255,7 @@ class LiveDesktop:
         return bool(_user32.IsWindow(hwnd) and _user32.IsWindowVisible(hwnd))
 
     def set_foreground(self, hwnd: int) -> bool:
-        """Hand the foreground to `hwnd` (opt-in `hand_back_focus` only). A process without a
+        """Hand the foreground to `hwnd` (`hand_back_focus` only, after an auto_popout jump). A process without a
         console (an MCP server) is refused by the foreground lock: then one zero-distance
         mouse move (`focusback`) and one more try (research/foreground.md)."""
         if _user32.SetForegroundWindow(hwnd):
