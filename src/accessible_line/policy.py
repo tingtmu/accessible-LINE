@@ -121,8 +121,13 @@ def widening_changes(changes: dict[str, dict]) -> list[str]:
                 out.append("dry_run_default disabled")
         elif key in ("max_length", "rate_limit.per_hour"):
             if after > before:
-                out.append(f"{key} raised")
+                out.append(f"{key} raised ({_num(before)} -> {_num(after)})")
         elif key == "rate_limit.min_interval_sec":
             if after < before:
-                out.append(f"{key} lowered")
+                out.append(f"{key} lowered ({_num(before)} -> {_num(after)})")
     return out
+
+
+def _num(value: float) -> str:
+    """5.0 -> "5", 0.5 -> "0.5": the settings app shows these values (gui/changes.py)."""
+    return f"{value:g}"

@@ -23,9 +23,18 @@ All notable changes to this project are documented here. The format follows
   `popout_failed`.
 - `get_status` reports `ready_to_send`: every blocker per chat at once (`send_disabled`,
   `pending_review`, `not_open`, `will_pop_out`).
+- Settings app polish (plan/007): rounded cards and buttons (keyboard focusable, Space /
+  Return activate); a text size picker (small / medium / large / extra large) saved as the
+  new human-only setting `font_size` (default `medium`; agents cannot change it); agent
+  changes to review are shown in plain language (en / zh-TW, with before and after values
+  and the local time), and the approve dialog says what approving means.
+- A smoother, better proportioned shield in the app icon, drawn anti-aliased at every size.
 
 ### Changed
 - `pending_review` and `switch_disabled` messages point to the settings app.
+- Review entries for raised or lowered numbers carry their values, e.g.
+  `rate_limit.per_hour raised (30 -> 40)` (also in the `update_settings` warning and the
+  audit log's `permission_widened`).
 - New dependencies: `pystray`, `pillow`.
 - Upgrading: a 1.0.x server cannot read a config written by this version (new keys); quit
   the old tray and restart agents after upgrading.

@@ -12,6 +12,7 @@ import os
 import tempfile
 import time
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
@@ -51,6 +52,8 @@ class Settings(BaseModel):
     auto_popout: bool = False
     # Human-only (not in UPDATABLE_KEYS): the MCP server starts the settings tray app.
     start_tray: bool = True
+    # Human-only (not in UPDATABLE_KEYS): text size of the settings app.
+    font_size: Literal["small", "medium", "large", "xlarge"] = "medium"
     chats: list[ChatRule] = Field(default_factory=list)
     # Filled by the server when an agent widens permissions; a human deletes
     # entries to acknowledge them. Agents cannot edit this list.

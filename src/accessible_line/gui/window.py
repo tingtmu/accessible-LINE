@@ -8,14 +8,16 @@ from __future__ import annotations
 
 import tkinter as tk
 from collections.abc import Callable
-from tkinter import messagebox, simpledialog, ttk
+from tkinter import simpledialog, ttk
 
 from PIL import ImageTk
 
 from ..config import ConfigStore
 from ..errors import LineError
-from . import icon, model, theme
+from . import changes, icon, model, rounded, theme
+from .dialogs import ask_yes_no
 from .picker import PickerDialog
+from .rounded import RoundButton, RoundCard
 from .strings import t
 
 _BOOL_KEYS = ("send_enabled", "dry_run_default", "auto_popout", "start_tray")
@@ -23,6 +25,7 @@ _ADVANCED_KEYS = ("read_opens_chat", "switch_main_chat")
 _TEXT_KEYS = ("message_prefix", "max_length", "min_interval", "per_hour")
 _CHAT_COLS = ("read", "send", "group")
 TEXT_SAVE_DELAY_MS = 700
+REVIEW_MAX_LINES = 8
 
 
 class SettingsWindow:
@@ -43,9 +46,11 @@ class SettingsWindow:
         self.vars: dict[str, tk.Variable] = {}
         self._build()
         self.reload()
-        for var in self.vars.values():
-            delay = 0 if isinstance(var, tk.BooleanVar) else TEXT_SAVE_DELAY_MS
+        for key, var in self.vars.items():
+            instant = isinstance(var, tk.BooleanVar) or key == "font_size"
+            delay = 0 if instant else TEXT_SAVE_DELAY_MS
             var.trace_add("write", lambda *_a, d=delay: self._schedule(d))
+        self.vars["font_size"].trace_add("write", lambda *_a: self._apply_size(self._level()))
 
     # -- layout -------------------------------------------------------------
     def _build(self) -> None:
@@ -59,20 +64,32 @@ class SettingsWindow:
         titles.pack(side="left")
         ttk.Label(titles, text="accessible-LINE", style="Title.TLabel").pack(anchor="w")
         ttk.Label(titles, text=t("subtitle"), style="Subtitle.TLabel").pack(anchor="w")
+        self._build_size_picker(head)
 
-        self.review = ttk.LabelFrame(f, text=t("review_title"), style="Review.TLabelframe")
+        self.review = RoundCard(f, t("review_title"), review=True)
+        body = self.review.body
         # No wraplength: Tk wraps only at spaces, not between CJK characters, so the
         # strings carry their own line breaks.
-        ttk.Label(self.review, text=t("review_hint"), style="Review.TLabel",
+        ttk.Label(body, text=t("review_hint"), style="Review.TLabel",
                   justify="left").pack(anchor="w")  # fmt: skip
-        self.review_list = tk.Listbox(self.review, height=3)
-        theme.style_listbox(self.review_list)
-        self.review_list.pack(fill="x", pady=(8, 0))
-        xscroll = ttk.Scrollbar(self.review, orient="horizontal", command=self.review_list.xview)
-        xscroll.pack(fill="x")
-        self.review_list.configure(xscrollcommand=xscroll.set)
-        self.approve_btn = ttk.Button(self.review, text=t("approve_all"),
-                                      style="Accent.TButton", command=self.approve)  # fmt: skip
+        # A Text, not a Listbox: plain-language entries are long and must wrap (at spaces;
+        # Tk breaks a longer run, e.g. CJK, anywhere).
+        review_box = tk.Frame(body, background=theme.CARD)
+        review_box.pack(fill="x", pady=(8, 0))
+        self.review_text = tk.Text(review_box, height=3, font="TkDefaultFont",
+                                   wrap="word",
+                                   background=theme.CARD, foreground=theme.TEXT,
+                                   relief="flat", borderwidth=0, highlightthickness=0,
+                                   padx=8, pady=6, cursor="arrow", takefocus=0)  # fmt: skip
+        self.review_text.tag_configure("new", foreground=theme.ERROR)
+        self.review_text.pack(side="left", fill="x", expand=True)
+        self._review_bar = ttk.Scrollbar(
+            review_box, orient="vertical", command=self.review_text.yview
+        )
+        self.review_text.configure(yscrollcommand=self._review_bar.set)
+        self.review_text.bind("<Configure>", lambda _e: self._fit_review())
+        self.approve_btn = RoundButton(body, t("approve_all"), self.approve, "accent",
+                                       theme.ORANGE_SOFT)  # fmt: skip
         self.approve_btn.pack(anchor="e", pady=(8, 0))
         self._review_anchor = ttk.Frame(f)
         self._review_anchor.pack(fill="x")
@@ -91,30 +108,41 @@ class SettingsWindow:
         self.status = ttk.Label(f, style="Status.TLabel", justify="left")
         self.status.pack(fill="x", pady=(10, 0))
 
-    def _build_chats(self, parent: ttk.Frame) -> ttk.LabelFrame:
-        box = ttk.LabelFrame(parent, text=t("chats_title"))
+    def _build_size_picker(self, head: ttk.Frame) -> None:
+        """Text size: human-only setting, applied at once (plan/007)."""
+        self._size_labels = {t(f"size_{k}"): k for k in theme.SIZES}
+        self.vars["font_size"] = tk.StringVar()
+        box = ttk.Combobox(head, textvariable=self.vars["font_size"], state="readonly",
+                           values=list(self._size_labels), width=10)  # fmt: skip
+        box.pack(side="right", anchor="n")
+        ttk.Label(head, text=t("text_size")).pack(side="right", anchor="n", padx=(0, 8), pady=3)
+
+    def _build_chats(self, parent: ttk.Frame) -> RoundCard:
+        card = RoundCard(parent, t("chats_title"))
+        box = card.body
         ttk.Label(box, text=t("chats_hint"), style="Muted.Card.TLabel").pack(anchor="w")
         self.tree = ttk.Treeview(box, columns=("name", *_CHAT_COLS), show="headings", height=8)
         self.tree.heading("name", text=t("col_name"), anchor="w")
         self.tree.column("name", width=220, anchor="w")
         for col in _CHAT_COLS:
             self.tree.heading(col, text=t(f"col_{col}"))
-            self.tree.column(col, width=56, anchor="center", stretch=False)
+        self._size_columns()
         self.tree.pack(fill="both", expand=True, pady=(6, 0))
         self.tree.bind("<Button-1>", self._toggle_cell)
         row = ttk.Frame(box, style="Card.TFrame")
         row.pack(fill="x", pady=(10, 0))
-        ttk.Button(row, text=t("pick_from_line"), command=self._pick).pack(side="left")
-        ttk.Button(row, text=t("add"), style="Soft.TButton", command=self._add_chat).pack(
-            side="left", padx=6
-        )
-        ttk.Button(row, text=t("remove"), style="Soft.TButton", command=self._remove_chat).pack(
-            side="right"
-        )
-        return box
+        RoundButton(row, t("pick_from_line"), self._pick).pack(side="left")
+        RoundButton(row, t("add"), self._add_chat, "soft").pack(side="left", padx=6)
+        RoundButton(row, t("remove"), self._remove_chat, "soft").pack(side="right")
+        return card
 
-    def _build_general(self, parent: ttk.Frame) -> ttk.LabelFrame:
-        gen = ttk.LabelFrame(parent, text=t("general_title"))
+    def _size_columns(self) -> None:
+        for col in _CHAT_COLS:
+            self.tree.column(col, width=theme.px(60), anchor="center", stretch=False)
+
+    def _build_general(self, parent: ttk.Frame) -> RoundCard:
+        card = RoundCard(parent, t("general_title"))
+        gen = card.body
         for key in _BOOL_KEYS:
             self.vars[key] = tk.BooleanVar()
             ttk.Checkbutton(gen, text=t(key), variable=self.vars[key]).pack(anchor="w")
@@ -129,14 +157,22 @@ class SettingsWindow:
             ttk.Entry(grid, textvariable=self.vars[key], width=12).grid(
                 row=row, column=1, sticky="ew", pady=3
             )
-        return gen
+        return card
 
-    def _build_advanced(self, parent: ttk.Frame) -> ttk.LabelFrame:
-        adv = ttk.LabelFrame(parent, text=t("advanced_title"))
+    def _build_advanced(self, parent: ttk.Frame) -> RoundCard:
+        card = RoundCard(parent, t("advanced_title"))
         for key in _ADVANCED_KEYS:
             self.vars[key] = tk.BooleanVar()
-            ttk.Checkbutton(adv, text=t(key), variable=self.vars[key]).pack(anchor="w")
-        return adv
+            ttk.Checkbutton(card.body, text=t(key), variable=self.vars[key]).pack(anchor="w")
+        return card
+
+    def _apply_size(self, level: str) -> None:
+        if level == theme.size():
+            return
+        theme.set_size(self.top, level)
+        self._size_columns()
+        rounded.refresh_all()
+        self._fit_review()
 
     # -- data -----------------------------------------------------------------
     def reload(self) -> None:
@@ -156,29 +192,51 @@ class SettingsWindow:
             self.vars["max_length"].set(str(s.max_length))
             self.vars["min_interval"].set(f"{s.rate_limit.min_interval_sec:g}")
             self.vars["per_hour"].set(str(s.rate_limit.per_hour))
+            self.vars["font_size"].set(t(f"size_{s.font_size}"))
             self.tree.delete(*self.tree.get_children())
             for c in s.chats:
                 values = (c.name, *(_mark(getattr(c, k)) for k in _CHAT_COLS))
                 self.tree.insert("", "end", values=values)
         finally:
             self._loading = False
+        self._apply_size(s.font_size)
         self._show_review(s.agent_changes_to_review)
         self._set_status("")
 
     def _show_review(self, entries: list[str]) -> None:
         """Entries not shown before are marked as new: approval needs a fresh look."""
-        self.review_list.delete(0, "end")
-        for e in entries:
+        text = self.review_text
+        text.configure(state="normal")
+        text.delete("1.0", "end")
+        for i, e in enumerate(entries):
             new = self.seen_review is not None and e not in self.seen_review
-            self.review_list.insert("end", (t("new_mark") if new else "") + e)
-            if new:
-                self.review_list.itemconfig("end", foreground=theme.ERROR)
+            line = "• " + (t("new_mark") if new else "") + self._describe(e)
+            text.insert("end", ("\n" if i else "") + line, ("new",) if new else ())
+        text.configure(state="disabled")
         self.seen_review = set(entries)
-        self.review_list.configure(height=max(1, min(len(entries), 5)))
         if entries:
             self.review.pack(fill="x", pady=(0, 12), before=self._review_anchor)
+            self._fit_review()
         else:
             self.review.pack_forget()
+
+    def _fit_review(self) -> None:
+        """Show every review line (wrapped), up to REVIEW_MAX_LINES; the rest scrolls."""
+        lines = (self.review_text.count("1.0", "end", "displaylines") or (1,))[0]
+        height = max(1, min(lines, REVIEW_MAX_LINES))
+        if int(self.review_text.cget("height")) != height:
+            self.review_text.configure(height=height)
+        if lines > REVIEW_MAX_LINES:  # never hide part of what is being approved
+            self._review_bar.pack(side="right", fill="y", before=self.review_text)
+        else:
+            self._review_bar.pack_forget()
+
+    def _describe(self, entry: str) -> str:
+        prefix = self.snapshot.settings.message_prefix if self.snapshot else ""
+        return changes.describe(entry, prefix)
+
+    def _level(self) -> str:
+        return self._size_labels.get(self.vars["font_size"].get(), theme.DEFAULT_SIZE)
 
     def file_changed(self, digest: str | None) -> None:
         """Called by the tray's poll when config.json changed on disk."""
@@ -208,6 +266,7 @@ class SettingsWindow:
         return {
             **{k: bool(self.vars[k].get()) for k in (*_BOOL_KEYS, *_ADVANCED_KEYS)},
             "message_prefix": self.vars["message_prefix"].get(),
+            "font_size": self._level(),
             "max_length": num("max_length", int),
             "rate_limit": {"min_interval_sec": num("min_interval", float),
                            "per_hour": num("per_hour", int)},
@@ -256,10 +315,9 @@ class SettingsWindow:
         entries = shown.settings.agent_changes_to_review
         if not entries:
             return
-        listing = "\n".join(f"• {e}" for e in entries)
-        if not messagebox.askyesno(
-            t("app_title"), t("approve_confirm", n=len(entries), items=listing), parent=self.top
-        ):
+        listing = "\n".join(f"• {self._describe(e)}" for e in entries)
+        text = t("approve_confirm", n=len(entries), items=listing)
+        if not ask_yes_no(self.top, t("app_title"), text, t("approve_yes"), t("approve_no")):
             return
         # The tray keeps polling while the dialog is open: if the file changed meanwhile, the
         # window reloaded and the new entries were never in the dialog. Approve nothing.

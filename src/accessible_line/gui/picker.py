@@ -16,6 +16,7 @@ from tkinter import ttk
 
 from ..errors import LineError
 from . import theme
+from .rounded import RoundButton, RoundCard
 from .strings import t
 
 log = logging.getLogger("accessible_line.tray")
@@ -62,27 +63,26 @@ class PickerDialog:
         entry.pack(side="left", fill="x", expand=True)
         entry.focus_set()
         self.query.trace_add("write", lambda *_a: self._fill())
-        box = ttk.Frame(f, style="Card.TFrame", padding=4)
-        box.pack(fill="both", expand=True, pady=10)
-        self.tree = ttk.Treeview(box, columns=("pick", "name", "kind"), show="headings")
+        card = RoundCard(f)
+        card.pack(fill="both", expand=True, pady=10)
+        self.tree = ttk.Treeview(card.body, columns=("pick", "name", "kind"), show="headings")
         self.tree.heading("pick", text="")
-        self.tree.column("pick", width=36, anchor="center", stretch=False)
+        self.tree.column("pick", width=theme.px(36), anchor="center", stretch=False)
         self.tree.heading("name", text=t("col_name"), anchor="w")
-        self.tree.column("name", width=240, anchor="w")
+        self.tree.column("name", width=theme.px(240), anchor="w")
         self.tree.heading("kind", text="")
-        self.tree.column("kind", width=110, anchor="w", stretch=False)
+        self.tree.column("kind", width=theme.px(110), anchor="w", stretch=False)
         self.tree.pack(fill="both", expand=True)
         self.tree.bind("<Button-1>", self._toggle)
         self.status = ttk.Label(f, text=t("picker_loading"), style="Status.TLabel")
         self.status.pack(anchor="w")
         row = ttk.Frame(f)
         row.pack(fill="x", pady=(10, 0))
-        self.add_btn = ttk.Button(row, text=t("picker_add"), command=self._add)
+        self.add_btn = RoundButton(row, t("picker_add"), self._add, background=theme.CREAM)
         self.add_btn.pack(side="right")
-        self.add_btn.state(["disabled"])
-        ttk.Button(row, text=t("cancel"), style="Soft.TButton", command=self.top.destroy).pack(
-            side="right", padx=6
-        )
+        self.add_btn.set_enabled(False)
+        cancel = RoundButton(row, t("cancel"), self.top.destroy, "soft", theme.CREAM)
+        cancel.pack(side="right", padx=6)
         threading.Thread(target=self._read, args=(reader,), daemon=True).start()
         self.top.after(100, self._wait)
 
@@ -133,7 +133,7 @@ class PickerDialog:
         else:
             self.picked.add(name)
             self.tree.set(name, "pick", "●")
-        self.add_btn.state(["!disabled"] if self.picked else ["disabled"])
+        self.add_btn.set_enabled(bool(self.picked))
 
     def _add(self) -> None:
         self.on_add([c for c in self.chats if c["name"] in self.picked])

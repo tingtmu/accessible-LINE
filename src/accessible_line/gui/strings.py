@@ -10,15 +10,20 @@ _LANG_CHINESE = 0x04  # primary language id
 EN: dict[str, str] = {
     "app_title": "accessible-LINE settings",
     "menu_open": "Open settings",
-    "menu_review": "Changes to review ({n})",
+    "menu_review": "Check agent changes ({n})",
     "menu_quit": "Quit",
     "toast_title": "accessible-LINE",
-    "toast_body": "{n} agent change(s) to review. Open the tray icon to approve.",
-    "review_title": "Agent changes to review",
-    "review_hint": "An agent widened these permissions. Sending is blocked until you approve.\n"
-    "You can adjust the settings below first.",
+    "toast_body": "The AI agent changed {n} permission setting(s). Sending is paused until you "
+    "check them: click the accessible-LINE tray icon.",
+    "review_title": "Please check: the AI agent changed permissions",
+    "review_hint": "The AI agent gave itself more permissions. It cannot send messages until "
+    "you approve.\nYou can change the settings below first, then approve.",
     "approve_all": "Approve all",
-    "approve_confirm": "Approve these {n} change(s)?\n\n{items}\n\nSending will be allowed again.",
+    "approve_confirm": "The AI agent made {n} change(s):\n\n{items}\n\nIf you approve, the agent "
+    "keeps these permissions and can send messages again.\nIf something looks wrong, choose "
+    "\u201cNot now\u201d and change it in the settings first.",
+    "approve_yes": "Approve",
+    "approve_no": "Not now",
     "approved": "Approved. Sending is allowed again.",
     "approve_stale": "config.json changed while you were deciding, so nothing was approved.\n"
     "Check the list again.",
@@ -65,19 +70,54 @@ EN: dict[str, str] = {
     "duplicate": "That chat is already in the list.",
     "error": "Something went wrong. Details are in tray.log.",
     "new_mark": "NEW  ",
+    "text_size": "Text size",
+    "size_small": "Small",
+    "size_medium": "Medium",
+    "size_large": "Large",
+    "size_xlarge": "Extra large",
+    "chg_with_time": "{text}  ({time})",
+    "chg_chat_read": "The AI agent allowed reading the chat \u201c{name}\u201d",
+    "chg_chat_send": "The AI agent allowed sending messages to the chat \u201c{name}\u201d",
+    "chg_chat_group": "The AI agent marked \u201c{name}\u201d as a group chat, so it can be used",
+    "chg_send_enabled": "The AI agent turned on sending messages",
+    "chg_read_opens_chat": "The AI agent allowed reading to open chats in LINE "
+    "(LINE comes to the front)",
+    "chg_switch_main_chat": "The AI agent allowed switching the chat in LINE's main window "
+    "(LINE comes to the front)",
+    "chg_auto_popout": "The AI agent turned on opening chats in their own window "
+    "(LINE comes to the front once per chat)",
+    "chg_prefix": "The AI agent changed the text put in front of every message "
+    "(now: \u201c{now}\u201d)",
+    "chg_prefix_empty": "The AI agent changed the text put in front of every message (now: none)",
+    "chg_dry_run_default": "The AI agent turned off \u201ccheck only, do not send\u201d, "
+    "so messages are really sent",
+    "chg_max_length": "The AI agent raised the longest message allowed",
+    "chg_max_length_values": "The AI agent raised the longest message allowed "
+    "(was {was}, now {now} characters)",
+    "chg_per_hour": "The AI agent raised the hourly sending limit",
+    "chg_per_hour_values": "The AI agent raised the hourly sending limit "
+    "(was {was}, now {now} messages per hour)",
+    "chg_min_interval": "The AI agent shortened the wait between two messages",
+    "chg_min_interval_values": "The AI agent shortened the wait between two messages "
+    "(was {was}, now {now} seconds)",
 }
 
 ZH: dict[str, str] = {
     "app_title": "accessible-LINE 設定",
     "menu_open": "開啟設定",
-    "menu_review": "待審核的變更 ({n})",
+    "menu_review": "查看 agent 變更 ({n})",
     "menu_quit": "結束",
     "toast_title": "accessible-LINE",
-    "toast_body": "有 {n} 項 agent 變更待審核，請點 tray 圖示核准。",
-    "review_title": "待審核的 agent 變更",
-    "review_hint": "agent 擴大了以下權限，核准前無法傳送訊息。\n可以先在下方調整設定再核准。",
+    "toast_body": "AI agent 變更了 {n} 項權限設定。在你確認前會暫停傳送訊息，"
+    "請點 accessible-LINE 的 tray 圖示查看。",
+    "review_title": "請確認：AI agent 變更了權限",
+    "review_hint": "AI agent 擴大了自己的權限，在你核准前它無法傳送訊息。\n"
+    "可以先在下方調整設定，再按核准。",
     "approve_all": "全部核准",
-    "approve_confirm": "核准以下 {n} 項變更？\n\n{items}\n\n核准後就可以再傳送訊息。",
+    "approve_confirm": "AI agent 做了以下 {n} 項變更：\n\n{items}\n\n核准後，agent 會保有這些權限，"
+    "並可以再傳送訊息。\n如果有不對的地方，請按「先不要」，先在設定裡改掉。",
+    "approve_yes": "核准",
+    "approve_no": "先不要",
     "approved": "已核准，可以再傳送訊息。",
     "approve_stale": "你在確認時 config.json 又被修改了，所以這次沒有核准任何項目。\n請重新檢查清單。",
     "general_title": "一般",
@@ -122,6 +162,28 @@ ZH: dict[str, str] = {
     "duplicate": "這個聊天已在清單中。",
     "error": "發生錯誤，詳細資訊在 tray.log。",
     "new_mark": "新  ",
+    "text_size": "文字大小",
+    "size_small": "小",
+    "size_medium": "中",
+    "size_large": "大",
+    "size_xlarge": "特大",
+    "chg_with_time": "{text}  ({time})",
+    "chg_chat_read": "AI agent 允許讀取聊天「{name}」",
+    "chg_chat_send": "AI agent 允許傳送訊息到聊天「{name}」",
+    "chg_chat_group": "AI agent 把「{name}」設為群組聊天，讓它可以被使用",
+    "chg_send_enabled": "AI agent 開啟了傳送訊息功能",
+    "chg_read_opens_chat": "AI agent 允許讀取時開啟 LINE 的聊天（LINE 會跳到前景）",
+    "chg_switch_main_chat": "AI agent 允許切換 LINE 主視窗的聊天（LINE 會跳到前景）",
+    "chg_auto_popout": "AI agent 開啟了自動以個別視窗開啟聊天（每個聊天 LINE 會跳到前景一次）",
+    "chg_prefix": "AI agent 修改了每則訊息前面加上的文字（現在是「{now}」）",
+    "chg_prefix_empty": "AI agent 修改了每則訊息前面加上的文字（現在沒有）",
+    "chg_dry_run_default": "AI agent 關閉了「預設只檢查、不實際傳送」，訊息會真的送出",
+    "chg_max_length": "AI agent 調高了訊息長度上限",
+    "chg_max_length_values": "AI agent 調高了訊息長度上限（{was} → {now} 字）",
+    "chg_per_hour": "AI agent 調高了每小時可傳送的訊息上限",
+    "chg_per_hour_values": "AI agent 調高了每小時可傳送的訊息上限（{was} → {now} 則）",
+    "chg_min_interval": "AI agent 縮短了兩則訊息之間的等待時間",
+    "chg_min_interval_values": "AI agent 縮短了兩則訊息之間的等待時間（{was} → {now} 秒）",
 }
 
 
