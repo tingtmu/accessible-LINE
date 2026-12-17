@@ -33,7 +33,8 @@ second jump is undone, so the hand-back waits for the new window to be in front,
 idle), so "no input since the start" cannot tell the user apart; the hand-back asks for no
 input during the 0.3 s settle and no key or mouse button held instead.
 
-Shipped as the opt-in `hand_back_focus` (plan/008): only to the exact window that was in
+Shipped as `hand_back_focus` (plan/008; default on since plan/009, acting only after an
+`auto_popout` jump): only to the exact window that was in
 front before the pop-out, only while the user is idle, once (plus the one zero-move retry),
 failures ignored.
 

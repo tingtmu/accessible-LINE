@@ -63,6 +63,13 @@ EN: dict[str, str] = {
     "remove": "Remove",
     "add_prompt": "Exact chat name as LINE shows it:",
     "saved": "Saved automatically.",
+    "reset": "Restore defaults",
+    "reset_confirm": "Put every setting back to its default?\n\nYour chat list stays as it is. "
+    "Sending turns off (“Allow sending messages” is off by default), and so does "
+    "auto pop out. Dry run, the message prefix and the limits also go back to their defaults: "
+    "check them before you turn sending on again.",
+    "reset_yes": "Restore defaults",
+    "reset_done": "Settings restored to defaults. Your chat list was kept.",
     "reloaded": "config.json was changed elsewhere (maybe by an agent) and was reloaded.",
     "stale": "config.json was changed elsewhere (maybe by an agent) and was reloaded.\n"
     "Your last change was not saved: please make it again.",
@@ -86,7 +93,7 @@ EN: dict[str, str] = {
     "chg_switch_main_chat": "The AI agent allowed switching the chat in LINE's main window "
     "(LINE comes to the front)",
     "chg_auto_popout": "The AI agent turned on opening chats in their own window "
-    "(LINE comes to the front once per chat)",
+    "(LINE comes to the front once per chat, then the screen is handed back to you)",
     "chg_prefix": "The AI agent changed the text put in front of every message "
     "(now: \u201c{now}\u201d)",
     "chg_prefix_empty": "The AI agent changed the text put in front of every message (now: none)",
@@ -157,6 +164,12 @@ ZH: dict[str, str] = {
     "remove": "移除",
     "add_prompt": "輸入 LINE 顯示的完整聊天名稱：",
     "saved": "已自動儲存。",
+    "reset": "恢復預設值",
+    "reset_confirm": "要把所有設定恢復成預設值嗎？\n\n聊天清單會保留不變。"
+    "傳送訊息會被關閉（「允許傳送訊息」預設為關），自動以個別視窗開啟聊天也會關閉。"
+    "「預設只檢查、不實際傳送」、訊息前綴和各項上限也會恢復預設值：重新開啟傳送前請先檢查。",
+    "reset_yes": "恢復預設值",
+    "reset_done": "設定已恢復成預設值，聊天清單已保留。",
     "reloaded": "config.json 在別處被修改（可能是 agent），已重新載入。",
     "stale": "config.json 在別處被修改（可能是 agent），已重新載入。\n剛才的修改沒有存到，請再改一次。",
     "invalid": "有些值不正確：{keys}",
@@ -176,7 +189,7 @@ ZH: dict[str, str] = {
     "chg_send_enabled": "AI agent 開啟了傳送訊息功能",
     "chg_read_opens_chat": "AI agent 允許讀取時開啟 LINE 的聊天（LINE 會跳到前景）",
     "chg_switch_main_chat": "AI agent 允許切換 LINE 主視窗的聊天（LINE 會跳到前景）",
-    "chg_auto_popout": "AI agent 開啟了自動以個別視窗開啟聊天（每個聊天 LINE 會跳到前景一次）",
+    "chg_auto_popout": "AI agent 開啟了自動以個別視窗開啟聊天（每個聊天 LINE 會跳到前景一次，之後把畫面還給你）",
     "chg_prefix": "AI agent 修改了每則訊息前面加上的文字（現在是「{now}」）",
     "chg_prefix_empty": "AI agent 修改了每則訊息前面加上的文字（現在沒有）",
     "chg_dry_run_default": "AI agent 關閉了「預設只檢查、不實際傳送」，訊息會真的送出",

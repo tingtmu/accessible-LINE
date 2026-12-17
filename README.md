@@ -42,7 +42,7 @@ read** (the sender sees 已讀) and leaves that chat open. Sending never switche
 not open is popped out the way you would do it (select it in the chat list, then the chat
 header's *Open in separate window* / *以個別視窗開啟* button). This **brings LINE to the
 front once per chat** and marks its messages as read; the same call then reads or sends.
-Turn on `hand_back_focus` too (settings app only) and the window you were using gets the
+With `hand_back_focus` (on by default; settings app only) the window you were using gets the
 screen back right after the pop out, if you are not using the keyboard or mouse at that
 moment. Windows only allows this after input, so the server makes one mouse "move" of zero
 pixels (the cursor does not move, nothing is clicked). It needs LINE's main window open

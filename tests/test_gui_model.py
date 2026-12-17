@@ -150,3 +150,33 @@ def test_write_then_agent_change_is_stale(store: ConfigStore) -> None:
     assert model.file_digest(store.path) != saved.digest  # the window's poll flags it
     with pytest.raises(LineError):
         model.save(store, saved, saved.settings, approve=True)
+
+
+def test_reset_restores_settings_but_keeps_chats_and_review(store: ConfigStore) -> None:
+    _agent_widens(store)
+    shown = model.load(store)
+    custom = model.build(
+        shown.settings,
+        {"max_length": 300, "hand_back_focus": False, "font_size": "large",
+         "chats": [{"name": SECRET, "read": True, "send": True, "group": True}]},
+    )  # fmt: skip
+    shown = model.save(store, shown, custom, approve=False)
+    reset = model.reset(shown.settings)
+    assert reset.max_length == Settings().max_length and not reset.send_enabled
+    assert reset.hand_back_focus and reset.font_size == "medium"
+    assert reset.chats == shown.settings.chats
+    assert reset.agent_changes_to_review == ["x agent: send_enabled enabled"]
+    saved = model.save(store, shown, reset, approve=False)
+    assert store.load()[0] == saved.settings
+
+
+def test_reset_over_a_changed_file_is_refused(store: ConfigStore) -> None:
+    shown = model.load(store)
+    _agent_widens(store)
+    with pytest.raises(LineError) as exc:
+        model.save(store, shown, model.reset(shown.settings), approve=False)
+    assert exc.value.code == "config_changed_externally"
+
+
+def test_hand_back_focus_is_on_by_default() -> None:
+    assert Settings().hand_back_focus is True

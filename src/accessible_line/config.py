@@ -52,7 +52,8 @@ class Settings(BaseModel):
     auto_popout: bool = False
     # Human-only (not in UPDATABLE_KEYS): after auto_popout brings LINE to the front, give the
     # foreground back to the window the user was using (best effort, research/foreground.md).
-    hand_back_focus: bool = False
+    # On by default: it only acts after an opt-in auto_popout jump (plan/009).
+    hand_back_focus: bool = True
     # Human-only (not in UPDATABLE_KEYS): the MCP server starts the settings tray app.
     start_tray: bool = True
     # Human-only (not in UPDATABLE_KEYS): text size of the settings app.

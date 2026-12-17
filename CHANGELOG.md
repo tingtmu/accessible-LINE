@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- `hand_back_focus` is on by default (plan/009). It still acts only after an `auto_popout`
+  jump, and `auto_popout` stays off by default. Existing config.json files keep their value.
+
+### Added
+- Settings app: a *Restore defaults* button. Every setting goes back to its default; the
+  chat list and the agent changes awaiting review are kept.
+
 ## [2.0.0] - 2026-12-17
 
 ### Changed

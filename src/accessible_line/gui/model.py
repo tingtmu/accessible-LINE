@@ -62,6 +62,12 @@ def build(base: Settings, form: dict[str, Any]) -> Settings:
         raise LineError("invalid_setting", ", ".join(keys)) from None
 
 
+def reset(base: Settings) -> Settings:
+    """Shipped defaults for every setting; the allowlist (`chats`) and the review list are the
+    user's data and stay as they are (plan/009)."""
+    return Settings(chats=base.chats, agent_changes_to_review=list(base.agent_changes_to_review))
+
+
 def save(store: ConfigStore, shown: Snapshot, new: Settings, approve: bool) -> Snapshot:
     """Write `new` on top of exactly the file the user saw. `approve` clears the review list
     shown in the window (the file cannot hold others: the hash check guarantees it)."""

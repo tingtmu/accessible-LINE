@@ -19,7 +19,7 @@ do not over engineering. focus on long term maintainability and scalability and 
 (allowlist, send checks, permission-widening detection) / `audit.py` (JSONL) → `worker.py`
 (one dedicated UIA/COM thread; timeouts restart it) → `line_ui.py` (LINE logic over the
 `nodes.py` tree abstraction) + `parsing.py` (en/zh-TW strings) + `winapi.py` (Win32,
-read-only except the opt-in foreground hand-back) + `postinput.py` (the only input:
+read-only except the foreground hand-back) + `postinput.py` (the only input:
 PostMessage to LINE's window).
 `gui/` is the settings tray app (tkinter + pystray), a separate process started by
 `server.py` via `gui/launch.py`; it never imports `uiautomation`.
@@ -36,7 +36,8 @@ coordinates. See `research/line-uia-tree.md`.
   (`line_ui.InputGuard`: user idle, no key or mouse button held, abort on any new input).
   Exceptions: the opt-in `auto_popout` setting (default off) may Invoke a chat-list row and
   the header's pop-out Button, which brings LINE forward once per chat (the same call then
-  goes on, behind the guard); the opt-in `hand_back_focus` (default off) may then hand the
+  goes on, behind the guard); the human-only `hand_back_focus` (default on, so it acts after
+  any `auto_popout` jump; an agent can turn `auto_popout` on, recorded for review) may then hand the
   foreground back once, only to the window that was in front before that pop-out and only
   while the user is idle: `SetForegroundWindow`, and if Windows refuses (a console-less MCP
   server always is), one zero-distance relative mouse move via `SendInput` (`focusback.py`,

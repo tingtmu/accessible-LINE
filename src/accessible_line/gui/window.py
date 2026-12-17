@@ -12,7 +12,7 @@ from tkinter import simpledialog, ttk
 
 from PIL import ImageTk
 
-from ..config import ConfigStore
+from ..config import ConfigStore, Settings
 from ..errors import LineError
 from . import changes, icon, model, rounded, theme
 from .dialogs import ask_yes_no
@@ -157,6 +157,7 @@ class SettingsWindow:
             ttk.Entry(grid, textvariable=self.vars[key], width=12).grid(
                 row=row, column=1, sticky="ew", pady=3
             )
+        RoundButton(gen, t("reset"), self.restore_defaults, "soft").pack(anchor="e", pady=(10, 0))
         return card
 
     def _build_advanced(self, parent: ttk.Frame) -> RoundCard:
@@ -294,6 +295,11 @@ class SettingsWindow:
             return False
         if new == self.snapshot.settings and not approve:
             return True
+        return self._write(new, approve)
+
+    def _write(self, new: Settings, approve: bool) -> bool:
+        """Save `new` over exactly the file on screen (hash-checked)."""
+        assert self.snapshot is not None
         try:
             self.snapshot = model.save(self.store, self.snapshot, new, approve)
         except LineError as exc:
@@ -325,6 +331,24 @@ class SettingsWindow:
             self._set_status(t("approve_stale"), "error")
             return
         self._save(approve=True)
+
+    def restore_defaults(self) -> None:
+        """Every setting back to its default; chats and the review list stay (plan/009)."""
+        if self.snapshot is None:
+            return
+        if self._pending is not None:  # drop a typed edit still waiting: the reset replaces it,
+            self.top.after_cancel(self._pending)  # and it must not fire inside the dialog
+            self._pending = None
+        shown = self.snapshot
+        if not ask_yes_no(self.top, t("app_title"), t("reset_confirm"), t("reset_yes"),
+                          t("cancel")):  # fmt: skip
+            return
+        if self.snapshot is not shown:  # reloaded while the dialog was open
+            self._set_status(t("stale"), "error")
+            return
+        if self._write(model.reset(shown.settings), approve=False):
+            self.reload()
+            self._set_status(t("reset_done"), "ok")
 
     # -- chat table -------------------------------------------------------------
     def _toggle_cell(self, event: tk.Event) -> None:
