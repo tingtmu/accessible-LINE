@@ -35,11 +35,30 @@ and keep it under 100 lines.
   reload, the status says "restored" instead of "reloaded" (approval safety unaffected).
 
 ## Next
-1. User checks in the real tray (restart it to load new code): *Scheduled messages* window
-   (approve / cancel), `approve_scheduled` checkbox, Restore defaults.
-2. Live check: a scheduled send while Windows is locked; document the result in README.
+1. **Real-tray test of scheduled messages** (user + agent):
+   - Quit the user's tray (right-click > Quit) and restart the agent client, so both run the
+     new code (the old `line` server does not take the LINE mutex).
+   - Settings window: the *AI agent 排程的訊息需要我核准* checkbox (on) and the
+     *排程訊息…* button.
+   - Agent: `get_status` (local_time), then `schedule_message("Keep Memo", ..., send_at=now+3
+     min)` → `pending_approval`; expect a toast (count only) and the tray menu count.
+   - *排程訊息* window: text shown with the prefix; *核准* → `scheduled`; it sends on time with
+     Keep Memo popped out and the user idle; the card turns *已送出*.
+   - Second one: *取消這則訊息* → `cancelled`; a third cancelled by the agent
+     (`cancel_scheduled_message`).
+   - Optional: Restore defaults (still unverified from plan/009).
+2. Live check: a scheduled send while Windows is locked (Win+L before the time); record the
+   outcome (sent / retries / missed) in README "Scheduled messages".
 3. Release 2.1.0 (docs/RELEASING.md): scheduled messages are the user-visible feature.
 4. Later 2.x: structured MCP output, README.zh-TW, audit rotation, pyright and coverage.
+   Opus nits left: winmutex/single_instance duplicate `_k32`; a test that the LINE mutex is
+   released by the worker thread after a timeout.
+
+## Gotchas for scheduled-message tests
+- Headless live E2E script: `.tmp/sched_e2e.py send` (own `.tmp` config, Keep Memo must be
+  open, user idle ~2 min); `approval` mode checks pending is skipped.
+- The tray's Scheduler only sends while the tray runs; `scheduled.json` lives in
+  `%LOCALAPPDATA%\accessible-line\` (holds message text until final: never print it).
 
 ## Waiting on the user
 - Real config: `send_enabled` true, Keep Memo and the test group have send, `auto_popout`
