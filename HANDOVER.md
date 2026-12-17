@@ -5,10 +5,10 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-17)
-- **2.0.0 tagged and pushed** (plan/008; major because `popped_out_retry` and `rendered_only`
-  were removed). GitHub Release v2.0.0 is created. The Release workflow passed CI + build and
-  **waits for the user to approve the `pypi` environment**; after that, verify
-  `uvx accessible-line-mcp` and the PyPI page (docs/RELEASING.md steps 9 and 11).
+- **2.0.0 is released** (PyPI `accessible-line-mcp`, tag `v2.0.0`, GitHub Release; plan/008;
+  major because `popped_out_retry` and `rendered_only` were removed). Verified: PyPI has the
+  wheel + sdist and renders the README; `uvx accessible-line-mcp@2.0.0` answers MCP
+  `initialize`.
 - 2.0.0 holds:
   - Sends work while LINE is in front, behind `line_ui.InputGuard` (idle 1.5 s, no
     modifier/mouse button held, abort + clean up on new input). A pop-out send sends in the
@@ -36,8 +36,7 @@ and keep it under 100 lines.
 - The running `line` MCP server in Claude Code still runs the old code until restarted.
 
 ## Next
-1. After the PyPI approval: verify the release (above).
-2. Later 2.x: structured MCP output, README.zh-TW, audit rotation, pyright and coverage in CI.
+1. Later 2.x: structured MCP output, README.zh-TW, audit rotation, pyright and coverage in CI.
 
 ## Waiting on the user
 - Real config: `send_enabled` true, Keep Memo and the test group have send, `auto_popout`
