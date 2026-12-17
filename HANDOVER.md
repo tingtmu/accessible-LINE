@@ -27,6 +27,9 @@ and keep it under 100 lines.
   `line_in_use` and our text removed. Ask the user to do these by hand.
 - The hand-back fixes made after the Opus diff review (wait for LINE's second jump, idle
   criterion, zero-move fallback) were checked live but not re-reviewed by Opus.
+- Known limitation: `hand_back_focus` restores keyboard focus, not the z-order; LINE's
+  windows stay above other windows (visible on a second monitor). Fix sketched in
+  research/foreground.md, not done (cosmetic).
 - Wheel scrolling in the main window (only popped-out windows scroll); zh-TW `已讀` marker
   shape (only the English UI was seen).
 - The running `line` MCP server in Claude Code still runs the old code until restarted.

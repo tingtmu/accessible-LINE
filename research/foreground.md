@@ -37,6 +37,17 @@ Shipped as the opt-in `hand_back_focus` (plan/008): only to the exact window tha
 front before the pop-out, only while the user is idle, once (plus the one zero-move retry),
 failures ignored.
 
+Known limitation (live, 2026-12-17): the hand-back restores the **foreground** (keyboard
+focus) only, not the **z-order**. LINE's jump raised its main window and the new chat window
+above every other window; afterwards the user's window is on top again, but both LINE windows
+stay above everything else. Not a keyboard/mouse conflict (typing goes to the user's window,
+the cursor never moves); it is visible where the user's window does not cover LINE (another
+monitor, a non-maximized window). A possible fix, not done (cosmetic, would widen the hard
+rules): record what was above LINE's main window before the pop-out and, after a successful
+hand-back, put both LINE windows back with `SetWindowPos(hwndInsertAfter,
+SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE)`. Safe only once LINE is no longer active (the
+`HWND_BOTTOM` row above is harmful because LINE stays active).
+
 ## Sending while LINE is in front
 - Qt reads modifiers with `GetKeyState` on LINE's thread ([qwindowskeymapper.cpp]); with LINE
   in front that is the real keyboard: a held Shift turns a posted Return into a newline, a held
