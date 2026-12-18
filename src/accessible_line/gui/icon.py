@@ -11,7 +11,6 @@ BLUE = (47, 111, 222, 255)
 WHITE = (255, 255, 255, 255)
 AMBER = (245, 166, 35, 255)
 RED = (220, 38, 38, 255)
-BADGE_BOX = (31.0, 0.0, 64.0, 33.0)  # 64-unit coordinates: large, over the top-right corner
 _SUPERSAMPLE = 4
 _STEPS = 16  # points per Bezier segment
 
@@ -51,27 +50,29 @@ def shield_outline() -> list[Point]:
 
 
 def image(size: int = 64, badge: int = 0) -> Image.Image:
-    """The icon; `badge` > 0 adds a red dot at the top right (plan/011): the digit for 1-9,
-    a plain dot above 9 (two digits are unreadable at tray size; the tooltip has the count)."""
+    """The icon. While `badge` > 0 things wait for the user (plan/011), the whole icon becomes
+    a red square with the count in large white type ("9+" above 9): a corner dot is
+    unreadable at tray size (16-24 px). The tooltip has the exact count."""
     n = size * _SUPERSAMPLE
     s = n / 64
     img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
+    if badge > 0:
+        _draw_count(d, s, badge)
+        return img.resize((size, size), Image.LANCZOS)
     d.rounded_rectangle((2 * s, 2 * s, 62 * s, 62 * s), radius=14 * s, fill=BLUE)
     d.ellipse((11 * s, 13 * s, 53 * s, 43 * s), fill=WHITE)
     d.polygon([(20 * s, 38 * s), (16 * s, 52 * s), (31 * s, 41 * s)], fill=WHITE)
     # shield: the allowlist
     d.polygon([(x * s, y * s) for x, y in shield_outline()], fill=AMBER)
-    if badge > 0:
-        _draw_badge(d, s, badge)
     return img.resize((size, size), Image.LANCZOS)
 
 
-def _draw_badge(d: ImageDraw.ImageDraw, s: float, count: int) -> None:
-    x0, y0, x1, y1 = BADGE_BOX
-    d.ellipse((x0 * s, y0 * s, x1 * s, y1 * s), fill=RED, outline=WHITE, width=round(2 * s))
-    if count <= 9:
-        # Embedded TrueType font (FreeType); without FreeType Pillow ignores `size`.
-        font = ImageFont.load_default(size=26 * s)
-        centre = ((x0 + x1) / 2 * s, (y0 + y1) / 2 * s)
-        d.text(centre, str(count), fill=WHITE, font=font, anchor="mm")
+def _draw_count(d: ImageDraw.ImageDraw, s: float, count: int) -> None:
+    d.rounded_rectangle((2 * s, 2 * s, 62 * s, 62 * s), radius=14 * s, fill=RED)
+    text = str(count) if count <= 9 else "9+"
+    # Embedded TrueType font (FreeType); without FreeType Pillow ignores `size`. A stroke in
+    # the text colour makes the strokes thick enough to survive downscaling to 16 px.
+    font = ImageFont.load_default(size=(54 if len(text) == 1 else 38) * s)
+    d.text((32 * s, 33 * s), text, fill=WHITE, font=font, anchor="mm",
+           stroke_width=round(2.5 * s), stroke_fill=WHITE)  # fmt: skip

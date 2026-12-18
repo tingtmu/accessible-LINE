@@ -10,7 +10,11 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
   (`plan/010-scheduled-messages.md`: tray-hosted Scheduler, approval by default,
   per-message send window). Unreleased; ships in 2.1.0.
 - [x] **Settings app**: select all in "Pick from LINE" (read only or read and send, group
-  member counts) and an attention badge on the tray icon (plan/011). Ships in 2.1.0.
+  member counts) and an attention badge: the tray icon turns red with a large count (plan/011).
+  Ships in 2.1.0.
+- **App icon and shortcut**: a real app icon (.ico) and a Start menu / desktop shortcut that
+  can be pinned to the taskbar and opens the settings window, like a click on the tray icon
+  (today only `accessible-line-settings.exe` without an icon).
 - **Send stickers** (research spike first): the Stickers button is in the UIA tree; open the
   panel with a posted click and dump it. Worth building only if stickers can be told apart
   without pixels (names or stable structure).

@@ -159,23 +159,24 @@ def _red(px: tuple) -> bool:
     return a > 200 and r > 180 and g < 90 and b < 90
 
 
+@pytest.mark.parametrize("size", [16, 24, 64])
 @pytest.mark.parametrize("badge", [1, 9, 12])
-def test_badge_draws_a_red_dot_top_right_only(badge: int) -> None:
-    plain, marked = icon.image(64), icon.image(64, badge)
-    assert not any(_red(plain.getpixel((x, y))) for x in range(64) for y in range(64))
-    assert sum(_red(marked.getpixel((x, y))) for x in range(32, 64) for y in range(32)) > 100
-    # Well away from the dot (LANCZOS bleeds a few pixels), the icon is unchanged.
-    assert all(plain.getpixel((x, y)) == marked.getpixel((x, y))
-               for x in range(28) for y in range(36, 64))  # fmt: skip
-    assert icon.image(64, 0).tobytes() == plain.tobytes()
+def test_badge_is_a_red_icon_with_a_white_count(badge: int, size: int) -> None:
+    plain, marked = icon.image(size), icon.image(size, badge)
+    px = [(x, y) for x in range(size) for y in range(size)]
+    assert not any(_red(plain.getpixel(p)) for p in px)
+    assert sum(_red(marked.getpixel(p)) for p in px) > len(px) // 3
+    # The count is large: white covers a good part of the centre even at 16 px.
+    c = range(size // 4, 3 * size // 4)
+    white = sum(marked.getpixel((x, y))[0] > 200 and marked.getpixel((x, y))[1] > 200
+                for x in c for y in c)  # fmt: skip
+    assert white > len(c) ** 2 // 8
+    assert icon.image(size, 0).tobytes() == plain.tobytes()
 
 
-def test_badge_digit_only_up_to_nine() -> None:
-    def white(im) -> int:
-        box = [(x, y) for x in range(36, 60) for y in range(4, 28)]
-        return sum(im.getpixel(p)[:3] == (255, 255, 255) for p in box)
-
-    assert white(icon.image(64, 5)) > white(icon.image(64, 12))
+def test_badge_text_differs_per_count() -> None:
+    assert icon.image(16, 1).tobytes() != icon.image(16, 3).tobytes()
+    assert icon.image(16, 12).tobytes() == icon.image(16, 99).tobytes()  # "9+"
 
 
 def test_tray_tooltip_counts_only() -> None:

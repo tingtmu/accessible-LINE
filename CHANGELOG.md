@@ -21,8 +21,8 @@ All notable changes to this project are documented here. The format follows
   PC's local time and UTC offset.
 - Settings app: a *Restore defaults* button. Every setting goes back to its default; the
   chat list and the agent changes awaiting review are kept.
-- Settings app (plan/011): a red badge with a count on the tray icon while scheduled messages
-  wait for approval or agent changes wait for review (the tooltip shows the number); a
+- Settings app (plan/011): while scheduled messages wait for approval or agent changes wait
+  for review, the tray icon turns red and shows the count (the tooltip too); a
   left click on the icon then opens *Scheduled messages*. *Pick from LINE* gets *Select all*
   (follows the search), asks once on Add whether to allow read only or read and send, and
   shows a group's member count, `name (3)`, as LINE does.

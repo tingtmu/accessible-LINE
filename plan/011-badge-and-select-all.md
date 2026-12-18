@@ -95,3 +95,8 @@ real-tray test.
   `parts[1]` is an unread count (a preview "3人" must not become a count). Residual: a 1:1
   row whose first preview segment is exactly a member token still looks like a group
   (display-only, user-visible, same as before). `group = members is not None`.
+
+## After the real-tray test
+The corner dot's digit was too small to read at tray size. While something waits, the whole
+icon is now a red rounded square with the count in large white type (1-9, "9+" above),
+readable at 16 px; the app's normal icon returns at 0. The tooltip keeps the exact count.
