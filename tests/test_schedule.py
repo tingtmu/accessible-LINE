@@ -253,11 +253,11 @@ def test_line_mutex_busy_codes(tmp_path):
                 app.ui(lambda ui: ui.status(), busy_code=code, line_lock=True)
             assert err.value.code == code
         # A pure read does not wait for the other process.
-        assert app.ui(lambda ui: ui.status())["running"] is True
+        assert app.ui(lambda ui: ui.status()).running is True
     finally:
         release.set()
         th.join()
-    assert app.ui(lambda ui: ui.status())["running"] is True
+    assert app.ui(lambda ui: ui.status()).running is True
 
 
 # -- MCP tools and the Scheduler ----------------------------------------------------------
@@ -298,8 +298,8 @@ def run_pass(sched):
 def test_schedule_message_needs_approval_by_default(senv):
     _, app = senv
     out = server.schedule_message("Keep Memo", "see you", soon())
-    assert out["state"] == "pending_approval" and out["text"] == "see you"
-    assert "local_time" in out and "utc_offset" in out
+    assert out.state == "pending_approval" and out.text == "see you"
+    assert out.local_time and out.utc_offset
     events = [e for e in app.audit.entries() if e["event"] == "schedule_created"]
     assert events and events[0]["length"] == len("see you")
     assert "see you" not in app.audit.path.read_text(encoding="utf-8")
@@ -320,7 +320,7 @@ def test_schedule_message_refusals(senv):
 def test_naive_send_at_is_local_time(senv):
     local = (datetime.now() + timedelta(minutes=10)).replace(microsecond=0)
     out = server.schedule_message("Keep Memo", "hi", local.isoformat())
-    assert datetime.fromisoformat(out["send_at_utc"]) == local.astimezone(UTC)
+    assert datetime.fromisoformat(out.send_at_utc) == local.astimezone(UTC)
 
 
 def test_approve_scheduled_is_human_only():
@@ -331,13 +331,13 @@ def test_approve_scheduled_is_human_only():
 
 def test_list_and_cancel(senv):
     out = server.schedule_message("Keep Memo", "bye", soon())
-    listed = server.list_scheduled_messages()["scheduled"]
-    assert [x["id"] for x in listed] == [out["id"]]
-    server.cancel_scheduled_message(out["id"])
-    listed = server.list_scheduled_messages()["scheduled"]
-    assert listed[0]["state"] == "cancelled" and "text" not in listed[0]
+    listed = server.list_scheduled_messages().scheduled
+    assert [x.id for x in listed] == [out.id]
+    server.cancel_scheduled_message(out.id)
+    listed = server.list_scheduled_messages().scheduled
+    assert listed[0].state == "cancelled" and listed[0].text is None
     with pytest.raises(ToolError) as e:
-        server.cancel_scheduled_message(out["id"])
+        server.cancel_scheduled_message(out.id)
     assert str(e.value).startswith("schedule_not_cancellable")
 
 
@@ -345,7 +345,7 @@ def test_scheduler_sends_approved_with_send_time_settings(senv):
     fake, app = senv
     out = server.schedule_message("Keep Memo", "at nine", soon())
     entry = app.schedule.load().entries[0]
-    app.schedule.update(lambda es: schedule.approve(es, out["id"], schedule.fingerprint(entry),
+    app.schedule.update(lambda es: schedule.approve(es, out.id, schedule.fingerprint(entry),
                                                     datetime.now(UTC)))  # fmt: skip
     # The prefix changes after scheduling: the send uses the settings at send time.
     s, digest, _ = app.store.load()
@@ -357,7 +357,7 @@ def test_scheduler_sends_approved_with_send_time_settings(senv):
     e = app.schedule.load().entries[0]
     assert e.state == "sent" and e.text == ""
     sends = [x for x in app.audit.entries() if x["event"] == "send"]
-    assert sends[0]["actor"] == "scheduled" and sends[0]["id"] == out["id"]
+    assert sends[0]["actor"] == "scheduled" and sends[0]["id"] == out.id
 
 
 def test_scheduler_skips_pending_and_retries_blocked(senv):
@@ -365,7 +365,7 @@ def test_scheduler_skips_pending_and_retries_blocked(senv):
     s, digest, _ = app.store.load()
     app.store.save(s.model_copy(update={"approve_scheduled": False}), digest)
     out = server.schedule_message("Keep Memo", "later", soon())
-    assert out["state"] == "scheduled"
+    assert out.state == "scheduled"
     due = app.schedule.load().entries[0].due
     fake.open_chat = None  # the chat is not open: switch_disabled, retryable
     run_pass(scheduler_for(app, lambda: due))

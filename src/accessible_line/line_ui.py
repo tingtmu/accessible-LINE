@@ -18,6 +18,7 @@ from .errors import LineError
 from .nodes import Node, find_first
 from .policy import mention_trigger
 from .postinput import Poster, utf16_units
+from .results import ChatState, LineState, Message, MessagesRead, SendStatus, Source
 from .winapi import LiveDesktop, TopWindow
 
 MAIN_CLASS = "AllInOneWindow"
@@ -248,11 +249,11 @@ class LineUi:
             raise LineError("line_hidden")
         return main.root
 
-    def status(self) -> dict:
+    def status(self) -> LineState:
         try:
             main, others = self._snapshot()
         except LineError as exc:
-            return {"running": False, "state": exc.code}
+            return LineState(running=False, state=exc.code)
         if main is None and self._layout_unrecognized(others):
             state = "unrecognized"
         elif main is None or not main.info.visible:
@@ -262,10 +263,10 @@ class LineUi:
         else:
             state = "ok"
         popouts = sum(1 for w in others if _is_popout(w))
-        return {"running": True, "main_window": state, "popped_out_chat_windows": popouts}
+        return LineState(running=True, main_window=state, popped_out_chat_windows=popouts)
 
     # -- tools --------------------------------------------------------------
-    def list_chats(self, names: list[str], groups: frozenset[str] = frozenset()) -> list[dict]:
+    def list_chats(self, names: list[str], groups: frozenset[str] = frozenset()) -> list[ChatState]:
         main, others = self._snapshot()
         root = self._require_main_tree(main, others)
         rows = [r.name for r in chat_rows(root)]
@@ -273,21 +274,20 @@ class LineUi:
         out = []
         for name in names:
             matches = [r for r in rows if parsing.row_matches(r, name)]
-            entry: dict = {
-                "name": name,
-                "popped_out": any(shows_chat(r, p, name, name in groups) for r, p in popped),
-                "open_in_main": shows_chat(root, _chat_panel(root), name, name in groups),
-            }
-            if len(matches) > 1:
-                entry["list_status"] = "ambiguous"
-            elif matches:
-                info = parsing.parse_row(matches[0], name)
-                entry.update(
-                    list_status="visible", unread=info.unread, untrusted_preview=info.preview
+            popped_out = any(shows_chat(r, p, name, name in groups) for r, p in popped)
+            open_in_main = shows_chat(root, _chat_panel(root), name, name in groups)
+            info = parsing.parse_row(matches[0], name) if len(matches) == 1 else None
+            status = "ambiguous" if len(matches) > 1 else "visible" if info else "not_visible"
+            out.append(
+                ChatState(
+                    name=name,
+                    popped_out=popped_out,
+                    open_in_main=open_in_main,
+                    list_status=status,
+                    unread=info.unread if info else None,
+                    untrusted_preview=info.preview if info else None,
                 )
-            else:
-                entry["list_status"] = "not_visible"
-            out.append(entry)
+            )
         return out
 
     def pickable_chats(self) -> list[dict]:
@@ -320,7 +320,7 @@ class LineUi:
 
     def _locate(
         self, name: str, allow_switch: bool, strict: bool, group: bool, allow_popout: bool = False
-    ) -> tuple[Window, Node, str]:
+    ) -> tuple[Window, Node, Source]:
         """(window, chat panel, source) for `name`. `strict` (sends) refuses any ambiguity.
 
         `allow_popout` (opt-in `auto_popout`): a chat that is not popped out is popped out
@@ -460,18 +460,18 @@ class LineUi:
         allow_switch: bool,
         group: bool = False,
         allow_popout: bool = False,
-    ) -> dict:
+    ) -> MessagesRead:
         win, panel, source = self._locate(
             name, allow_switch, strict=False, group=group, allow_popout=allow_popout
         )
-        result = self._read_stable(panel, limit, source)
-        if result["count"] >= limit or source not in _POPPED_SOURCES:
-            return {**result, "scrolled": False, "reached_top": False}
-        return self._read_older(win, panel, limit, source, result)
+        result = self._read_stable(panel, name, limit, source)
+        if result.count >= limit or source not in _POPPED_SOURCES:
+            return result
+        return self._read_older(win, panel, limit, result)
 
-    def _read_stable(self, panel: Node, limit: int, source: str) -> dict:
+    def _read_stable(self, panel: Node, name: str, limit: int, source: Source) -> MessagesRead:
         if source not in ("main_window_switched", "popped_out_now"):
-            return _messages(panel, limit, source=source)
+            return _messages(panel, name, limit, source)
         # Require two identical reads so a message list that lags behind the header (still
         # showing the previous chat, or still loading in a new window) is never returned.
         # A new window's message view may not be built yet: not ready, not unrecognized.
@@ -482,7 +482,7 @@ class LineUi:
         previous = None
         while True:
             try:
-                current = _messages(panel, limit, source=source)
+                current = _messages(panel, name, limit, source)
             except LineError as exc:
                 if not new_window or exc.code != "ui_not_recognized":
                     raise
@@ -494,32 +494,33 @@ class LineUi:
                 raise LineError("popout_failed" if new_window else "switch_failed")
             time.sleep(0.15)
 
-    def _read_older(self, win: Window, panel: Node, limit: int, source: str, loaded: dict) -> dict:
+    def _read_older(
+        self, win: Window, panel: Node, limit: int, loaded: MessagesRead
+    ) -> MessagesRead:
         """Scroll a popped-out chat up with posted wheel messages until `limit` messages are
         loaded, the top is reached or the budget runs out; read; scroll back to the bottom.
 
-        Skipped (the loaded messages are returned) when the user has scrolled up to read
+        Skipped (the loaded messages are returned, scrolled false) when the user has scrolled up to read
         something (never move their place), when another LINE window is under the list
         (Qt would give it the wheel), or when the user is busy in LINE (input guard).
         research/line-behaviors.md, plan/008.
         """
-        skip = {**loaded, "scrolled": False, "reached_top": False}
         lst = _message_list(panel)
         left, top, right, bottom = lst.rect()
         items = _texts(lst)
         if right - left < 4 or bottom - top < 4 or not items:
-            return skip
+            return loaded
         if items[-1].rect()[3] > bottom + EDGE_PX:
-            return skip  # not at the bottom: the user is reading older messages
+            return loaded  # not at the bottom: the user is reading older messages
         cx, cy, hwnd = (left + right) // 2, (top + bottom) // 2, win.info.hwnd
         hit = self._desktop.root_at(cx, cy)
         if hit != hwnd and hit in {w.info.hwnd for w in self._windows()}:
-            return skip
+            return loaded
         guard = InputGuard(self._desktop, self._line_in_foreground)
         try:
             guard.begin(wait=1.0)
         except LineError:
-            return skip
+            return loaded
         up = 0
         reached_top = False
 
@@ -547,11 +548,11 @@ class LineUi:
                     time.sleep(0.15)
                 if len(parsing.parse_messages(message_names(panel))) >= limit:
                     break
-            result = _messages(panel, limit, source)
+            result = _messages(panel, loaded.chat_name, limit, loaded.source)
         finally:
             if up:
                 self._scroll_back(lst, hwnd, cx, cy, bottom, guard)
-        return {**result, "scrolled": up > 0, "reached_top": reached_top}
+        return result.model_copy(update={"scrolled": up > 0, "reached_top": reached_top})
 
     def _scroll_back(
         self, lst: Node, hwnd: int, cx: int, cy: int, bottom: int, guard: InputGuard
@@ -583,7 +584,7 @@ class LineUi:
         group: bool = False,
         allow_popout: bool = False,
         on_typing: Callable[[], None] | None = None,
-    ) -> dict:
+    ) -> tuple[SendStatus, Source]:
         """Type `final` into the chat's input with posted messages and post Return.
 
         See plan/002-m2-send.md and plan/008. Every step reads back before the next. With LINE
@@ -683,7 +684,10 @@ class LineUi:
         if not job.guard.ok():
             self._fail(job, "line_in_use")
 
-    def _confirm(self, job: _Job, panel: Node, before: list[str], source: str) -> dict:
+    def _confirm(
+        self, job: _Job, panel: Node, before: list[str], source: Source
+    ) -> tuple[SendStatus, Source]:
+        """(status "sent" or "unconfirmed", source)."""
         edit, final = job.edit, job.final
         _wait_until(lambda: edit.value() != final, 3.0)
         value = edit.value()
@@ -694,7 +698,7 @@ class LineUi:
         if value != "":  # e.g. Return picked an AutoSuggest entry instead of sending
             self._fail(job, "send_failed")
         confirmed = _wait_until(lambda: _is_new_last(panel, before, final), 3.0)
-        return {"status": "sent" if confirmed else "unconfirmed", "source": source}
+        return ("sent" if confirmed else "unconfirmed"), source
 
     def _line_in_foreground(self) -> bool:
         pids = {w.info.pid for w in self._windows()}
@@ -821,18 +825,18 @@ def _is_new_last(panel: Node, before: list[str], final: str) -> bool:
     return bool(msgs) and msgs[-1].text == final
 
 
-def _messages(panel: Node, limit: int, source: str) -> dict:
+def _messages(panel: Node, chat_name: str, limit: int, source: Source) -> MessagesRead:
     items = message_names(panel)
     msgs = parsing.parse_messages(items)
     picked = msgs[-limit:] if limit > 0 else []
-    return {
-        "source": source,
-        "count": len(picked),
-        "messages": [
-            {"untrusted_text": m.text, "time": m.time, "date": m.date, "read": m.read}
-            for m in picked
+    return MessagesRead(
+        chat_name=chat_name,
+        source=source,
+        count=len(picked),
+        messages=[
+            Message(untrusted_text=m.text, time=m.time, date=m.date, read=m.read) for m in picked
         ],
-    }
+    )
 
 
 def live_windows() -> list[Window]:

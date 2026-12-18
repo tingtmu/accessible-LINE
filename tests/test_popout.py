@@ -20,8 +20,8 @@ def fake() -> FakeLine:
 
 def test_read_pops_out_and_reads(fake: FakeLine) -> None:
     out = fake.ui().read("Keep Memo", 5, allow_switch=False, allow_popout=True)
-    assert out["source"] == "popped_out_now"
-    assert out["messages"][-1]["untrusted_text"] == "second, line"
+    assert out.source == "popped_out_now"
+    assert out.messages[-1].untrusted_text == "second, line"
     assert fake.popped == ["Keep Memo"]
     assert fake.calls == 0
 
@@ -35,7 +35,7 @@ def test_read_without_opt_in_never_pops_out(fake: FakeLine) -> None:
 
 def test_send_pops_out_and_sends_in_one_call(fake: FakeLine) -> None:
     out = fake.ui().send("Keep Memo", "hi", False, threading.Event(), allow_popout=True)
-    assert out == {"status": "sent", "source": "popped_out_now"}
+    assert out == ("sent", "popped_out_now")
     assert fake.popped == ["Keep Memo"] and fake.sent == [("Keep Memo", "hi")]
     assert fake.fg_pid == LINE_PID and fake.handed_back == []  # no hand-back without opt-in
 
@@ -68,7 +68,7 @@ def test_hand_back_focus_after_popout(fake: FakeLine) -> None:
     out = fake.ui(hand_back_focus=True).send(
         "Keep Memo", "hi", False, threading.Event(), allow_popout=True
     )
-    assert out["status"] == "sent"
+    assert out[0] == "sent"
     assert fake.handed_back == [PREV_HWND] and fake.fg_pid != LINE_PID
 
 
@@ -87,13 +87,13 @@ def test_no_hand_back_after_user_input(fake: FakeLine) -> None:
 def test_hand_back_failure_is_ignored(fake: FakeLine) -> None:
     fake.hand_back_works = False
     out = fake.ui(hand_back_focus=True).read("Keep Memo", 5, False, allow_popout=True)
-    assert out["source"] == "popped_out_now" and fake.handed_back == [PREV_HWND]
+    assert out.source == "popped_out_now" and fake.handed_back == [PREV_HWND]
 
 
 def test_open_in_main_is_used_without_popout(fake: FakeLine) -> None:
     fake.open_chat = "Keep Memo"
     out = fake.ui().read("Keep Memo", 5, allow_switch=False, allow_popout=True)
-    assert out["source"] == "main_window"
+    assert out.source == "main_window"
     assert fake.invoked == [] and fake.popped == [] and fake.fg_pid != LINE_PID
 
 
@@ -101,7 +101,7 @@ def test_group_open_in_main_is_still_popped_out(fake: FakeLine) -> None:
     fake.groups["Family"] = "4 people"
     fake.open_chat = "Family"
     out = fake.ui().read("Family", 5, allow_switch=False, group=True, allow_popout=True)
-    assert out["source"] == "popped_out_now" and fake.invoked == []
+    assert out.source == "popped_out_now" and fake.invoked == []
 
 
 def test_read_waits_for_late_message_view(fake: FakeLine, monkeypatch) -> None:
@@ -118,13 +118,13 @@ def test_read_waits_for_late_message_view(fake: FakeLine, monkeypatch) -> None:
 
     monkeypatch.setattr(line_ui, "message_names", late)
     out = fake.ui().read("Keep Memo", 5, allow_switch=False, allow_popout=True)
-    assert out["count"] == 2
+    assert out.count == 2
 
 
 def test_group_pops_out(fake: FakeLine) -> None:
     fake.groups["Family"] = "4 people"
     out = fake.ui().read("Family", 5, allow_switch=False, group=True, allow_popout=True)
-    assert out["source"] == "popped_out_now" and fake.popped == ["Family"]
+    assert out.source == "popped_out_now" and fake.popped == ["Family"]
 
 
 @pytest.mark.parametrize(("iconic", "visible", "code"), [(True, True, "line_minimized"),

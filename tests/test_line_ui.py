@@ -5,16 +5,17 @@ import pytest
 from accessible_line.errors import LineError
 from accessible_line.line_ui import MAIN_CLASS
 from accessible_line.nodes import find_first
+from accessible_line.results import LineState
 from tests.fakes import POPOUT_CLASS, SECRET_CHAT, FakeLine
 
 
 def test_list_returns_only_requested_names():
     fake = FakeLine()
     out = fake.ui().list_chats(["Keep Memo", "Family", "Nope"])
-    assert [c["name"] for c in out] == ["Keep Memo", "Family", "Nope"]
+    assert [c.name for c in out] == ["Keep Memo", "Family", "Nope"]
     fam = out[1]
-    assert fam["list_status"] == "visible" and fam["unread"] == 3
-    assert out[2]["list_status"] == "not_visible"
+    assert fam.list_status == "visible" and fam.unread == 3
+    assert out[2].list_status == "not_visible"
     assert SECRET_CHAT not in repr(out)
     assert "secret plans" not in repr(out)
 
@@ -22,15 +23,15 @@ def test_list_returns_only_requested_names():
 def test_list_ambiguous():
     fake = FakeLine()
     fake.rows.append("Family, other family, December 2, 2026")
-    assert fake.ui().list_chats(["Family"])[0]["list_status"] == "ambiguous"
+    assert fake.ui().list_chats(["Family"])[0].list_status == "ambiguous"
 
 
 def test_read_open_chat_without_switch():
     fake = FakeLine()
     fake.open_chat = "Keep Memo"
     out = fake.ui().read("Keep Memo", 10, allow_switch=False)
-    assert out["source"] == "main_window"
-    assert [m["untrusted_text"] for m in out["messages"]] == ["hello memo", "second, line"]
+    assert out.source == "main_window"
+    assert [m.untrusted_text for m in out.messages] == ["hello memo", "second, line"]
     assert fake.invoked == []
 
 
@@ -38,9 +39,9 @@ def test_read_switches_via_invoke():
     fake = FakeLine()
     fake.open_chat = SECRET_CHAT
     out = fake.ui().read("Family", 1, allow_switch=True)
-    assert out["source"] == "main_window_switched"
-    assert out["count"] == 1
-    assert out["messages"][0]["untrusted_text"] == "Mom, dinner at 7?"
+    assert out.source == "main_window_switched"
+    assert out.count == 1
+    assert out.messages[0].untrusted_text == "Mom, dinner at 7?"
     assert len(fake.invoked) == 1
 
 
@@ -48,7 +49,7 @@ def test_read_prefers_popped_out_window():
     fake = FakeLine()
     fake.popped = ["Family"]
     out = fake.ui().read("Family", 5, allow_switch=True)
-    assert out["source"] == "popped_out_window"
+    assert out.source == "popped_out_window"
     assert fake.invoked == []
 
 
@@ -87,7 +88,7 @@ def test_window_states(iconic, visible, code):
     with pytest.raises(LineError) as e:
         fake.ui().list_chats(["Family"])
     assert e.value.code == code
-    assert fake.ui().status()["main_window"] == ("minimized" if iconic else "hidden")
+    assert fake.ui().status().main_window == ("minimized" if iconic else "hidden")
 
 
 def test_not_running():
@@ -97,7 +98,7 @@ def test_not_running():
     with pytest.raises(LineError) as e:
         ui.list_chats(["x"])
     assert e.value.code == "line_not_running"
-    assert ui.status() == {"running": False, "state": "line_not_running"}
+    assert ui.status() == LineState(running=False, state="line_not_running")
 
 
 def test_main_hidden_with_popped_out_window_listed_first():
@@ -107,12 +108,12 @@ def test_main_hidden_with_popped_out_window_listed_first():
     original = fake.windows
     fake.windows = lambda: list(reversed(original()))  # popped-out window first in z-order
     ui = fake.ui()
-    assert ui.status()["main_window"] == "hidden"
-    assert ui.status()["popped_out_chat_windows"] == 1
+    assert ui.status().main_window == "hidden"
+    assert ui.status().popped_out_chat_windows == 1
     with pytest.raises(LineError) as e:
         ui.list_chats(["Family"])
     assert e.value.code == "line_hidden"
-    assert ui.read("Family", 5, allow_switch=True)["source"] == "popped_out_window"
+    assert ui.read("Family", 5, allow_switch=True).source == "popped_out_window"
 
 
 def test_popped_out_secret_chat_is_ignored():
@@ -120,7 +121,7 @@ def test_popped_out_secret_chat_is_ignored():
     fake.popped = [SECRET_CHAT]
     fake.open_chat = "Keep Memo"
     out = fake.ui().read("Keep Memo", 5, allow_switch=False)
-    assert out["source"] == "main_window"
+    assert out.source == "main_window"
     assert "secret" not in repr(out)
 
 
@@ -137,7 +138,7 @@ def test_prefix_collision_is_ambiguous_when_both_visible():
     fake = FakeLine()
     fake.chats["Family, extended"] = ["x, 1:00 PM"]
     fake.rows.append("Family, extended, x, December 2, 2026")
-    assert fake.ui().list_chats(["Family"])[0]["list_status"] == "ambiguous"
+    assert fake.ui().list_chats(["Family"])[0].list_status == "ambiguous"
 
 
 # -- structure changes fail closed (a LINE update that renames classes) ---------------------
@@ -204,15 +205,16 @@ def test_renamed_main_window_class_is_unrecognized_not_hidden():
         lambda: fake.ui().send("Keep Memo", "hi", False, threading.Event()), "ui_not_recognized"
     )
     assert fake.poster.log == []
-    assert fake.ui().status() == {"running": True, "main_window": "unrecognized",
-                                  "popped_out_chat_windows": 0}  # fmt: skip
+    assert fake.ui().status() == LineState(
+        running=True, main_window="unrecognized", popped_out_chat_windows=0
+    )
 
 
 def test_hidden_main_window_stays_hidden_not_unrecognized():
     fake = FakeLine()
     fake.visible = False
     _expect_code(lambda: fake.ui().list_chats(["Keep Memo"]), "line_hidden")
-    assert fake.ui().status()["main_window"] == "hidden"
+    assert fake.ui().status().main_window == "hidden"
 
 
 def test_popped_out_chat_works_while_main_window_is_hidden():
@@ -220,7 +222,7 @@ def test_popped_out_chat_works_while_main_window_is_hidden():
     fake.visible = False
     fake.popped = ["Keep Memo"]
     out = fake.ui().read("Keep Memo", 5, False)
-    assert out["source"] == "popped_out_window"
+    assert out.source == "popped_out_window"
     fake.ui().send("Keep Memo", "hi", False, threading.Event())
     assert fake.sent == [("Keep Memo", "hi")]
 
@@ -237,7 +239,7 @@ def test_renamed_main_window_with_open_chat_fails_closed():
     )
     assert fake.poster.log == [] and fake.sent == []
     status = fake.ui().status()
-    assert status["main_window"] == "unrecognized" and status["popped_out_chat_windows"] == 0
+    assert status.main_window == "unrecognized" and status.popped_out_chat_windows == 0
 
 
 def test_renamed_main_window_does_not_skip_the_ambiguity_check():
@@ -255,8 +257,8 @@ def test_real_popout_is_still_a_popout_next_to_a_main_window():
     fake = FakeLine()
     fake.open_chat = "Family"
     fake.popped = ["Keep Memo"]
-    assert fake.ui().status()["popped_out_chat_windows"] == 1
-    assert fake.ui().read("Keep Memo", 5, False)["source"] == "popped_out_window"
+    assert fake.ui().status().popped_out_chat_windows == 1
+    assert fake.ui().read("Keep Memo", 5, False).source == "popped_out_window"
 
 
 def test_popout_fixture_matches_live_shape():
@@ -274,8 +276,8 @@ def test_popout_is_recognised_by_structure_not_by_its_root_class():
     fake = FakeLine()
     fake.popped = ["Keep Memo"]
     fake.class_aliases = {POPOUT_CLASS: "ChatWindow2"}
-    assert fake.ui().status()["popped_out_chat_windows"] == 1
-    assert fake.ui().read("Keep Memo", 5, False)["source"] == "popped_out_window"
+    assert fake.ui().status().popped_out_chat_windows == 1
+    assert fake.ui().read("Keep Memo", 5, False).source == "popped_out_window"
 
 
 def test_popout_with_changed_chat_panel_is_not_used_while_main_is_hidden():
@@ -284,7 +286,7 @@ def test_popout_with_changed_chat_panel_is_not_used_while_main_is_hidden():
     fake.visible = False  # main window hidden: the popout is the only readable window
     fake.class_aliases = {"ChatMessagePanel": "ChatMessagePanel2"}
     ui = fake.ui()
-    assert ui.status()["popped_out_chat_windows"] == 0
+    assert ui.status().popped_out_chat_windows == 0
     _expect_code(lambda: ui.read("Keep Memo", 5, False), "line_hidden")
     _expect_code(lambda: ui.send("Keep Memo", "hi", False, threading.Event()), "line_hidden")
     assert fake.poster.log == [] and fake.sent == []

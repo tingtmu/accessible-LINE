@@ -5,34 +5,39 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-18)
-- **2.2.0 is released** (PyPI `accessible-line-mcp`, tag `v2.2.0`, GitHub Release made;
-  `uvx accessible-line-mcp` verified from PyPI). Nothing unreleased on main.
-  - The first tray the MCP server starts (`--background`, `ACCESSIBLE_LINE_CONFIG` unset)
-    creates `accessible-LINE.lnk` in the Start menu and on the Desktop (`gui/shortcut.py`,
-    comtypes; marker `shortcuts.json` in `%LOCALAPPDATA%\accessible-line\` records version,
-    target and icon, so a moved icon retargets the links). Deleted links stay deleted.
-    New users get the settings window once without focus + a welcome toast. Verified on the
-    real machine: both shortcuts appear and the icon shows.
-  - The icon ships as package data (`gui/app.ico`, made by `scripts/make_icon.py`; a test
-    fails if it drifts from `gui/icon.py`). Never write it under `%LOCALAPPDATA%`: a server
-    started by a packaged app (Claude desktop) gets that folder virtualized per package, so
-    Explorer shows a blank icon (research/windows-shortcut.md).
-  - Tray started by the server no longer takes the foreground (`tray._hidden_root`).
-  - CI actions on Node 24; `release.yml` ran green for the first time with 2.2.0.
+- **2.2.0 is released** (PyPI, tag `v2.2.0`). Start menu/Desktop shortcut, packaged icon
+  (`gui/app.ico`, never under `%LOCALAPPDATA%`: research/windows-shortcut.md), tray never
+  takes the foreground.
+- **Unreleased on main: structured MCP output** (plan/013, CHANGELOG [Unreleased], meant
+  for 2.3.0). `results.py` is the output contract: frozen pydantic models built by
+  `line_ui`/`sending`/`compat`, returned by every tool, so each tool publishes an
+  `outputSchema` and returns `structuredContent` + the same JSON text. JSON omits `None`
+  fields (Python dumps keep them; `DiffEntry` keeps `null`). `server.guarded(Model, fn)`
+  refuses any other result type (the SDK logs UI text when it validates a stray result).
+  Agent-visible changes: `get_status.settings` holds `chats`/`agent_changes_to_review`
+  (no `allowlist` key); dry-run send reports `length` (was `final_length`).
+  - Verified: 382 unit tests (tests/test_results.py validates every tool through
+    `mcp.Client`), live `scripts/smoke.py --auto-popout --hand-back` OK incl. a scrolled read.
+  - Not verified: Claude Code itself on the new schemas. The `line` MCP server was
+    `CONNECTION_CLOSED` this session (stale process): restart it and call get_status /
+    read_messages. Client notes: research/mcp-structured-output.md.
 - `GLOSSARY.md` is the shared vocabulary. Use its terms.
 - Competitive note: favour MCP-only features (Windows, fully background, per-chat
   allowlist, review gate, any MCP client).
 
 ## Next
-1. ROADMAP "Next (2.x)": send stickers (research spike), structured MCP output,
-   README.zh-TW, audit rotation, pyright + coverage in CI. Opus nits: winmutex/single_instance
-   duplicate `_k32`; a test that the LINE mutex is released by the worker thread after a
-   timeout.
-2. Optional: AppUserModelID so a pinned shortcut groups with the window (snippet in
+1. Verify in Claude Code (above), then release 2.3.0 (bump version, CHANGELOG date, tag).
+2. Pre-existing bug (plan/013 diff review): a `send` entry with a bad `ts` in audit.jsonl
+   makes the whole `get_status` fail (`audit.send_times` / `sends_within` parse every entry);
+   make them skip bad entries like `last_config_change` now does in the server.
+3. ROADMAP "Next (2.x)": send stickers (research spike), README.zh-TW, audit rotation,
+   pyright + coverage in CI (the result models are ready for pyright). Opus nits:
+   winmutex/single_instance duplicate `_k32`; a test that the LINE mutex is released by the
+   worker thread after a timeout.
+4. Optional: AppUserModelID so a pinned shortcut groups with the window (snippet in
    research/windows-shortcut.md).
-3. Not checked: uvx environments created from inside a packaged app could be virtualized
-   too (then both `pythonw.exe` and `app.ico` are invisible to Explorer). Not the case on the
-   user's machine; try a uvx install started from the Claude app if a user reports it.
+5. Not checked: uvx environments created from inside a packaged app could be virtualized
+   too. Try a uvx install started from the Claude app if a user reports it.
 
 ## Known limits / not verified
 - `hand_back_focus` restores keyboard focus, not the z-order (cosmetic).
@@ -44,8 +49,10 @@ and keep it under 100 lines.
   shape (only the English UI was seen).
 - Restore defaults: an agent write in the instant between reset and reload shows "restored"
   instead of "reloaded" (approval safety unaffected).
-- `scripts/smoke.py --send` needs `--auto-popout --hand-back` (or Keep Memo already popped
-  out) and an idle user; a run without them fails on `switch_disabled`.
+- `scripts/smoke.py` (reads too, not only `--send`) needs `--auto-popout --hand-back` (or Keep
+  Memo already popped out) and an idle user; without them reads fail on `switch_disabled`.
+  LINE's main window was seen minimized (IsIconic) while the user saw it open, then normal
+  again minutes later: check `winapi.line_top_windows()` before blaming code.
 
 ## Waiting on the user
 - Optionally fill `.tmp/private-terms.txt` for `privacy_check.py`.

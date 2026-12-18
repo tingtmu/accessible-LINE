@@ -86,8 +86,13 @@ async def run(
     failures = 0
     async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
         await session.initialize()
-        tools = sorted(t.name for t in (await session.list_tools()).tools)
+        listed = (await session.list_tools()).tools
+        tools = sorted(t.name for t in listed)
         print("tools:", tools)
+        no_schema = [t.name for t in listed if not (t.output_schema or {}).get("properties")]
+        if no_schema:  # plan/013: every tool publishes an outputSchema
+            failures += 1
+            print("!! tools without an outputSchema:", no_schema)
 
         bad = "__definitely_not_allowed__"
         text = "accessible-LINE smoke " + datetime.now().isoformat(timespec="seconds")
@@ -120,12 +125,20 @@ async def run(
             result = await session.call_tool(name, args)
             after = background_state()
             payload = result.structured_content
-            if payload is None:
-                text = "".join(getattr(c, "text", "") for c in result.content)
+            raw = "".join(getattr(c, "text", "") for c in result.content)
+            if not result.is_error:  # plan/013: structuredContent mirrors the text JSON
                 try:
-                    payload = json.loads(text)
+                    same = payload is not None and payload == json.loads(raw)
                 except json.JSONDecodeError:
-                    payload = {"text": text}
+                    same = False
+                if not same:
+                    failures += 1
+                    print(f"!! {name}: structuredContent missing or differs from the text")
+            if payload is None:
+                try:
+                    payload = json.loads(raw)
+                except json.JSONDecodeError:
+                    payload = {"text": raw}
             ok_bg = before[:2] == after[:2]
             if not ok_bg and popout and not hand_back and name in POPOUT_TOOLS:
                 print("   (LINE came to the front: expected for an auto_popout pop-out)")

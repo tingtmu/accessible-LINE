@@ -25,6 +25,7 @@ dependencies = [
     "comtypes>=1.4,<2",  # used directly for shortcuts (also a uiautomation dependency)
     "mcp>=2.3,<3",
     "pillow>=11,<14",
+    "pydantic>=2.11,<3",  # config and the typed tool results (also an mcp dependency)
     "pystray>=0.19.5,<0.20",
     "uiautomation>=2.0.29,<3",
 ]

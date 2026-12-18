@@ -37,22 +37,22 @@ def send(fake: FakeLine, text="hello", group=True, name="Family"):
 
 def test_group_popout_is_read_and_sent():
     fake = group_fake()
-    assert read(fake)["source"] == "popped_out_window"
-    assert send(fake)["status"] == "sent"
+    assert read(fake).source == "popped_out_window"
+    assert send(fake)[0] == "sent"
     assert fake.sent == [("Family", "hello")]
 
 
 def test_group_popout_works_while_the_main_window_is_hidden():
     fake = group_fake()
     fake.visible = False
-    assert read(fake)["source"] == "popped_out_window"
-    assert send(fake)["status"] == "sent"
+    assert read(fake).source == "popped_out_window"
+    assert send(fake)[0] == "sent"
 
 
 def test_list_chats_reports_a_group_popout_only_for_group_entries():
     fake = group_fake()
-    assert fake.ui().list_chats(["Family"], frozenset({"Family"}))[0]["popped_out"] is True
-    assert fake.ui().list_chats(["Family"])[0]["popped_out"] is False
+    assert fake.ui().list_chats(["Family"], frozenset({"Family"}))[0].popped_out is True
+    assert fake.ui().list_chats(["Family"])[0].popped_out is False
 
 
 def test_group_in_the_main_window_is_refused():
@@ -121,7 +121,7 @@ def test_an_at_that_opens_mention_suggestions_is_refused_before_anything_is_post
 @pytest.mark.parametrize("text", ["mail a@b.example", "你好@Mom", "（@Mom", "(@Mom", "hi＠Mom"])
 def test_an_at_after_a_letter_or_punctuation_is_sent_in_a_group(text):
     fake = group_fake()
-    assert send(fake, text)["status"] == "sent"
+    assert send(fake, text)[0] == "sent"
     assert fake.sent == [("Family", text)]
 
 
@@ -129,7 +129,7 @@ def test_at_sign_is_fine_in_a_one_to_one_chat():
     fake = FakeLine()
     fake.open_chat = "Keep Memo"
     out = fake.ui().send("Keep Memo", "mail me@example.com", False, threading.Event())
-    assert out["status"] == "sent"
+    assert out[0] == "sent"
 
 
 def test_group_send_failure_is_cleaned_up_through_the_group_title_check():

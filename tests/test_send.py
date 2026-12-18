@@ -126,7 +126,7 @@ def opened(chat="Keep Memo") -> FakeLine:
 def test_send_happy_path():
     fake = opened()
     out = send(fake)
-    assert out == {"status": "sent", "source": "main_window"}
+    assert out == ("sent", "main_window")
     assert fake.sent == [("Keep Memo", "hello 中文 😀")]
     assert fake.inputs["Keep Memo"] == ""
     assert fake.stray == ""
@@ -135,7 +135,7 @@ def test_send_happy_path():
 def test_send_switches_to_chat():
     fake = opened(SECRET_CHAT)
     out = send(fake)
-    assert out["source"] == "main_window_switched"
+    assert out[1] == "main_window_switched"
     assert fake.sent == [("Keep Memo", "hello 中文 😀")]
 
 
@@ -148,7 +148,7 @@ def test_send_switch_disabled():
 def test_send_prefers_popped_out():
     fake = opened(SECRET_CHAT)
     fake.popped = ["Keep Memo"]
-    assert send(fake)["source"] == "popped_out_window"
+    assert send(fake)[1] == "popped_out_window"
     assert fake.invoked == []
 
 
@@ -170,7 +170,7 @@ def test_send_refuses_while_user_busy_in_line(monkeypatch):
 def test_send_with_line_in_front_and_user_idle():
     fake = opened()
     fake.fg_pid = LINE_PID
-    assert send(fake)["status"] == "sent"
+    assert send(fake)[0] == "sent"
 
 
 def test_send_refuses_while_a_modifier_is_held(monkeypatch):
@@ -184,7 +184,7 @@ def test_send_refuses_while_a_modifier_is_held(monkeypatch):
 def test_held_key_ignored_with_line_in_background():
     fake = opened()
     fake.keys_held = True  # e.g. the user holds Shift in another app
-    assert send(fake)["status"] == "sent"
+    assert send(fake)[0] == "sent"
 
 
 def test_user_input_during_typing_aborts_and_cleans_up():
@@ -346,7 +346,7 @@ def test_send_unconfirmed_when_message_not_rendered():
         fake.chats["Keep Memo"].pop()
 
     fake.poster.enter = enter_without_render
-    assert send(fake)["status"] == "unconfirmed"
+    assert send(fake)[0] == "unconfirmed"
 
 
 def test_send_not_visible_and_minimized():
@@ -360,8 +360,8 @@ def test_send_not_visible_and_minimized():
 
 def test_send_confirms_text_that_looks_like_a_read_marker():
     fake = opened()
-    assert send(fake, text="done, Read 2")["status"] == "sent"
-    assert send(fake, text="at, 9:05 PM")["status"] == "sent"
+    assert send(fake, text="done, Read 2")[0] == "sent"
+    assert send(fake, text="at, 9:05 PM")[0] == "sent"
 
 
 def test_cleanup_stops_when_a_key_is_pressed_midway():

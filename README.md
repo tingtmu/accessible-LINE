@@ -23,7 +23,7 @@ Read (M1) and send (M2). See [ROADMAP.md](ROADMAP.md).
 
 | Tool | What it does |
 |---|---|
-| `get_status` | Settings, allowlist, config/audit paths, agent changes awaiting your review, LINE state |
+| `get_status` | Settings (with the allowlist and agent changes awaiting your review), config/audit paths, LINE state, what blocks a send |
 | `list_allowed_chats` | Allowlisted chats as seen in the chat list (unread count, preview). Does **not** mark anything read |
 | `read_messages(chat_name, limit)` | Latest messages of an allowlisted chat (up to 300; scrolls a popped-out chat for older ones) |
 | `send_message(chat_name, text, dry_run)` | Send a one-line message to a chat allowed to send |
@@ -31,6 +31,10 @@ Read (M1) and send (M2). See [ROADMAP.md](ROADMAP.md).
 | `list_scheduled_messages` / `cancel_scheduled_message(id)` | See or cancel scheduled messages |
 | `update_settings(changes)` | Change settings (returns a diff; widening changes are flagged for your review) |
 | `set_chat_permission(chat_name, read, send, remove)` | Edit the allowlist |
+
+Every tool returns structured output: clients get an `outputSchema` per tool and a
+`structuredContent` result, plus the same JSON as text for clients that read only text.
+Fields that are unknown or do not apply are left out.
 
 **Pop out the chats you use.** `read_messages` and `send_message` work on a chat that is popped
 out into its own window (drag it out of LINE, or set LINE's chat view option to 個別視窗 /

@@ -16,6 +16,7 @@ dependencies = [
     { name = "comtypes" },
     { name = "mcp" },
     { name = "pillow" },
+    { name = "pydantic" },
     { name = "pystray" },
     { name = "uiautomation" },
 ]
@@ -31,6 +32,7 @@ requires-dist = [
     { name = "comtypes", specifier = ">=1.4,<2" },
     { name = "mcp", specifier = ">=2.3,<3" },
     { name = "pillow", specifier = ">=11,<14" },
+    { name = "pydantic", specifier = ">=2.11,<3" },
     { name = "pystray", specifier = ">=0.19.5,<0.20" },
     { name = "uiautomation", specifier = ">=2.0.29,<3" },
 ]

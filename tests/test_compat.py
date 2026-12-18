@@ -9,20 +9,20 @@ from accessible_line import __version__, compat, winapi
 @pytest.mark.parametrize("version", ["26.6.0.4004", "26.6", "26.6.9.1"])
 def test_supported(version):
     out = compat.assess(version)
-    assert out["support"] == "supported" and out["warning"] is None
-    assert out["version"] == version and out["tested_series"] == "26.6"
+    assert out.support == "supported" and out.warning is None
+    assert out.version == version and out.tested_series == "26.6"
 
 
 @pytest.mark.parametrize("version", ["26.5.0.1", "26.7.0.1", "25.6.0.1", "27.0.0.0", "126.6.0.0"])
 def test_untested(version):
     out = compat.assess(version)
-    assert out["support"] == "untested" and out["warning"] and out["version"] == version
+    assert out.support == "untested" and out.warning and out.version == version
 
 
 @pytest.mark.parametrize("version", [None, "", "26", "abc", "26.x.0.1", "26.6.beta", "٢٦.٦.٠"])
 def test_unknown(version):
     out = compat.assess(version)
-    assert out["support"] == "unknown" and out["warning"] and out["version"] is None
+    assert out.support == "unknown" and out.warning and out.version is None
 
 
 def test_file_version_reads_a_real_executable():

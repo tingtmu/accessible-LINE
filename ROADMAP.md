@@ -19,7 +19,8 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
 - **Send stickers** (research spike first): the Stickers button is in the UIA tree; open the
   panel with a posted click and dump it. Worth building only if stickers can be told apart
   without pixels (names or stable structure).
-- **Structured MCP output**: typed return models so clients get `structuredContent`.
+- [x] **Structured MCP output** (plan/013): typed result models, so every tool publishes an
+  `outputSchema` and returns `structuredContent`.
 - **Docs**: `README.zh-TW.md`; verify Codex and at least one more agent.
 - **Maintenance**: audit-log rotation; pyright and coverage in CI.
 - Hand-back restores the foreground but not the z-order (LINE stays above other windows;

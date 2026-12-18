@@ -9,6 +9,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from accessible_line import server
 from accessible_line.audit import AuditLog
 from accessible_line.config import ConfigStore
+from accessible_line.results import ChatPermissions
 from accessible_line.schedule import ScheduleStore
 from tests.fakes import SECRET_CHAT, FakeLine
 
@@ -47,23 +48,23 @@ def env(tmp_path):
 def test_status(env):
     _, _app = env
     out = server.get_status()
-    assert out["settings"]["send_enabled"] is False
-    assert [c["name"] for c in out["allowlist"]] == ["Keep Memo", "Family"]
-    assert out["line"]["running"] is True
-    assert out["send_message_available"] is True
-    assert out["sends_blocked_by_review"] is False
-    assert out["next_send_allowed_in_sec"] == 0
-    assert out["line"]["version"] == "26.6.0.4004"
-    assert out["line"]["support"] == "supported" and out["line"]["warning"] is None
+    assert out.settings.send_enabled is False
+    assert [c.name for c in out.settings.chats] == ["Keep Memo", "Family"]
+    assert out.line.running is True
+    assert out.send_message_available is True
+    assert out.sends_blocked_by_review is False
+    assert out.next_send_allowed_in_sec == 0
+    assert out.line.version == "26.6.0.4004"
+    assert out.line.support == "supported" and out.line.warning is None
 
 
 def test_status_warns_on_untested_or_unknown_version(env, monkeypatch):
     monkeypatch.setattr(server.winapi, "line_version", lambda: "27.1.0.1")
-    line = server.get_status()["line"]
-    assert line["running"] is True and line["support"] == "untested" and line["warning"]
+    line = server.get_status().line
+    assert line.running is True and line.support == "untested" and line.warning
     monkeypatch.setattr(server.winapi, "line_version", lambda: None)
-    line = server.get_status()["line"]
-    assert line["support"] == "unknown" and line["version"] is None and line["warning"]
+    line = server.get_status().line
+    assert line.support == "unknown" and line.version is None and line.warning
 
 
 def test_status_reports_unrecognized_layout(env):
@@ -71,15 +72,15 @@ def test_status_reports_unrecognized_layout(env):
     from accessible_line.line_ui import MAIN_CLASS
 
     fake.class_aliases = {MAIN_CLASS: "Renamed"}
-    assert server.get_status()["line"]["main_window"] == "unrecognized"
+    assert server.get_status().line.main_window == "unrecognized"
 
 
 def test_list_never_leaks_other_chats(env):
     out = server.list_allowed_chats()
-    text = json.dumps(out)
+    text = out.model_dump_json()
     assert SECRET_CHAT not in text and "secret plans" not in text
-    assert {c["name"] for c in out["chats"]} == {"Keep Memo", "Family"}
-    assert out["chats"][1]["permissions"] == {"read": True, "send": False, "group": False}
+    assert {c.name for c in out.chats} == {"Keep Memo", "Family"}
+    assert out.chats[1].permissions == ChatPermissions(read=True, send=False, group=False)
 
 
 def test_read_not_allowed(env):
@@ -92,8 +93,8 @@ def test_read_not_allowed(env):
 def test_read_switch_and_audit_has_no_content(env):
     _fake, app = env
     out = server.read_messages("Family", limit=500)
-    assert out["source"] == "main_window_switched"
-    assert out["messages"][0]["untrusted_text"] == "Mom, dinner at 7?"
+    assert out.source == "main_window_switched"
+    assert out.messages[0].untrusted_text == "Mom, dinner at 7?"
     audit = app.audit.path.read_text(encoding="utf-8")
     assert "dinner" not in audit and SECRET_CHAT not in audit
 
@@ -128,17 +129,17 @@ def test_unexpected_exception_is_scrubbed(env, caplog):
 def test_widening_is_flagged_and_recorded(env):
     _, _app = env
     out = server.update_settings({"send_enabled": True})
-    assert out["warning"].startswith("⚠️")
-    assert out["diff"]["send_enabled"] == {"before": False, "after": True}
+    assert out.warning.startswith("⚠️")
+    assert out.diff["send_enabled"].before is False and out.diff["send_enabled"].after is True
     s = server.get_status()
-    assert any("send_enabled enabled" in x for x in s["agent_changes_to_review"])
-    assert s["last_config_change"]["actor"] == "agent"
+    assert any("send_enabled enabled" in x for x in s.settings.agent_changes_to_review)
+    assert s.last_config_change.actor == "agent"
 
 
 def test_narrowing_has_no_warning(env):
     out = server.update_settings({"rate_limit": {"per_hour": 5}})
-    assert "warning" not in out and out["changed"]
-    assert server.update_settings({"rate_limit": {"per_hour": 5}})["changed"] is False
+    assert out.warning is None and out.changed
+    assert server.update_settings({"rate_limit": {"per_hour": 5}}).changed is False
 
 
 def test_agent_cannot_edit_review_list(env):
@@ -149,14 +150,14 @@ def test_agent_cannot_edit_review_list(env):
 
 def test_set_chat_permission_add_and_remove(env):
     out = server.set_chat_permission("New Chat", read=True)
-    assert "warning" in out and out["diff"]["chats[New Chat]"]["after"] == {
+    assert out.warning and out.diff["chats[New Chat]"].after == {
         "read": True,
         "send": False,
         "group": False,
     }
     out = server.set_chat_permission("New Chat", remove=True)
-    assert "warning" not in out
-    assert all(c["name"] != "New Chat" for c in out["settings"]["chats"])
+    assert out.warning is None
+    assert all(c.name != "New Chat" for c in out.settings.chats)
 
 
 def test_human_edit_is_audited(env):
@@ -166,8 +167,8 @@ def test_human_edit_is_audited(env):
     data["switch_main_chat"] = False
     app.store.path.write_text(json.dumps(data))
     s = server.get_status()
-    assert s["settings"]["switch_main_chat"] is False
-    assert s["last_config_change"]["actor"] == "human"
+    assert s.settings.switch_main_chat is False
+    assert s.last_config_change.actor == "human"
 
 
 def test_server_imports_without_uiautomation():
@@ -179,8 +180,10 @@ def test_status_survives_invalid_config(env):
     _, app = env
     app.store.path.write_text("{not json")
     out = server.get_status()
-    assert out["settings_error"].startswith("config_invalid")
-    assert "config_path" in out and "line" in out
+    assert out.settings_error.startswith("config_invalid")
+    wire = out.model_dump(mode="json")
+    assert wire["config_path"] and wire["line"]["running"] is True
+    assert not {"settings", "ready_to_send", "sends_blocked_by_review"} & wire.keys()
 
 
 def test_duplicate_chat_names_rejected(env):
@@ -239,7 +242,7 @@ def audit_events(app):
 def test_send_message_sends_and_audits_length_only(send_env):
     fake, app = send_env
     out = server.send_message("Keep Memo", "private words")
-    assert out["status"] == "sent" and out["length"] == len("[bot] private words")
+    assert out.status == "sent" and out.length == len("[bot] private words")
     assert fake.sent == [("Keep Memo", "[bot] private words")]
     events = audit_events(app)
     assert [e["event"] for e in events] == ["send", "send_result"]
@@ -254,9 +257,9 @@ def test_send_message_sends_and_audits_length_only(send_env):
 def test_send_message_dry_run_touches_no_ui(send_env):
     fake, app = send_env
     out = server.send_message("Keep Memo", "hi", dry_run=True)
-    assert out == {
-        "dry_run": True, "policy_allows": True, "chat_name": "Keep Memo",
-        "final_length": 8, "final_text": "[bot] hi",
+    assert out.model_dump(mode="json") == {
+        "chat_name": "Keep Memo", "dry_run": True, "policy_allows": True,
+        "length": 8, "final_text": "[bot] hi",
     }  # fmt: skip
     assert fake.poster.log == [] and audit_events(app) == []
 
@@ -265,8 +268,8 @@ def test_send_message_dry_run_default(send_env):
     _fake, app = send_env
     data = json.loads(app.store.path.read_text())
     app.store.path.write_text(json.dumps({**data, "dry_run_default": True}))
-    assert server.send_message("Keep Memo", "hi")["dry_run"] is True
-    assert server.send_message("Keep Memo", "hi", dry_run=False)["status"] == "sent"
+    assert server.send_message("Keep Memo", "hi").dry_run is True
+    assert server.send_message("Keep Memo", "hi", dry_run=False).status == "sent"
 
 
 def test_send_message_refusals_never_log_other_names(send_env):
@@ -341,8 +344,8 @@ def test_send_message_never_switches_chats(send_env):
 def test_status_has_no_version_block_when_line_is_not_running(env):
     fake, _app = env
     fake.windows = lambda: []
-    line = server.get_status()["line"]
-    assert line == {"running": False, "state": "line_not_running"}
+    line = server.get_status().line
+    assert line.model_dump(mode="json") == {"running": False, "state": "line_not_running"}
 
 
 def test_set_chat_permission_keeps_the_group_flag(env):
@@ -351,7 +354,7 @@ def test_set_chat_permission_keeps_the_group_flag(env):
     data["chats"] = [{"name": "Family", "group": True}]
     app.store.path.write_text(json.dumps(data))
     out = server.set_chat_permission("Family", read=True, send=True)
-    assert out["settings"]["chats"][0]["group"] is True
+    assert out.settings.chats[0].group is True
 
 
 def test_read_passes_the_group_flag_to_the_ui(env):
@@ -361,7 +364,7 @@ def test_read_passes_the_group_flag_to_the_ui(env):
     data = json.loads(app.store.path.read_text())
     data["chats"] = [{"name": "Family", "group": True}]
     app.store.path.write_text(json.dumps(data))
-    assert server.read_messages("Family")["source"] == "popped_out_window"
+    assert server.read_messages("Family").source == "popped_out_window"
     data["chats"] = [{"name": "Family"}]  # as a 1:1 entry the same window must not match
     app.store.path.write_text(json.dumps(data))
     with pytest.raises(ToolError):
@@ -386,8 +389,8 @@ def group_env(env):
 
 def test_group_send_works_and_a_mention_trigger_is_refused_even_as_a_dry_run(group_env):
     fake, _app = group_env
-    assert server.send_message("Family", "mail a@b.example", dry_run=True)["policy_allows"]
-    assert server.send_message("Family", "hi all")["status"] == "sent"
+    assert server.send_message("Family", "mail a@b.example", dry_run=True).policy_allows
+    assert server.send_message("Family", "hi all").status == "sent"
     for dry_run in (True, False):
         with pytest.raises(ToolError) as e:
             server.send_message("Family", "hi @Mom", dry_run=dry_run)
@@ -398,8 +401,8 @@ def test_group_send_works_and_a_mention_trigger_is_refused_even_as_a_dry_run(gro
 def test_removing_and_readding_a_group_entry_drops_the_flag_and_is_flagged(group_env):
     server.set_chat_permission("Family", remove=True)
     out = server.set_chat_permission("Family", read=True, send=True)
-    assert out["settings"]["chats"][0]["group"] is False
-    assert "warning" in out
+    assert out.settings.chats[0].group is False
+    assert out.warning
 
 
 def _write(app, data):
@@ -412,18 +415,18 @@ def test_status_ready_to_send_lists_all_blockers(env):
         "agent_changes_to_review": ["x"],
         "chats": [{"name": "Keep Memo", "send": True}, {"name": "Family", "send": False}],
     })  # fmt: skip
-    out = server.get_status()["ready_to_send"]
-    assert out == {"Keep Memo": {"ready": False,
-                                 "blockers": ["send_disabled", "pending_review", "not_open"]}}  # fmt: skip
+
+    def ready() -> dict:
+        return server.get_status().model_dump(mode="json")["ready_to_send"]
+
+    assert ready() == {
+        "Keep Memo": {"ready": False, "blockers": ["send_disabled", "pending_review", "not_open"]}
+    }
     _write(app, {"send_enabled": True, "auto_popout": True,
                  "chats": [{"name": "Keep Memo", "send": True}]})  # fmt: skip
-    assert server.get_status()["ready_to_send"]["Keep Memo"] == {
-        "ready": True,
-        "blockers": [],
-        "will_pop_out": True,
-    }
+    assert ready()["Keep Memo"] == {"ready": True, "blockers": [], "will_pop_out": True}
     fake.popped.append("Keep Memo")
-    assert server.get_status()["ready_to_send"]["Keep Memo"] == {"ready": True, "blockers": []}
+    assert ready()["Keep Memo"] == {"ready": True, "blockers": []}  # will_pop_out only if true
     assert fake.invoked == []  # status never switches or pops out
 
 
@@ -433,7 +436,7 @@ def test_send_with_auto_popout_sends_in_one_call(env):
     _write(app, {"send_enabled": True, "auto_popout": True,
                  "chats": [{"name": "Keep Memo", "send": True}]})  # fmt: skip
     out = server.send_message("Keep Memo", "hi")
-    assert out["status"] == "sent" and out["source"] == "popped_out_now"
+    assert out.status == "sent" and out.source == "popped_out_now"
     assert fake.popped == ["Keep Memo"] and fake.sent == [("Keep Memo", "hi")]
 
 
@@ -442,8 +445,10 @@ def test_read_limit_capped_at_300_and_scroll_fields(env):
     fake.popped = ["Keep Memo"]
     fake.older["Keep Memo"] = [f"old {i}, 8:00 PM" for i in range(400)]
     out = server.read_messages("Keep Memo", limit=999)
-    assert out["count"] <= 300 and out["scrolled"] is True
-    assert "rendered_only" not in out and {"time", "date", "read"} <= out["messages"][0].keys()
+    assert out.count <= 300 and out.scrolled is True
+    wire = out.model_dump(mode="json")
+    assert wire["messages"][0] == {"untrusted_text": "old 102", "time": "8:00 PM"}
+    assert wire["messages"][-1]["date"]  # unknown fields are omitted, known ones kept
 
 
 def test_calls_refused_while_a_read_is_still_scrolling(env):
@@ -453,7 +458,7 @@ def test_calls_refused_while_a_read_is_still_scrolling(env):
         server.read_messages("Keep Memo")
     assert str(e.value).startswith("line_busy")
     app.reading.clear()
-    assert server.read_messages("Keep Memo")["count"] >= 1
+    assert server.read_messages("Keep Memo").count >= 1
     assert not app.reading.is_set()
 
 

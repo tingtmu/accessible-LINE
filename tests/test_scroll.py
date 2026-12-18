@@ -25,30 +25,30 @@ def read(fake: FakeLine, limit: int) -> dict:
 def test_scrolls_up_for_more_and_back_down():
     fake = memo_with_history(30)
     out = read(fake, 20)
-    assert out["count"] == 20 and out["scrolled"] and not out["reached_top"]
-    assert out["messages"][-1]["untrusted_text"] == "memo 11"  # newest stays last
+    assert out.count == 20 and out.scrolled and not out.reached_top
+    assert out.messages[-1].untrusted_text == "memo 11"  # newest stays last
     assert fake.scroll["Keep Memo"] == 0  # back at the bottom
 
 
 def test_reached_top_returns_all():
     fake = memo_with_history(6)
     out = read(fake, 100)
-    assert out["count"] == 18 and out["scrolled"] and out["reached_top"]
-    assert out["messages"][0]["untrusted_text"] == "old 0"
+    assert out.count == 18 and out.scrolled and out.reached_top
+    assert out.messages[0].untrusted_text == "old 0"
     assert fake.scroll["Keep Memo"] == 0
 
 
 def test_enough_loaded_does_not_scroll():
     fake = memo_with_history(30)
     out = read(fake, 5)
-    assert out["count"] == 5 and not out["scrolled"] and "wheel" not in fake.poster.log
+    assert out.count == 5 and not out.scrolled and "wheel" not in fake.poster.log
 
 
 def test_user_scrolled_up_is_left_alone():
     fake = memo_with_history(30)
     fake.scroll["Keep Memo"] = 1  # the user is reading something older
     out = read(fake, 20)
-    assert out["count"] == 12 and not out["scrolled"] and "wheel" not in fake.poster.log
+    assert out.count == 12 and not out.scrolled and "wheel" not in fake.poster.log
     assert fake.scroll["Keep Memo"] == 1
 
 
@@ -56,27 +56,27 @@ def test_other_line_window_under_the_list_is_not_scrolled():
     fake = memo_with_history(30)
     fake.root_at = MAIN_HWND  # LINE's main window covers the list centre
     out = read(fake, 20)
-    assert not out["scrolled"] and "wheel" not in fake.poster.log
+    assert not out.scrolled and "wheel" not in fake.poster.log
 
 
 def test_covered_by_another_app_still_scrolls():
     fake = memo_with_history(30)
     fake.root_at = 4242  # not a LINE window: Qt still routes the wheel to the chat window
-    assert read(fake, 20)["scrolled"]
+    assert read(fake, 20).scrolled
 
 
 def test_user_busy_in_line_skips_scrolling():
     fake = memo_with_history(30)
     fake.fg_pid, fake.idle_ms = LINE_PID, 100
     out = read(fake, 20)
-    assert out["count"] == 12 and not out["scrolled"] and "wheel" not in fake.poster.log
+    assert out.count == 12 and not out.scrolled and "wheel" not in fake.poster.log
 
 
 def test_main_window_is_not_scrolled():
     fake = memo_with_history(30)
     fake.popped, fake.open_chat = [], "Keep Memo"
     out = read(fake, 20)
-    assert out["source"] == "main_window" and not out["scrolled"]
+    assert out.source == "main_window" and not out.scrolled
 
 
 def test_user_holding_a_key_mid_scroll_is_not_fought():
@@ -92,7 +92,7 @@ def test_user_holding_a_key_mid_scroll_is_not_fought():
 
     fake.on_input_poll = user_arrives
     out = read(fake, 200)
-    assert out["scrolled"] and out["count"] < 200
+    assert out.scrolled and out.count < 200
     assert fake.scroll["Keep Memo"] > 0  # not scrolled back under the user's hands
 
 
@@ -141,7 +141,7 @@ def test_mouse_move_mid_scroll_still_scrolls_back():
 
     fake.on_input_poll = mouse_moves
     out = read(fake, 200)
-    assert out["scrolled"] and fake.scroll["Keep Memo"] == 0
+    assert out.scrolled and fake.scroll["Keep Memo"] == 0
 
 
 def test_live_wheel_encoding(monkeypatch):

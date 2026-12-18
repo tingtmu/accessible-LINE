@@ -10,7 +10,8 @@
 - Raise `mcp.server.mcpserver.exceptions.ToolError` for expected failures. Its message is
   returned with `is_error=True`. Other exceptions are logged with their traceback by the SDK, so
   we convert everything to fixed-text ToolErrors first.
-- Returning a plain `dict` currently yields text JSON (no `structuredContent`). Typed models are
-  on the roadmap.
+- A bare `dict` return annotation yields text JSON only (no `structuredContent`). A `BaseModel`
+  return annotation publishes an `outputSchema` and returns `structuredContent` plus the JSON as
+  text; all tools do this since plan/013 (`results.py`, `research/mcp-structured-output.md`).
 - The stdio transport redirects stray stdout to stderr.
 - Alternative considered: standalone `fastmcp` 4.2.7 (more features, heavier, Python >= 3.11).

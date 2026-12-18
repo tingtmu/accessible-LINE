@@ -19,6 +19,7 @@ from .audit import AuditLog
 from .config import ConfigStore, Settings
 from .errors import LineError
 from .line_ui import LineUi, live_windows
+from .results import SendResult, SendStatus, Source
 from .schedule import ScheduleStore
 from .worker import UiaWorker
 
@@ -131,7 +132,7 @@ def send(
     dry_run: bool | None,
     actor: str = "agent",
     entry_id: str | None = None,
-) -> dict:
+) -> SendResult:
     """Check, type and send one message; raises LineError with a fixed code. Settings are read
     now (send time). `actor` "scheduled" with the Scheduled message's `entry_id`."""
     extra = {"id": entry_id} if entry_id else {}
@@ -148,8 +149,8 @@ def send(
                              code=exc.code, **extra)  # fmt: skip
             raise
         if s.dry_run_default if dry_run is None else dry_run:
-            return {"dry_run": True, "policy_allows": True, "chat_name": chat_name,
-                    "final_length": len(final), "final_text": final}  # fmt: skip
+            return SendResult(chat_name=chat_name, dry_run=True, policy_allows=True,
+                              length=len(final), final_text=final)  # fmt: skip
         abort = threading.Event()
 
         def on_typing() -> None:
@@ -161,7 +162,7 @@ def send(
             except TimeoutError:
                 raise LineError("send_busy") from None  # audit log locked: nothing typed
 
-        def job(ui: LineUi) -> dict:
+        def job(ui: LineUi) -> tuple[SendStatus, Source]:
             app.sending.set()
             try:
                 # Again under the LINE mutex: the other process may have sent meanwhile.
@@ -174,8 +175,8 @@ def send(
                 app.sending.clear()
 
         try:
-            result = app.ui(job, timeout=SEND_TIMEOUT, hand_back_focus=s.hand_back_focus,
-                            busy_code="send_busy", line_lock=True)  # fmt: skip
+            status, source = app.ui(job, timeout=SEND_TIMEOUT, busy_code="send_busy",
+                                    hand_back_focus=s.hand_back_focus, line_lock=True)  # fmt: skip
         except LineError as exc:
             abort.set()
             code = "send_unknown" if exc.code == "timeout" else exc.code
@@ -191,5 +192,10 @@ def send(
                              outcome="unknown", code="internal_error", **extra)  # fmt: skip
             raise
         app.audit.record("send_result", actor=actor, chat=chat_name, length=len(final),
-                         outcome=result["status"], **extra)  # fmt: skip
-    return {"chat_name": chat_name, "dry_run": False, **result, "length": len(final)}
+                         outcome=status, **extra)  # fmt: skip
+    try:
+        return SendResult(chat_name=chat_name, dry_run=False, status=status, source=source,
+                          length=len(final))  # fmt: skip
+    except Exception as exc:  # noqa: BLE001 - after Return: never invite a retry
+        log.error("send result error: %s", type(exc).__name__)
+        raise LineError("send_unknown") from None

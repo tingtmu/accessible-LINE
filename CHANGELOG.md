@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Structured MCP output** (plan/013): every tool publishes an `outputSchema` and returns
+  `structuredContent` (plus the same JSON as text), built from typed result models.
+
+### Changed
+- Result fields that are unknown or do not apply are omitted instead of `null` (settings diffs
+  keep `null` for an added or removed chat).
+- `get_status`: the allowlist and the agent changes awaiting review are now inside `settings`
+  (`settings.chats`, `settings.agent_changes_to_review`), as `update_settings` returns them;
+  the separate `allowlist` key is gone.
+- A dry-run `send_message` reports `length` (was `final_length`), like a real send.
+- `pydantic` is a declared dependency (it was already installed through `mcp`).
+
 ## [2.2.0] - 2026-12-18
 
 ### Added
