@@ -5,30 +5,36 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-18)
-- **2.3.0 is released** (PyPI, tag `v2.3.0`). Earlier: 2.2.0 (shortcut, icon).
-- 2.3.0 = **structured MCP output** (plan/013). `results.py` is the output contract: frozen
-  pydantic models returned by every tool (`outputSchema` + `structuredContent` + same JSON
-  text; JSON omits `None`). `server.guarded(Model, fn)` refuses any other result type.
-  Agent-visible changes: `get_status.settings` holds `chats`/`agent_changes_to_review`;
-  dry-run send reports `length`. Verified: 382 unit tests, live smoke, and Claude Code live
-  (get_status, read_messages, list_allowed_chats, list_scheduled_messages, not_allowed
-  error) on the new schemas. Client notes: research/mcp-structured-output.md.
-- `GLOSSARY.md` is the shared vocabulary. Use its terms.
-- Competitive note: favour MCP-only features (Windows, fully background, per-chat
-  allowlist, review gate, any MCP client).
+- **2.3.0 is released** (PyPI, tag `v2.3.0`): structured MCP output (plan/013, `results.py`).
+- **Unreleased on main (`83d499b`, not pushed): update from the tray (plan/014).**
+  `gui/updater.py`: daily PyPI check (opt-out in `update.json` next to `config.json`),
+  "Update to X.Y.Z" in the tray menu and settings window. Only uvx updates in one click
+  (`uv --no-config --cache-dir <our cache> tool run --refresh-package ... python -c <probe>`,
+  then `spawn_tray(exe=new pythonw, "--updated")`; the old tray quits once
+  `single_instance.running(new version)`). uv tool / dev / pip: the dialog shows the command.
+  uv = only `<known-folder profile>\.local\bin\uv.exe`. Verified: 429 tests, live mechanics
+  in scratch dirs, screenshots; Opus plan + diff reviews folded in (plan/014 bottom).
+  **Not yet verified: the click-through in a real uvx tray** (needs a published version
+  newer than the installed one: test after the next release, or fake `__version__` in a
+  scratch uvx env).
+- New rule (AGENTS.md): config.json must stay readable by the last release
+  (`tests/fixtures/settings_keys_released.json`); a new `Settings` field ships read-tolerant
+  one release first.
+- Sticker spike done (`research/stickers.md`): the panel is a separate `StickerWindow` that
+  takes the foreground; owned-pack tabs are unnamed. Gate not met. A posted click on an
+  `LcButton` needs hover + spaced down/up (batched `LivePoster.click` does nothing there).
+- `GLOSSARY.md` is the shared vocabulary. Competitive note: favour MCP-only features.
 
 ## Next
-1. Pre-existing bug (plan/013 diff review): a `send` entry with a bad `ts` in audit.jsonl
-   makes the whole `get_status` fail (`audit.send_times` / `sends_within` parse every entry);
-   make them skip bad entries like `last_config_change` now does in the server.
-2. ROADMAP "Next (2.x)": send stickers (research spike), README.zh-TW, audit rotation,
-   pyright + coverage in CI (the result models are ready for pyright). Opus nits:
+1. Push + release 2.4.0 (CHANGELOG has the entry), then the real uvx click-through test.
+2. Pre-existing bug: a `send` entry with a bad `ts` in audit.jsonl makes `get_status` fail
+   (`audit.send_times` / `sends_within`); skip bad entries like `last_config_change`.
+3. Stickers: one last probe (select a pack tab, dump: are sticker cells named?) or park it.
+4. ROADMAP "Next (2.x)": README.zh-TW, audit rotation, pyright + coverage in CI. Opus nits:
    winmutex/single_instance duplicate `_k32`; a test that the LINE mutex is released by the
-   worker thread after a timeout.
-3. Optional: AppUserModelID so a pinned shortcut groups with the window (snippet in
-   research/windows-shortcut.md).
-4. Not checked: uvx environments created from inside a packaged app could be virtualized
-   too. Try a uvx install started from the Claude app if a user reports it.
+   worker thread after a timeout. `accessible-line-inspect --help` crashes on a cp1252
+   pipe (CJK in help text).
+5. Optional: AppUserModelID for pinned shortcut grouping (research/windows-shortcut.md).
 
 ## Known limits / not verified
 - `hand_back_focus` restores keyboard focus, not the z-order (cosmetic).
