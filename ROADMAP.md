@@ -6,9 +6,9 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
 
 ## Next (2.x)
 - [x] `hand_back_focus` on by default; *Restore defaults* in the settings app (plan/009).
-- **Scheduled messages**: the user asks for a message to be sent at a later time.
-  Planned and reviewed in `plan/010-scheduled-messages.md` (tray-hosted Scheduler,
-  approval by default, per-message send window).
+- [x] **Scheduled messages**: the user asks for a message to be sent at a later time
+  (`plan/010-scheduled-messages.md`: tray-hosted Scheduler, approval by default,
+  per-message send window). Unreleased; ships in 2.1.0.
 - **Settings app: select all in "Pick from LINE"**: import every listed chat in one action.
 - **Settings app: pending-approval badge**: show a red dot at the top right (tray icon /
   settings window) while Scheduled messages wait for the user's approval.
