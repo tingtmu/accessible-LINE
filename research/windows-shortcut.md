@@ -271,8 +271,12 @@ im.save(path, format="ICO", sizes=sizes)  # im is 256x256 RGBA
 - Docs: https://pillow.readthedocs.io/en/stable/handbook/image-file-formats.html#ico
 - `SetIconLocation(str(ico), 0)` accepts a `.ico` path directly (index 0). Docs:
   https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-ishelllinkw-seticonlocation
-  Keep the `.ico` in a stable location (`%LOCALAPPDATA%\accessible-line\app.ico`), not in a
-  temp or cache folder; the shortcut holds only the path.
+  Keep the `.ico` in a stable location, not in a temp or cache folder; the shortcut holds
+  only the path. **Not under `%LOCALAPPDATA%`/`%APPDATA%` written at run time**: a server
+  started by a packaged app (the Claude desktop app) gets those folders virtualized per
+  package (the file's ACL carries a package SID), Explorer cannot see the file and the
+  shortcut shows a blank icon (seen 2026-12-18). The `.ico` therefore ships in the package
+  (`gui/app.ico`, made by `scripts/make_icon.py`).
 
 ## 6. Start menu search, uninstall
 

@@ -27,7 +27,10 @@ log = logging.getLogger("accessible_line.tray")
 
 LINK_NAME = "accessible-LINE.lnk"
 MARKER = "shortcuts.json"
-ICON_FILE = "app.ico"
+# Shipped inside the package, never written at run time: a server started by a packaged app
+# (the Claude desktop app) has %LOCALAPPDATA% virtualized, so Explorer cannot see a file
+# written there and the shortcuts would show a blank icon.
+ICON_PATH = Path(__file__).with_name("app.ico")
 ICON_SIZES = [16, 24, 32, 48, 64, 128, 256]
 FOLDERID_PROGRAMS = "{A77F5D77-2E2B-44C3-A6A2-ABA601054A51}"  # per-user Start menu\Programs
 FOLDERID_DESKTOP = "{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}"
@@ -79,7 +82,11 @@ def sync(
         newer = version_key(version) < version_key(str(marker.get("version", "")))
         if newer and owner and Path(owner).exists():
             return False  # a newer tray owns the shortcuts (unless its environment is gone)
-        if marker.get("version") == version and owner == target.path:
+        if (
+            marker.get("version") == version
+            and owner == target.path
+            and marker.get("icon") == target.icon
+        ):
             return False  # nothing changed
     for folder in link_dirs:
         link = folder / LINK_NAME
@@ -91,18 +98,15 @@ def sync(
         except Exception as exc:  # noqa: BLE001 - one folder must not block the other
             log.warning("shortcut not written: %s", type(exc).__name__)
     marker_dir.mkdir(parents=True, exist_ok=True)
-    marker_path.write_text(json.dumps({"version": version, "target": target.path}),
+    marker_path.write_text(json.dumps({"version": version, "target": target.path, "icon": target.icon}),
                            encoding="utf-8")  # fmt: skip
     return first_run
 
 
-def ensure_icon(folder: Path) -> Path:
-    """The .ico for the shortcuts, drawn once (it is the same in every version)."""
-    path = folder / ICON_FILE
-    if not path.exists():
-        folder.mkdir(parents=True, exist_ok=True)
-        icon.image(256).save(path, format="ICO", sizes=[(s, s) for s in ICON_SIZES])
-    return path
+def write_ico(path: Path) -> None:
+    """Draw the shortcut icon. Run by `scripts/make_icon.py` to refresh the packaged
+    `app.ico`; a test checks the packaged file still matches the drawing."""
+    icon.image(256).save(path, format="ICO", sizes=[(s, s) for s in ICON_SIZES])
 
 
 # -- Windows ------------------------------------------------------------------------------
@@ -140,7 +144,7 @@ def write_link(path: Path, target: Target) -> None:
 def sync_default(config_dir: Path, data_dir: Path, version: str) -> bool:
     """The real Start menu and Desktop. Call it on a thread that initialised COM
     (`tray._sync_shortcuts`), never the Tk thread."""
-    target = make_target(config_dir, ensure_icon(data_dir))
+    target = make_target(config_dir, ICON_PATH)
     folders = []
     for guid in (FOLDERID_PROGRAMS, FOLDERID_DESKTOP):
         try:

@@ -9,8 +9,9 @@ and keep it under 100 lines.
   (CHANGELOG [Unreleased] is filled), all pushed, CI green:
   - plan/012: the first tray the MCP server starts (`--background`, `ACCESSIBLE_LINE_CONFIG`
     unset) creates `accessible-LINE.lnk` in the Start menu and on the Desktop
-    (`gui/shortcut.py`, comtypes; marker `shortcuts.json` + `app.ico` in
-    `%LOCALAPPDATA%\accessible-line\`). Deleted links stay deleted; an older version never
+    (`gui/shortcut.py`, comtypes; marker `shortcuts.json` in
+    `%LOCALAPPDATA%\accessible-line\`; icon shipped as `gui/app.ico`, never written at run
+    time). Deleted links stay deleted; an older version never
     retargets a newer live one. New users (no marker, empty allowlist) get the settings
     window once without focus + a welcome toast. Version in the tray menu and under the
     window title. Research: `research/windows-shortcut.md`.

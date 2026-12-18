@@ -1,5 +1,6 @@
-"""The app icon, drawn at runtime (no asset files to package): a blue rounded square with a
-white speech bubble and a small shield. Deliberately not LINE's green or logo.
+"""The app icon, drawn at runtime (the shortcuts use the packaged `app.ico` made from it by
+`scripts/make_icon.py`): a blue rounded square with a white speech bubble and a small
+shield. Deliberately not LINE's green or logo.
 
 Drawn 4x and downscaled (plan/007), so the curves stay smooth at 16-64 px."""
 

@@ -8,7 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 - **Start menu and Desktop shortcut** (plan/012): the first tray the MCP server starts adds an
-  `accessible-LINE` shortcut with an app icon, so the settings app can be found after
+  `accessible-LINE` shortcut with an app icon (shipped in the package, so it also shows
+  when the server runs inside a packaged app), so the settings app can be found after
   quitting the tray. A deleted shortcut is not recreated; an older version never retargets a
   newer one's shortcut. New users (no chat allowed yet) see the settings window once,
   without a focus grab, and a welcome notification.

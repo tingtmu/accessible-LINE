@@ -33,7 +33,7 @@ def test_first_run_creates_both_and_marker(dirs):
     assert shortcut.sync(links, data, "2.2.0", _target(), write) is True
     assert write.calls == [d / LINK_NAME for d in links]
     marker = json.loads((data / MARKER).read_text(encoding="utf-8"))
-    assert marker == {"version": "2.2.0", "target": _target().path}
+    assert marker == {"version": "2.2.0", "target": _target().path, "icon": _target().icon}
 
 
 def test_unchanged_does_nothing(dirs):
@@ -42,6 +42,15 @@ def test_unchanged_does_nothing(dirs):
     write = Recorder()
     assert shortcut.sync(links, data, "2.2.0", _target(), write) is False
     assert write.calls == []
+
+
+def test_a_moved_icon_retargets_the_existing_links(dirs):
+    links, data = dirs
+    shortcut.sync(links, data, "2.2.0", _target(), Recorder())
+    moved = Target(_target().path, _target().args, _target().workdir, r"C:\pkg\app.ico")
+    write = Recorder()
+    assert shortcut.sync(links, data, "2.2.0", moved, write) is False
+    assert write.calls == [d / LINK_NAME for d in links]
 
 
 def test_deleted_shortcut_stays_deleted_and_new_target_updates_the_rest(dirs):
@@ -107,12 +116,16 @@ def test_version_key():
     assert shortcut.version_key("dev") == ()
 
 
-def test_ensure_icon_has_all_sizes(tmp_path):
-    from PIL import Image
+def test_packaged_icon_has_all_sizes_and_matches_the_drawing(tmp_path):
+    from PIL import Image, ImageChops
 
-    path = shortcut.ensure_icon(tmp_path)
-    with Image.open(path) as ico:
-        assert {s[0] for s in ico.info["sizes"]} == set(shortcut.ICON_SIZES)
+    fresh = tmp_path / "fresh.ico"
+    shortcut.write_ico(fresh)
+    with Image.open(shortcut.ICON_PATH) as packaged, Image.open(fresh) as drawn:
+        assert {s[0] for s in packaged.info["sizes"]} == set(shortcut.ICON_SIZES)
+        # stale if gui/icon.py changed: run scripts/make_icon.py
+        diff = ImageChops.difference(packaged.convert("RGBA"), drawn.convert("RGBA"))
+        assert max(hi for _lo, hi in diff.getextrema()) <= 2  # tolerant of a Pillow bump
 
 
 def test_tray_never_syncs_for_an_overridden_config(monkeypatch):
