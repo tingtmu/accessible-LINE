@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-18
+
 ### Added
 - **Structured MCP output** (plan/013): every tool publishes an `outputSchema` and returns
   `structuredContent` (plus the same JSON as text), built from typed result models.

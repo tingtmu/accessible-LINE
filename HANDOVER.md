@@ -5,38 +5,30 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-18)
-- **2.2.0 is released** (PyPI, tag `v2.2.0`). Start menu/Desktop shortcut, packaged icon
-  (`gui/app.ico`, never under `%LOCALAPPDATA%`: research/windows-shortcut.md), tray never
-  takes the foreground.
-- **Unreleased on main: structured MCP output** (plan/013, CHANGELOG [Unreleased], meant
-  for 2.3.0). `results.py` is the output contract: frozen pydantic models built by
-  `line_ui`/`sending`/`compat`, returned by every tool, so each tool publishes an
-  `outputSchema` and returns `structuredContent` + the same JSON text. JSON omits `None`
-  fields (Python dumps keep them; `DiffEntry` keeps `null`). `server.guarded(Model, fn)`
-  refuses any other result type (the SDK logs UI text when it validates a stray result).
-  Agent-visible changes: `get_status.settings` holds `chats`/`agent_changes_to_review`
-  (no `allowlist` key); dry-run send reports `length` (was `final_length`).
-  - Verified: 382 unit tests (tests/test_results.py validates every tool through
-    `mcp.Client`), live `scripts/smoke.py --auto-popout --hand-back` OK incl. a scrolled read.
-  - Not verified: Claude Code itself on the new schemas. The `line` MCP server was
-    `CONNECTION_CLOSED` this session (stale process): restart it and call get_status /
-    read_messages. Client notes: research/mcp-structured-output.md.
+- **2.3.0 is committed (release commit), tag `v2.3.0` pushes to PyPI via release.yml.**
+  Check `git tag`/PyPI to see whether the tag was pushed. Earlier: 2.2.0 (shortcut, icon).
+- 2.3.0 = **structured MCP output** (plan/013). `results.py` is the output contract: frozen
+  pydantic models returned by every tool (`outputSchema` + `structuredContent` + same JSON
+  text; JSON omits `None`). `server.guarded(Model, fn)` refuses any other result type.
+  Agent-visible changes: `get_status.settings` holds `chats`/`agent_changes_to_review`;
+  dry-run send reports `length`. Verified: 382 unit tests, live smoke, and Claude Code live
+  (get_status, read_messages, list_allowed_chats, list_scheduled_messages, not_allowed
+  error) on the new schemas. Client notes: research/mcp-structured-output.md.
 - `GLOSSARY.md` is the shared vocabulary. Use its terms.
 - Competitive note: favour MCP-only features (Windows, fully background, per-chat
   allowlist, review gate, any MCP client).
 
 ## Next
-1. Verify in Claude Code (above), then release 2.3.0 (bump version, CHANGELOG date, tag).
-2. Pre-existing bug (plan/013 diff review): a `send` entry with a bad `ts` in audit.jsonl
+1. Pre-existing bug (plan/013 diff review): a `send` entry with a bad `ts` in audit.jsonl
    makes the whole `get_status` fail (`audit.send_times` / `sends_within` parse every entry);
    make them skip bad entries like `last_config_change` now does in the server.
-3. ROADMAP "Next (2.x)": send stickers (research spike), README.zh-TW, audit rotation,
+2. ROADMAP "Next (2.x)": send stickers (research spike), README.zh-TW, audit rotation,
    pyright + coverage in CI (the result models are ready for pyright). Opus nits:
    winmutex/single_instance duplicate `_k32`; a test that the LINE mutex is released by the
    worker thread after a timeout.
-4. Optional: AppUserModelID so a pinned shortcut groups with the window (snippet in
+3. Optional: AppUserModelID so a pinned shortcut groups with the window (snippet in
    research/windows-shortcut.md).
-5. Not checked: uvx environments created from inside a packaged app could be virtualized
+4. Not checked: uvx environments created from inside a packaged app could be virtualized
    too. Try a uvx install started from the Claude app if a user reports it.
 
 ## Known limits / not verified

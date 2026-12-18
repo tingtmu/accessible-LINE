@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: **2.2.0 released** (PyPI `accessible-line-mcp`). Read, send (also while LINE is in
+Status: **2.3.0 released** (PyPI `accessible-line-mcp`). Read, send (also while LINE is in
 the foreground, behind the input guard), scroll for older messages, settings tray app,
 auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
 
