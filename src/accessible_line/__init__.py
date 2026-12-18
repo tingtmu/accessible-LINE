@@ -1,3 +1,3 @@
 """accessible-LINE: background MCP server for LINE Desktop via Windows UI Automation."""
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"

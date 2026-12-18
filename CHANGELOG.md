@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-18
+
 ### Changed
 - The rate limit counts a send once it starts typing; sends refused before that (chat not
   open, user busy in LINE, draft in the box) no longer use it up.
