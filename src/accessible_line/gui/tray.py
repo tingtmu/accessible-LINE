@@ -22,16 +22,17 @@ from tkinter import messagebox
 
 import pystray
 
-from .. import schedule
+from .. import __version__, schedule
 from ..audit import AuditLog
-from ..config import ConfigStore
-from . import icon, model, single_instance, theme
+from ..config import ENV_CONFIG, ConfigStore, default_config_path
+from . import icon, model, shortcut, single_instance, theme
 from .scheduled_window import ScheduledWindow
 from .scheduler import Scheduler
 from .strings import t
 from .window import SettingsWindow
 
 POLL_MS = 2000
+COINIT_APARTMENTTHREADED = 0x2
 log = logging.getLogger("accessible_line.tray")
 
 
@@ -71,6 +72,7 @@ class TrayApp:
         self.sched_digest: str | None = "unset"
         self.pending = 0
         self.badge = 0
+        self.welcome = False  # first-run toast, sent once the icon is visible
         self.icon = pystray.Icon(
             "accessible-line",
             icon.image(64),
@@ -98,11 +100,13 @@ class TrayApp:
                     default=lambda _item: opens_scheduled(self.pending),
                 ),
                 pystray.Menu.SEPARATOR,
+                # About: this tray's own version (two versions can run side by side).
+                pystray.MenuItem(t("menu_version", v=__version__), None, enabled=False),
                 pystray.MenuItem(t("menu_quit"), lambda: self.commands.put("quit")),
             ),
         )
 
-    def run(self, open_window: bool) -> None:
+    def run(self, open_window: bool, welcome: bool = False) -> None:
         self.root.report_callback_exception = self._tk_error  # type: ignore[assignment]
         self.icon.run_detached()
         event = single_instance.open_event(self.store.path)
@@ -111,6 +115,11 @@ class TrayApp:
         self.root.after(0, self._poll)
         if open_window:
             self.commands.put("open")
+        elif welcome:
+            # A new user (plan/012): show the settings without raising or focusing it, at a
+            # moment the user did not choose; the toast follows once the icon is visible.
+            self.welcome = True
+            self.commands.put("welcome")
         self.root.mainloop()
         self.icon.stop()
         self.scheduler.stop()  # let a running scheduled send finish
@@ -127,6 +136,8 @@ class TrayApp:
                 break
             if cmd == "open":
                 self.open_window()
+            elif cmd == "welcome":
+                self.open_window(focus=False)
             elif cmd == "scheduled":
                 self.open_scheduled()
             elif cmd == "quit":
@@ -139,6 +150,9 @@ class TrayApp:
         self.scheduler.tick()  # time-based: every poll, also before the icon shows
         if not self.icon.visible:
             return  # a notification before the icon exists is lost: wait for it
+        if self.welcome:
+            self.welcome = False
+            self.icon.notify(t("toast_welcome"), t("toast_title"))
         self._poll_schedule()
         digest = model.file_digest(self.store.path)
         if digest != self.digest:
@@ -184,12 +198,12 @@ class TrayApp:
         if self.sched_window is not None and self.sched_window.alive():
             self.sched_window.refresh()
 
-    def open_window(self) -> None:
+    def open_window(self, focus: bool = True) -> None:
         if self.window is None or not self.window.alive():
             self.window = SettingsWindow(self.root, self.store, on_saved=self._after_save,
                                          on_scheduled=self.open_scheduled)  # fmt: skip
             self.window.set_pending(self.pending)
-        self.window.show()
+        self.window.show(focus)
 
     def open_scheduled(self) -> None:
         if self.sched_window is None or not self.sched_window.alive():
@@ -239,11 +253,45 @@ def main() -> None:
         if not background:
             single_instance.signal_open(store.path)
         return
+    # Only a tray the MCP server started writes shortcuts (its environment is the one in
+    # use); one started from a shortcut never retargets them (plan/012).
+    welcome = background and _sync_shortcuts() and _allowlist_empty(store)
     _dpi_aware()
     root = tk.Tk()
     root.withdraw()
     theme.apply(root)
-    TrayApp(root, store).run(open_window=not background)
+    TrayApp(root, store).run(open_window=not background, welcome=welcome)
+
+
+def _sync_shortcuts() -> bool:
+    """Start the Start menu + Desktop shortcut sync; True on the first run (no marker yet),
+    decided before the sync so a slow or failing shortcut never loses the welcome. Never for
+    an overridden config (a .lnk cannot carry the env, and test trays must not touch the
+    real Start menu). On its own thread with its own COM apartment: a hang or failure never
+    stops the tray, and nothing COM runs on the Tk thread."""
+    if os.environ.get(ENV_CONFIG):
+        return False
+    first_run = not (log_dir() / shortcut.MARKER).exists()
+
+    def work() -> None:
+        ole32 = ctypes.windll.ole32
+        ole32.CoInitializeEx(None, COINIT_APARTMENTTHREADED)
+        try:
+            shortcut.sync_default(default_config_path().parent, log_dir(), __version__)
+        except Exception as exc:  # noqa: BLE001 - shortcuts are a convenience
+            log_exception(type(exc), exc.__traceback__)
+        finally:
+            ole32.CoUninitialize()
+
+    threading.Thread(target=work, daemon=True).start()
+    return first_run
+
+
+def _allowlist_empty(store: ConfigStore) -> bool:
+    try:
+        return not store.load()[0].chats
+    except Exception:  # noqa: BLE001 - an invalid config: the settings window says so
+        return False
 
 
 if __name__ == "__main__":

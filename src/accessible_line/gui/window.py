@@ -12,6 +12,7 @@ from tkinter import simpledialog, ttk
 
 from PIL import ImageTk
 
+from .. import __version__
 from ..config import ConfigStore, Settings
 from ..errors import LineError
 from . import changes, icon, model, rounded, theme
@@ -79,6 +80,8 @@ class SettingsWindow:
         titles.pack(side="left")
         ttk.Label(titles, text="accessible-LINE", style="Title.TLabel").pack(anchor="w")
         ttk.Label(titles, text=t("subtitle"), style="Subtitle.TLabel").pack(anchor="w")
+        ttk.Label(titles, text=t("version", v=__version__),
+                  style="Subtitle.TLabel").pack(anchor="w")  # fmt: skip
         self._build_size_picker(head)
 
         self.review = RoundCard(f, t("review_title"), review=True)
@@ -431,10 +434,13 @@ class SettingsWindow:
         color = {"error": theme.ERROR, "ok": theme.OK}.get(kind, theme.MUTED)
         self.status.configure(text=text, foreground=color)
 
-    def show(self) -> None:
+    def show(self, focus: bool = True) -> None:
+        """`focus=False` (the first-run welcome, at a moment the user did not choose): show it
+        without raising it or taking the keyboard focus."""
         self.top.deiconify()
-        self.top.lift()
-        self.top.focus_force()
+        if focus:
+            self.top.lift()
+            self.top.focus_force()
 
     def close(self) -> None:
         """Save an edit still waiting for its pause before the window goes away."""

@@ -12,6 +12,9 @@ EN: dict[str, str] = {
     "menu_open": "Open settings",
     "menu_review": "Check agent changes ({n})",
     "menu_quit": "Quit",
+    "menu_version": "Version {v}",
+    "version": "Version {v}",
+    "toast_welcome": "accessible-LINE is ready. Add the LINE chats your AI agent may read in the settings window. Reopen it any time from the Start menu or the desktop.",
     "toast_title": "accessible-LINE",
     "toast_body": "The AI agent changed {n} permission setting(s). Sending is paused until you "
     "check them: click the accessible-LINE tray icon.",
@@ -154,6 +157,9 @@ ZH: dict[str, str] = {
     "menu_open": "開啟設定",
     "menu_review": "查看 agent 變更 ({n})",
     "menu_quit": "結束",
+    "menu_version": "版本 {v}",
+    "version": "版本 {v}",
+    "toast_welcome": "accessible-LINE 已就緒。請在設定視窗加入 AI agent 可以讀取的 LINE 聊天。之後可隨時從開始功能表或桌面再開啟。",
     "toast_title": "accessible-LINE",
     "toast_body": "AI agent 變更了 {n} 項權限設定。在你確認前會暫停傳送訊息，"
     "請點 accessible-LINE 的 tray 圖示查看。",

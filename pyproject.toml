@@ -22,6 +22,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
+    "comtypes>=1.4,<2",  # used directly for shortcuts (also a uiautomation dependency)
     "mcp>=2.3,<3",
     "pillow>=11,<14",
     "pystray>=0.19.5,<0.20",

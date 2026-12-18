@@ -12,9 +12,10 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
 - [x] **Settings app**: select all in "Pick from LINE" (read only or read and send, group
   member counts) and an attention badge: the tray icon turns red with a large count (plan/011).
   Released in 2.1.0.
-- **App icon and shortcut**: a real app icon (.ico) and a Start menu / desktop shortcut that
-  can be pinned to the taskbar and opens the settings window, like a click on the tray icon
-  (today only `accessible-line-settings.exe` without an icon).
+- [x] **App icon and shortcut** (plan/012, unreleased): Start menu and Desktop shortcuts with
+  an app icon, made by the first tray the MCP server starts; a welcome for new users; the
+  version in the tray menu and settings window. Open: taskbar grouping of a pinned shortcut
+  (AppUserModelID, research/windows-shortcut.md) if the user wants it.
 - **Send stickers** (research spike first): the Stickers button is in the UIA tree; open the
   panel with a posted click and dump it. Worth building only if stickers can be told apart
   without pixels (names or stable structure).

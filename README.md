@@ -66,6 +66,17 @@ notification tells you how many changes wait for review (never the chat names). 
 start it yourself: `uv run accessible-line-settings` (or `uvx --from accessible-line-mcp
 accessible-line-settings`). Set `start_tray` off in the app if you do not want it.
 
+**Start menu and Desktop shortcut.** The first time the MCP server starts the tray, it adds an
+`accessible-LINE` shortcut to the Start menu and the Desktop, so you can open the settings
+again after quitting the tray (search "accessible-LINE" in Start). If no chat is allowed
+yet, the settings window also opens once (without taking the focus) with a short
+notification. Delete a shortcut you do not want: it is not created again. The tray shows its
+version in its menu and under the window title. With `uvx` the shortcut points into uv's
+cache: after `uv cache clean` it does nothing until the next agent session repairs it;
+`uv tool install accessible-line-mcp` gives a stable one. No shortcut is made when
+`ACCESSIBLE_LINE_CONFIG` is set (a shortcut cannot carry it). To remove everything, delete
+the two shortcuts and `%LOCALAPPDATA%\accessible-line`.
+
 - The app saves on top of exactly the file it showed you. If an agent changes `config.json`
   while the window is open, the window reloads and marks new review entries as new;
   *Approve all* asks you to confirm the full list it is about to approve.

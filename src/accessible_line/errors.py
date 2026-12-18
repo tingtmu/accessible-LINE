@@ -8,7 +8,8 @@ from __future__ import annotations
 
 MESSAGES: dict[str, str] = {
     "not_allowed": "This chat is not in the allowlist (or lacks this permission). "
-    "Ask the user to allow it via set_chat_permission or config.json.",
+    "Ask the user to allow it via set_chat_permission, config.json or the accessible-LINE "
+    "settings app (tray icon or Start menu).",
     "not_visible": "The chat is allowlisted but not visible in LINE's chat list or any "
     "open window. Scroll it into view, pop it out, or open it in LINE.",
     "ambiguous": "More than one LINE chat matches this name. Rename the chat or use a "
