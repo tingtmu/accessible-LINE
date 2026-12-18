@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-18
+
 ### Added
 - **Start menu and Desktop shortcut** (plan/012): the first tray the MCP server starts adds an
   `accessible-LINE` shortcut with an app icon (shipped in the package, so it also shows

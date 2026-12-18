@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: **2.1.0 released** (PyPI `accessible-line-mcp`). Read, send (also while LINE is in
+Status: **2.2.0 released** (PyPI `accessible-line-mcp`). Read, send (also while LINE is in
 the foreground, behind the input guard), scroll for older messages, settings tray app,
 auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
 
@@ -12,7 +12,7 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
 - [x] **Settings app**: select all in "Pick from LINE" (read only or read and send, group
   member counts) and an attention badge: the tray icon turns red with a large count (plan/011).
   Released in 2.1.0.
-- [x] **App icon and shortcut** (plan/012, unreleased): Start menu and Desktop shortcuts with
+- [x] **App icon and shortcut** (plan/012, released in 2.2.0): Start menu and Desktop shortcuts with
   an app icon, made by the first tray the MCP server starts; a welcome for new users; the
   version in the tray menu and settings window. Open: taskbar grouping of a pinned shortcut
   (AppUserModelID, research/windows-shortcut.md) if the user wants it.
