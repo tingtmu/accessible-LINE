@@ -33,6 +33,7 @@ from .window import SettingsWindow
 
 POLL_MS = 2000
 COINIT_APARTMENTTHREADED = 0x2
+LSFW_LOCK, LSFW_UNLOCK = 1, 2
 log = logging.getLogger("accessible_line.tray")
 
 
@@ -234,6 +235,26 @@ def tooltip(total: int) -> str:
     return f"{t('app_title')} - {t('tooltip_waiting', n=total)}" if total else t("app_title")
 
 
+def _hidden_root(keep_foreground: bool) -> tk.Tk:
+    """The withdrawn Tk root. A process started by the foreground app may take the
+    foreground, and Tk's first update makes its invisible root the foreground window. For a
+    tray the MCP server started (`keep_foreground`) that would send the user's typing
+    nowhere whenever an agent session starts, so LockSetForegroundWindow blocks it while
+    the root is set up (it fails harmlessly without a foreground right; while held it is
+    system-wide, see research/foreground.md). Probes showed it also leaves a user-started
+    tray's window behind, so a tray the user started (Start menu) skips it."""
+    user32 = ctypes.windll.user32
+    locked = keep_foreground and user32.LockSetForegroundWindow(LSFW_LOCK)
+    try:
+        root = tk.Tk()
+        root.withdraw()
+        root.update()
+    finally:
+        if locked:
+            user32.LockSetForegroundWindow(LSFW_UNLOCK)
+    return root
+
+
 def _dpi_aware() -> None:
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(2)  # per-monitor
@@ -257,8 +278,7 @@ def main() -> None:
     # use); one started from a shortcut never retargets them (plan/012).
     welcome = background and _sync_shortcuts() and _allowlist_empty(store)
     _dpi_aware()
-    root = tk.Tk()
-    root.withdraw()
+    root = _hidden_root(keep_foreground=background)
     theme.apply(root)
     TrayApp(root, store).run(open_window=not background, welcome=welcome)
 

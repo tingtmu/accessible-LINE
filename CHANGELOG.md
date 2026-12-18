@@ -14,6 +14,10 @@ All notable changes to this project are documented here. The format follows
   without a focus grab, and a welcome notification.
 - The version is shown in the tray menu and under the settings window title.
 
+### Fixed
+- A tray started by the MCP server no longer makes its invisible window the foreground
+  window (the user's typing went nowhere whenever an agent session started).
+
 ### Changed
 - The `not_allowed` error now points to the settings app (tray icon or Start menu).
 - `comtypes` is a declared dependency (it was already installed through `uiautomation`).

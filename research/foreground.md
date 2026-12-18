@@ -59,6 +59,24 @@ SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE)`. Safe only once LINE is no longer act
   secondary: it returns 0 on failure), and abort if `dwTime` changes during the send. Cleanup
   of our own text still runs after an abort.
 
+## The tray's own Tk root (probed 2026-12-18)
+- A tray the MCP server starts inherits the right to take the foreground (it descends from
+  the agent app the user is typing in). Tk's first `update()` then made the withdrawn,
+  invisible root (`TkTopLevel`) the foreground window: the user's keys went nowhere at every
+  agent session start.
+- Fix (`gui/tray._hidden_root`): for a `--background` tray only, `Tk()` + `withdraw()` +
+  `update()` run between [LockSetForegroundWindow] `LSFW_LOCK` and `LSFW_UNLOCK`. Probed:
+  foreground unchanged; the first-run welcome window (`show(focus=False)`) appears without
+  taking it either.
+- The lock is system-wide while held (a few hundred ms): any process's
+  `SetForegroundWindow`, including a concurrent `hand_back_focus`, fails then (low odds;
+  the docs say Alt or a click also releases it). It fails harmlessly without a foreground
+  right.
+- Observed, not documented: with the lock applied, a user-started tray's settings window
+  also stayed behind, as if the right was used up. So a tray the user starts (Start menu)
+  skips the lock; there the root briefly takes the foreground and the settings window
+  follows, as before.
+
 [SetForegroundWindow]: https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setforegroundwindow
 [AllowSetForegroundWindow]: https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-allowsetforegroundwindow
 [LockSetForegroundWindow]: https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-locksetforegroundwindow

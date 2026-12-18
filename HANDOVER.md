@@ -13,23 +13,19 @@ and keep it under 100 lines.
   shortcuts.json` marker + `app.ico`). Deleted links stay deleted; an older version never
   retargets a newer live one. New users (no marker, empty allowlist) get the settings window
   once without focus + a welcome toast. Version in the tray menu and under the window title.
-  `comtypes` is now a declared dependency. Research: `research/windows-shortcut.md`.
+  `comtypes` is now a declared dependency. A `--background` tray creates its Tk root under
+  `LockSetForegroundWindow` so it never takes the foreground (research/foreground.md). Research: `research/windows-shortcut.md`.
 - `GLOSSARY.md` is the shared vocabulary. Use its terms.
 - Competitive note: favour MCP-only features (Windows, fully background, per-chat
   allowlist, review gate, any MCP client).
 
 ## Next
-1. **Bug (pre-existing, found by the verifier):** at every tray start Tk's withdrawn,
-   invisible root window (`tk.Tk()` + `withdraw()` in `tray.main`) becomes the foreground
-   window, so the user's keyboard focus moves to an invisible window whenever an agent
-   session starts. Fix so a `--background` tray never takes the foreground; verify with
-   `GetForegroundWindow` before/after (harness idea in `.tmp/v012/step4h.py`).
-2. User check of plan/012 on the real machine: first run creates both shortcuts (search
+1. User check of plan/012 on the real machine: first run creates both shortcuts (search
    "accessible-LINE" in Start), pinning works. Not verified: the version label text
    (Tk labels have no UIA text) and the welcome toast. Optional later: AppUserModelID so a
    pinned shortcut groups with the window (snippet in research/windows-shortcut.md).
-3. Release 2.2.0 when the above is done (CHANGELOG [Unreleased] is filled).
-4. ROADMAP "Next (2.x)": send stickers (research spike), structured MCP output,
+2. Release 2.2.0 when the above is done (CHANGELOG [Unreleased] is filled).
+3. ROADMAP "Next (2.x)": send stickers (research spike), structured MCP output,
    README.zh-TW, audit rotation, pyright + coverage in CI. Opus nits: winmutex/single_instance
    duplicate `_k32`; a test that the LINE mutex is released by the worker thread after a
    timeout.
