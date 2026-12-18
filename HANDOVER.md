@@ -5,18 +5,15 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-18)
-- **2.3.0 is released** (PyPI, tag `v2.3.0`): structured MCP output (plan/013, `results.py`).
-- **Unreleased on main (`83d499b`, not pushed): update from the tray (plan/014).**
-  `gui/updater.py`: daily PyPI check (opt-out in `update.json` next to `config.json`),
-  "Update to X.Y.Z" in the tray menu and settings window. Only uvx updates in one click
-  (`uv --no-config --cache-dir <our cache> tool run --refresh-package ... python -c <probe>`,
-  then `spawn_tray(exe=new pythonw, "--updated")`; the old tray quits once
+- **2.4.0 is released** (PyPI, tag `v2.4.0`, GitHub Release): update from the tray
+  (plan/014). `gui/updater.py`: daily PyPI check (opt-out in `update.json` next to
+  `config.json`), "Update to X.Y.Z" in the tray menu and settings window. Only uvx updates in
+  one click (`uv --no-config --cache-dir <our cache> tool run --refresh-package ... python -c
+  <probe>`, then `spawn_tray(exe=new pythonw, "--updated")`; the old tray quits once
   `single_instance.running(new version)`). uv tool / dev / pip: the dialog shows the command.
-  uv = only `<known-folder profile>\.local\bin\uv.exe`. Verified: 429 tests, live mechanics
-  in scratch dirs, screenshots; Opus plan + diff reviews folded in (plan/014 bottom).
-  **Not yet verified: the click-through in a real uvx tray** (needs a published version
-  newer than the installed one: test after the next release, or fake `__version__` in a
-  scratch uvx env).
+  uv = only `<known-folder profile>\.local\bin\uv.exe`. Earlier: 2.3.0 structured output.
+  **Not yet verified: the click-through in a real uvx tray** (needs a release newer than the
+  installed one: a 2.3.0 uvx tray has no updater, so test from a 2.4.0 tray at 2.4.1+).
 - New rule (AGENTS.md): config.json must stay readable by the last release
   (`tests/fixtures/settings_keys_released.json`); a new `Settings` field ships read-tolerant
   one release first.
@@ -26,7 +23,7 @@ and keep it under 100 lines.
 - `GLOSSARY.md` is the shared vocabulary. Competitive note: favour MCP-only features.
 
 ## Next
-1. Push + release 2.4.0 (CHANGELOG has the entry), then the real uvx click-through test.
+1. At the next release: the real uvx click-through test from a 2.4.0 tray.
 2. Pre-existing bug: a `send` entry with a bad `ts` in audit.jsonl makes `get_status` fail
    (`audit.send_times` / `sends_within`); skip bad entries like `last_config_change`.
 3. Stickers: one last probe (select a pack tab, dump: are sticker cells named?) or park it.
