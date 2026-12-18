@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Update from the tray** (plan/014): a daily PyPI check at tray start (opt-out in the
+  settings window, stored in `update.json` next to `config.json`) and *Update to X.Y.Z…* in
+  the tray menu and the settings window. `uvx` installs update in one click and the tray
+  restarts as the new version; other installs show the command to run.
+
 ## [2.3.0] - 2026-12-18
 
 ### Added

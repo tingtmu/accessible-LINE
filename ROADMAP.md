@@ -16,9 +16,11 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
   an app icon, made by the first tray the MCP server starts; a welcome for new users; the
   version in the tray menu and settings window. Open: taskbar grouping of a pinned shortcut
   (AppUserModelID, research/windows-shortcut.md) if the user wants it.
-- **Send stickers** (research spike first): the Stickers button is in the UIA tree; open the
-  panel with a posted click and dump it. Worth building only if stickers can be told apart
-  without pixels (names or stable structure).
+- **Send stickers** (spike done, research/stickers.md): the panel is a separate
+  `StickerWindow` that takes the foreground, and owned-pack tabs are unnamed. Gate not met.
+  One probe left (select a pack: do sticker cells carry names?); park it if not.
+- [x] **Update from the tray** (plan/014): daily PyPI check, one-click update for uvx,
+  the command to run for other installs.
 - [x] **Structured MCP output** (plan/013): typed result models, so every tool publishes an
   `outputSchema` and returns `structuredContent`.
 - **Docs**: `README.zh-TW.md`; verify Codex and at least one more agent.

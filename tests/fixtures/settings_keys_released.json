@@ -1,0 +1,31 @@
+{
+ "release": "2.3.0",
+ "keys": [
+  "agent_changes_to_review",
+  "approve_scheduled",
+  "auto_popout",
+  "chats",
+  "dry_run_default",
+  "font_size",
+  "hand_back_focus",
+  "max_length",
+  "message_prefix",
+  "rate_limit",
+  "read_opens_chat",
+  "send_enabled",
+  "start_tray",
+  "switch_main_chat"
+ ],
+ "nested": {
+  "rate_limit": [
+   "min_interval_sec",
+   "per_hour"
+  ],
+  "chats": [
+   "group",
+   "name",
+   "read",
+   "send"
+  ]
+ }
+}

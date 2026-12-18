@@ -107,7 +107,7 @@ def test_spawn_tray_flags(monkeypatch, tmp_path: Path) -> None:
         return object()
 
     monkeypatch.setattr(launch.subprocess, "Popen", fake_popen)
-    monkeypatch.setattr(launch, "tray_argv", lambda: [sys.executable, "-I"])
+    monkeypatch.setattr(launch, "tray_argv", lambda exe=None: [str(exe or sys.executable), "-I"])
     assert launch.spawn_tray(tmp_path / "cfg")
     assert len(calls) == 2
     for kw in calls:
@@ -188,3 +188,30 @@ def test_reset_over_a_changed_file_is_refused(store: ConfigStore) -> None:
 
 def test_hand_back_focus_is_on_by_default() -> None:
     assert Settings().hand_back_focus is True
+
+
+def test_spawn_tray_other_env_and_args(monkeypatch, tmp_path: Path) -> None:
+    """An update starts the new version's own pythonw, isolated, with --updated."""
+    seen: list[list[str]] = []
+    exe = tmp_path / "new" / "pythonw.exe"
+    exe.parent.mkdir()
+    exe.write_bytes(b"")
+    monkeypatch.setattr(launch.subprocess, "Popen", lambda argv, **kw: seen.append(argv))
+    assert launch.spawn_tray(tmp_path / "cfg", exe, ("--updated",))
+    assert seen[0] == [str(exe), "-I", "-m", "accessible_line.gui.tray", "--background",
+                       "--updated"]  # fmt: skip
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="named mutexes")
+def test_running_sees_only_that_versions_tray(tmp_path: Path) -> None:
+    from accessible_line import __version__
+    from accessible_line.gui import single_instance
+
+    cfg = tmp_path / "config.json"
+    assert not single_instance.running(cfg, __version__)
+    handle = single_instance.acquire(cfg)
+    try:
+        assert single_instance.running(cfg, __version__)
+        assert not single_instance.running(cfg, "0.0.1")
+    finally:
+        single_instance._k32().CloseHandle(handle)

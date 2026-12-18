@@ -14,6 +14,7 @@ import os
 import queue
 import sys
 import threading
+import time
 import tkinter as tk
 import traceback
 from logging.handlers import RotatingFileHandler
@@ -25,13 +26,15 @@ import pystray
 from .. import __version__, schedule
 from ..audit import AuditLog
 from ..config import ENV_CONFIG, ConfigStore, default_config_path
-from . import icon, model, shortcut, single_instance, theme
+from . import icon, launch, model, shortcut, single_instance, theme, updater
+from .dialogs import ask_choice, ask_yes_no
 from .scheduled_window import ScheduledWindow
 from .scheduler import Scheduler
 from .strings import t
 from .window import SettingsWindow
 
 POLL_MS = 2000
+NEW_TRAY_WAIT_S = 120  # then a toast; the old tray still quits once the new one runs
 COINIT_APARTMENTTHREADED = 0x2
 LSFW_LOCK, LSFW_UNLOCK = 1, 2
 log = logging.getLogger("accessible_line.tray")
@@ -59,9 +62,17 @@ def log_exception(exc_type: type[BaseException], tb: object) -> None:
 
 
 class TrayApp:
-    def __init__(self, root: tk.Tk, store: ConfigStore) -> None:
+    def __init__(self, root: tk.Tk, store: ConfigStore, updated: bool = False) -> None:
         self.root = root
         self.store = store
+        # Update checks (plan/014): never for an overridden config (tests, smoke, CI).
+        self.check_updates = not os.environ.get(ENV_CONFIG)
+        self.config_dir = store.path.parent
+        self.latest: str | None = None  # a newer version on PyPI (Tk thread only)
+        self._found: str | None = None  # handed over by the check thread
+        self.updating = False
+        self._offering = False  # a dialog of offer_update is open
+        self.updated = updated  # restarted by an update: one toast once the icon shows
         self.commands: queue.Queue[str] = queue.Queue()
         self.window: SettingsWindow | None = None
         self.count = 0
@@ -101,6 +112,11 @@ class TrayApp:
                     default=lambda _item: opens_scheduled(self.pending),
                 ),
                 pystray.Menu.SEPARATOR,
+                pystray.MenuItem(
+                    lambda _item: t("menu_update", v=self.latest),
+                    lambda: self.commands.put("update"),
+                    visible=lambda _item: self.latest is not None and not self.updating,
+                ),
                 # About: this tray's own version (two versions can run side by side).
                 pystray.MenuItem(t("menu_version", v=__version__), None, enabled=False),
                 pystray.MenuItem(t("menu_quit"), lambda: self.commands.put("quit")),
@@ -114,8 +130,12 @@ class TrayApp:
         threading.Thread(target=self._wait_open, args=(event,), daemon=True).start()
         self.root.after(100, self._drain)
         self.root.after(0, self._poll)
+        if self.check_updates:
+            threading.Thread(target=self._check_update, daemon=True).start()
         if open_window:
             self.commands.put("open")
+        elif self.updated:
+            self.commands.put("welcome")  # the window the update was started from, unfocused
         elif welcome:
             # A new user (plan/012): show the settings without raising or focusing it, at a
             # moment the user did not choose; the toast follows once the icon is visible.
@@ -141,6 +161,18 @@ class TrayApp:
                 self.open_window(focus=False)
             elif cmd == "scheduled":
                 self.open_scheduled()
+            elif cmd == "update":
+                self.offer_update()
+            elif cmd == "update_known":
+                if updater.load_state(self.config_dir).check:  # not unticked meanwhile
+                    self.latest = self._found
+                self._show_update()
+            elif cmd == "update_stalled":
+                self.icon.notify(t("toast_update_stalled"), t("toast_title"))
+            elif cmd == "update_failed":
+                self.updating = False
+                self._show_update()
+                self.icon.notify(t("toast_update_failed"), t("toast_title"))
             elif cmd == "quit":
                 self.root.quit()
                 return
@@ -154,6 +186,9 @@ class TrayApp:
         if self.welcome:
             self.welcome = False
             self.icon.notify(t("toast_welcome"), t("toast_title"))
+        if self.updated:
+            self.updated = False
+            self.icon.notify(t("toast_updated", v=__version__), t("toast_title"))
         self._poll_schedule()
         digest = model.file_digest(self.store.path)
         if digest != self.digest:
@@ -201,9 +236,15 @@ class TrayApp:
 
     def open_window(self, focus: bool = True) -> None:
         if self.window is None or not self.window.alive():
+            check = None
+            if self.check_updates:
+                check = (updater.load_state(self.config_dir).check, self._set_check)
             self.window = SettingsWindow(self.root, self.store, on_saved=self._after_save,
-                                         on_scheduled=self.open_scheduled)  # fmt: skip
+                                         on_scheduled=self.open_scheduled,
+                                         on_update=lambda: self.commands.put("update"),
+                                         update_check=check)  # fmt: skip
             self.window.set_pending(self.pending)
+            self.window.set_update(self.latest, self.updating)
         self.window.show(focus)
 
     def open_scheduled(self) -> None:
@@ -213,6 +254,78 @@ class TrayApp:
                 on_change=self._after_schedule_change,
             )  # fmt: skip
         self.sched_window.show()
+
+    # -- updates (plan/014) ---------------------------------------------------------------
+    def _check_update(self) -> None:
+        """Worker thread: at most one PyPI request a day (updater.check decides)."""
+        found = updater.check(self.config_dir)
+        if found is not None:
+            self._found = found
+            self.commands.put("update_known")
+
+    def _show_update(self) -> None:
+        self.icon.update_menu()
+        if self.window is not None and self.window.alive():
+            self.window.set_update(self.latest, self.updating)
+
+    def _set_check(self, on: bool) -> None:
+        state = updater.load_state(self.config_dir).model_copy(update={"check": on})
+        try:
+            updater.save_state(self.config_dir, state)
+        except OSError as exc:
+            log_exception(type(exc), exc.__traceback__)
+        if not on:
+            self.latest = None
+            self._show_update()
+
+    def offer_update(self) -> None:
+        """Ask, then update in the background (uvx), or show the command to run."""
+        latest = self.latest
+        if latest is None or self.updating or self._offering:
+            return
+        self._offering = True  # the dialogs run a nested event loop: no second dialog
+        try:
+            self._offer(latest)
+        finally:
+            self._offering = False
+
+    def _offer(self, latest: str) -> None:
+        self.open_window()
+        parent = self.window.top  # type: ignore[union-attr]
+        mode = updater.install_mode()
+        uv = updater.find_uv() if mode is updater.Mode.UVX else None
+        cache = updater.cache_root()
+        if uv is None or cache is None:
+            cmd = updater.manual_command(mode, latest)
+            text = (t("update_manual", v=latest, cmd=cmd) if cmd
+                    else t("update_uvx_restart", v=latest))  # fmt: skip
+            ask_choice(parent, t("update_title"), text, [], t("update_close"))
+            return
+        text = t("update_confirm", old=__version__, v=latest, uv=uv)
+        if not ask_yes_no(parent, t("update_title"), text, t("update_yes"), t("update_no")):
+            return
+        self.updating = True
+        self._show_update()
+        threading.Thread(target=self._run_update, args=(uv, latest, cache), daemon=True).start()
+
+    def _run_update(self, uv: Path, version: str, cache: Path) -> None:
+        """Worker thread: build the new environment, start its tray, and quit once that tray
+        runs. A failure before the new tray starts leaves this one running, unchanged."""
+        built = updater.build_uvx_env(uv, version, self.config_dir, cache)
+        if built is None or not launch.spawn_tray(self.config_dir, built.pythonw,
+                                                  ("--updated",)):  # fmt: skip
+            self.commands.put("update_failed")
+            return
+        started = time.monotonic()
+        stalled = False
+        while not single_instance.running(self.store.path, built.version):
+            if not stalled and time.monotonic() - started > NEW_TRAY_WAIT_S:
+                stalled = True  # keep waiting: a first start of a new env can be slow
+                log.warning("update: the new tray has not started yet")
+                self.commands.put("update_stalled")
+            time.sleep(1)
+        log.info("updated to %s", built.version)
+        self.commands.put("quit")
 
     def _after_schedule_change(self) -> None:
         self.sched_digest = "unset"  # re-read on the next poll (count, menu)
@@ -280,7 +393,8 @@ def main() -> None:
     _dpi_aware()
     root = _hidden_root(keep_foreground=background)
     theme.apply(root)
-    TrayApp(root, store).run(open_window=not background, welcome=welcome)
+    updated = "--updated" in sys.argv
+    TrayApp(root, store, updated=updated).run(open_window=not background, welcome=welcome)
 
 
 def _sync_shortcuts() -> bool:

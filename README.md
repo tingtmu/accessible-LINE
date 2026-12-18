@@ -84,8 +84,21 @@ the two shortcuts and `%LOCALAPPDATA%\accessible-line`.
 - The app saves on top of exactly the file it showed you. If an agent changes `config.json`
   while the window is open, the window reloads and marks new review entries as new;
   *Approve all* asks you to confirm the full list it is about to approve.
-- **Upgrading:** quit the tray (right-click > *結束* / *Quit*) and restart your agents. A
-  1.0.x server cannot read a 1.1 `config.json` (new keys) and reports `config_invalid`.
+- **Updates:** once a day, when it starts, the tray asks PyPI for the newest version (one
+  HTTPS request; nothing about you or your chats is sent). Turn it off with *Check for updates
+  once a day* in the settings window. When a newer version exists, the tray menu and the
+  settings window offer *Update to X.Y.Z…*. With `uvx`, a click has uv build the new version
+  in a new folder (the one in use is not touched) and restarts the tray as the new version;
+  your agents keep the old version until you restart them. Other installs (`uv tool install`,
+  a clone, pip) show the command to run after closing your agents and quitting the tray: an
+  in-place upgrade while they run can break the install on Windows. A pinned client command
+  such as `uvx accessible-line-mcp@2.2.0` stays on that version (and each agent start then
+  brings back that version's tray): drop the pin to follow updates. The one-click update
+  needs uv's standalone install (`%USERPROFILE%\.local\bin\uv.exe`); otherwise the tray
+  tells you what to do.
+- **Upgrading by hand:** quit the tray (right-click > *結束* / *Quit*), update, and restart
+  your agents. A 1.0.x server cannot read a 1.1 `config.json` (new keys) and reports
+  `config_invalid`.
 
 ## Sending
 A message you send is **real**: everyone in the chat sees it. Sending is off by default.

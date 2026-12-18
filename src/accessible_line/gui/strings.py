@@ -150,6 +150,26 @@ EN: dict[str, str] = {
     "chg_min_interval": "The AI agent shortened the wait between two messages",
     "chg_min_interval_values": "The AI agent shortened the wait between two messages "
     "(was {was}, now {now} seconds)",
+    "menu_update": "Update to {v}\u2026",
+    "update_available": "Version {v} is available.",
+    "update_button": "Update\u2026",
+    "updating": "Updating\u2026",
+    "update_check": "Check for updates once a day",
+    "update_title": "Update accessible-LINE",
+    "update_confirm": "Update accessible-LINE from {old} to {v}?\n\nuv ({uv}) downloads the new "
+    "version from PyPI into a new folder; the one in use is not changed. The settings app then "
+    "restarts as {v}.\n\nYour AI agents keep using {old} until you restart them.",
+    "update_yes": "Update",
+    "update_no": "Not now",
+    "update_manual": "Version {v} is available.\n\nThis copy cannot update itself safely. Close "
+    "your AI agents and this app (Quit), then run:\n\n{cmd}",
+    "update_uvx_restart": "Version {v} is available.\n\nuv was not found, so this app cannot "
+    "update itself. Restart your AI agents: uvx then starts the newest version.",
+    "update_close": "Close",
+    "toast_updated": "accessible-LINE was updated to {v}. Restart your AI agents to use it.",
+    "toast_update_failed": "The update did not work. Nothing was changed; details are in tray.log.",
+    "toast_update_stalled": "The new version has not started yet. This app quits once it "
+    "runs; details are in tray.log.",
 }
 
 ZH: dict[str, str] = {
@@ -280,6 +300,25 @@ ZH: dict[str, str] = {
     "chg_per_hour_values": "AI agent 調高了每小時可傳送的訊息上限（{was} → {now} 則）",
     "chg_min_interval": "AI agent 縮短了兩則訊息之間的等待時間",
     "chg_min_interval_values": "AI agent 縮短了兩則訊息之間的等待時間（{was} → {now} 秒）",
+    "menu_update": "更新到 {v}\u2026",
+    "update_available": "有新版本 {v}。",
+    "update_button": "更新\u2026",
+    "updating": "更新中\u2026",
+    "update_check": "每天檢查一次更新",
+    "update_title": "更新 accessible-LINE",
+    "update_confirm": "要把 accessible-LINE 從 {old} 更新到 {v} 嗎？\n\nuv（{uv}）會從 PyPI "
+    "下載新版到新的資料夾，正在使用的版本不會被改動。接著設定 app 會以 {v} 重新啟動。\n\n"
+    "你的 AI agent 在重新啟動前會繼續使用 {old}。",
+    "update_yes": "更新",
+    "update_no": "先不要",
+    "update_manual": "有新版本 {v}。\n\n這個安裝方式無法安全地自動更新。請先關閉你的 AI agent "
+    "和這個 app（結束），再執行：\n\n{cmd}",
+    "update_uvx_restart": "有新版本 {v}。\n\n找不到 uv，所以這個 app 無法自動更新。請重新啟動"
+    "你的 AI agent：uvx 會啟動最新版本。",
+    "update_close": "關閉",
+    "toast_updated": "accessible-LINE 已更新到 {v}。請重新啟動你的 AI agent 以使用新版。",
+    "toast_update_failed": "更新沒有成功，沒有任何東西被改動；詳細資訊在 tray.log。",
+    "toast_update_stalled": "新版本還沒有啟動。它一啟動，這個 app 就會結束；詳細資訊在 tray.log。",
 }
 
 

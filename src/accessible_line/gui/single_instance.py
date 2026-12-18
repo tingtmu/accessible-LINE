@@ -18,11 +18,12 @@ ERROR_ALREADY_EXISTS = 183
 WAIT_OBJECT_0 = 0
 INFINITE = 0xFFFFFFFF
 EVENT_MODIFY_STATE = 0x0002
+SYNCHRONIZE = 0x00100000
 
 
-def mutex_name(config_path: Path, kind: str = "tray") -> str:
+def mutex_name(config_path: Path, kind: str = "tray", version: str = __version__) -> str:
     key = hashlib.sha256(str(config_path.resolve()).lower().encode()).hexdigest()[:12]
-    return f"Local\\accessible-line-{kind}-{__version__}-{key}"
+    return f"Local\\accessible-line-{kind}-{version}-{key}"
 
 
 def _k32() -> ctypes.WinDLL:
@@ -33,6 +34,8 @@ def _k32() -> ctypes.WinDLL:
     k32.CreateEventW.restype = wintypes.HANDLE
     k32.OpenEventW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
     k32.OpenEventW.restype = wintypes.HANDLE
+    k32.OpenMutexW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+    k32.OpenMutexW.restype = wintypes.HANDLE
     k32.SetEvent.argtypes = [wintypes.HANDLE]
     k32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
     k32.WaitForSingleObject.restype = wintypes.DWORD
@@ -75,3 +78,13 @@ def signal_open(config_path: Path) -> bool:
         return bool(k32.SetEvent(handle))
     finally:
         k32.CloseHandle(handle)
+
+
+def running(config_path: Path, version: str) -> bool:
+    """True if a tray of `version` for this config file runs (its mutex exists)."""
+    k32 = _k32()
+    handle = k32.OpenMutexW(SYNCHRONIZE, False, mutex_name(config_path, version=version))
+    if not handle:
+        return False
+    k32.CloseHandle(handle)
+    return True

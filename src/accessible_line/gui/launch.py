@@ -23,16 +23,17 @@ CREATE_NEW_PROCESS_GROUP = 0x00000200
 CREATE_BREAKAWAY_FROM_JOB = 0x01000000
 
 
-def tray_argv() -> list[str]:
-    exe = Path(sys.executable).with_name("pythonw.exe")
+def tray_argv(exe: Path | None = None) -> list[str]:
+    """`exe`: another environment's pythonw.exe (a tray restarting as a new version)."""
+    exe = exe or Path(sys.executable).with_name("pythonw.exe")
     return [str(exe), "-I", "-m", "accessible_line.gui.tray", "--background"]
 
 
-def spawn_tray(config_dir: Path) -> bool:
+def spawn_tray(config_dir: Path, exe: Path | None = None, extra: tuple[str, ...] = ()) -> bool:
     """Start the tray detached; never wait on it. False (logged) if it could not start."""
     if os.name != "nt":
         return False
-    argv = tray_argv()
+    argv = tray_argv(exe) + list(extra)
     if not Path(argv[0]).is_file():
         log.warning("tray not started: pythonw.exe not found")
         return False

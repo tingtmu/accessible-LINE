@@ -95,6 +95,8 @@ def apply(root: tk.Misc, level: str = DEFAULT_SIZE) -> None:
     s.configure("Review.TLabel", background=ORANGE_SOFT)
     s.configure("TCheckbutton", background=CARD, foreground=TEXT)
     s.map("TCheckbutton", background=[("active", CARD)])
+    s.configure("Header.TCheckbutton", background=CREAM)
+    s.map("Header.TCheckbutton", background=[("active", CREAM)])
     s.configure("TEntry", fieldbackground=CARD, bordercolor=BORDER, lightcolor=BORDER,
                 darkcolor=BORDER)  # fmt: skip
     s.map("TEntry", bordercolor=[("focus", BLUE)], lightcolor=[("focus", BLUE)])

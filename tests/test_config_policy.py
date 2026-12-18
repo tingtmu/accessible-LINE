@@ -88,3 +88,22 @@ def test_mention_check_runs_on_the_prefixed_text():
     assert e.value.code == "mention_text"
     policy.require_no_mention(final, group=False)  # 1:1 chats have no mention list
     policy.require_no_mention(policy.final_text(Settings(message_prefix="[bot]"), "@x"), True)
+
+
+def test_config_stays_readable_by_the_last_release() -> None:
+    """Mixed versions (plan/014): after an update, servers of the last release keep running
+    on the same config.json, and their Settings forbid unknown keys. Everything this version
+    writes must be a key the last release reads. A new field needs one release that only
+    reads it (tolerantly) first; then update this fixture."""
+    import json
+    from pathlib import Path
+
+    from accessible_line.config import ChatRule, Settings
+
+    released = json.loads(
+        (Path(__file__).parent / "fixtures" / "settings_keys_released.json").read_text()
+    )
+    written = Settings(chats=[ChatRule(name="x")]).model_dump()
+    assert set(written) <= set(released["keys"])
+    assert set(written["rate_limit"]) <= set(released["nested"]["rate_limit"])
+    assert set(written["chats"][0]) <= set(released["nested"]["chats"])

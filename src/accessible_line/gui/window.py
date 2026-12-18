@@ -44,10 +44,14 @@ class SettingsWindow:
         store: ConfigStore,
         on_saved: Callable[[], None],
         on_scheduled: Callable[[], None] | None = None,
+        on_update: Callable[[], None] | None = None,
+        update_check: tuple[bool, Callable[[bool], None]] | None = None,
     ) -> None:
         self.store = store
         self.on_saved = on_saved
         self.on_scheduled = on_scheduled
+        self.on_update = on_update
+        self.update_check = update_check  # (checked, on_toggle); None: no update checks
         self.snapshot: model.Snapshot | None = None
         self.seen_review: set[str] | None = None  # None until the first load
         self._loading = False
@@ -80,8 +84,23 @@ class SettingsWindow:
         titles.pack(side="left")
         ttk.Label(titles, text="accessible-LINE", style="Title.TLabel").pack(anchor="w")
         ttk.Label(titles, text=t("subtitle"), style="Subtitle.TLabel").pack(anchor="w")
-        ttk.Label(titles, text=t("version", v=__version__),
-                  style="Subtitle.TLabel").pack(anchor="w")  # fmt: skip
+        ver = ttk.Frame(titles)
+        ver.pack(anchor="w")
+        ttk.Label(ver, text=t("version", v=__version__),
+                  style="Subtitle.TLabel").pack(side="left")  # fmt: skip
+        # The update line: shown by set_update when a newer version is known (plan/014).
+        self.update_label = ttk.Label(ver, style="Subtitle.TLabel")
+        self.update_btn: RoundButton | None = None
+        if self.on_update is not None:
+            self.update_btn = RoundButton(
+                ver, t("update_button"), self.on_update, "accent", theme.CREAM
+            )
+        if self.update_check is not None:
+            checked, on_toggle = self.update_check
+            self.check_var = tk.BooleanVar(value=checked)  # update.json, not config.json
+            ttk.Checkbutton(titles, text=t("update_check"), variable=self.check_var,
+                            style="Header.TCheckbutton",
+                            command=lambda: on_toggle(self.check_var.get())).pack(anchor="w")  # fmt: skip
         self._build_size_picker(head)
 
         self.review = RoundCard(f, t("review_title"), review=True)
@@ -403,6 +422,21 @@ class SettingsWindow:
             self.sched_btn.set_text(t("sched_open_pending", n=n), "alert")
         else:
             self.sched_btn.set_text(t("sched_open"), "soft")
+
+    def set_update(self, latest: str | None, updating: bool = False) -> None:
+        """Show a newer version and the Update button; "Updating…" while it runs."""
+        if not self.alive():
+            return
+        self.update_label.pack_forget()
+        if self.update_btn is not None:
+            self.update_btn.pack_forget()
+        if latest is None:
+            return
+        text = t("updating") if updating else t("update_available", v=latest)
+        self.update_label.configure(text=text)
+        self.update_label.pack(side="left", padx=(12, 6))
+        if self.update_btn is not None and not updating:
+            self.update_btn.pack(side="left")
 
     def _add_rows(self, chats: list[dict], send: bool = False) -> None:
         names = self._names()
