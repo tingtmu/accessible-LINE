@@ -9,6 +9,9 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
 - **Scheduled messages**: the user asks for a message to be sent at a later time.
   Planned and reviewed in `plan/010-scheduled-messages.md` (tray-hosted Scheduler,
   approval by default, per-message send window).
+- **Settings app: select all in "Pick from LINE"**: import every listed chat in one action.
+- **Settings app: pending-approval badge**: show a red dot at the top right (tray icon /
+  settings window) while Scheduled messages wait for the user's approval.
 - **Send stickers** (research spike first): the Stickers button is in the UIA tree; open the
   panel with a posted click and dump it. Worth building only if stickers can be told apart
   without pixels (names or stable structure).

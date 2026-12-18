@@ -123,7 +123,10 @@ calls `schedule_message`; the **tray app** sends it at that time, so it must be 
 - The text is kept in `%LOCALAPPDATA%\accessible-line\scheduled.json` (not roaming) only
   until the message is finished; finished entries disappear after a day. The audit log never
   holds the text.
-- Not verified yet: sending while Windows is locked.
+- **Locked screen:** a message due while Windows is locked is sent normally (verified live).
+- **Sleep:** nothing is sent while the PC sleeps. If it wakes after the window has passed,
+  the message is marked *missed* and is not sent; use a longer `window_minutes` if you
+  expect that.
 - After upgrading, restart your agents too: an MCP server from before scheduled messages does
   not take the lock that keeps it from typing into LINE while the tray sends.
 

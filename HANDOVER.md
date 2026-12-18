@@ -18,10 +18,11 @@ and keep it under 100 lines.
     `approve_scheduled` (default on) with a *Scheduled messages* window; session-wide LINE
     mutex (`winmutex.py`) for send/read across processes; rate limit now counts a send only
     once typing starts.
-- Verified: 316 unit tests, ruff, privacy check; live Scheduler E2E to Keep Memo (sent on
-  time, foreground unchanged, no text in audit). **Not verified:** the tray's *Scheduled
-  messages* window and approve flow in the real tray; sending while the session is locked;
-  the Restore defaults button in the real tray.
+- Verified: 316 unit tests, ruff, privacy check; live Scheduler E2E to Keep Memo; real-tray
+  test (2026-12-17/18): approve -> sent on time, tray cancel, agent cancel, send while the
+  screen is locked (all OK). PC sleep past the window -> `missed`, as designed (README).
+  Restore defaults in the real tray: OK (send_enabled, auto_popout, switch_main_chat off;
+  hand_back_focus on; chat list kept).
 - Competitive note: OpenAI "Skydive" (2026-12-14) is Mac-only, foreground; OpenAI computer use
   on Windows is foreground-only. Our edge: Windows, fully background, per-chat allowlist,
   review gate, any MCP client. Favour MCP-only features.
@@ -35,22 +36,10 @@ and keep it under 100 lines.
   reload, the status says "restored" instead of "reloaded" (approval safety unaffected).
 
 ## Next
-1. **Real-tray test of scheduled messages** (user + agent):
-   - Quit the user's tray (right-click > Quit) and restart the agent client, so both run the
-     new code (the old `line` server does not take the LINE mutex).
-   - Settings window: the *AI agent 排程的訊息需要我核准* checkbox (on) and the
-     *排程訊息…* button.
-   - Agent: `get_status` (local_time), then `schedule_message("Keep Memo", ..., send_at=now+3
-     min)` → `pending_approval`; expect a toast (count only) and the tray menu count.
-   - *排程訊息* window: text shown with the prefix; *核准* → `scheduled`; it sends on time with
-     Keep Memo popped out and the user idle; the card turns *已送出*.
-   - Second one: *取消這則訊息* → `cancelled`; a third cancelled by the agent
-     (`cancel_scheduled_message`).
-   - Optional: Restore defaults (still unverified from plan/009).
-2. Live check: a scheduled send while Windows is locked (Win+L before the time); record the
-   outcome (sent / retries / missed) in README "Scheduled messages".
-3. Release 2.1.0 (docs/RELEASING.md): scheduled messages are the user-visible feature.
-4. Later 2.x: structured MCP output, README.zh-TW, audit rotation, pyright and coverage.
+1. Release 2.1.0 (docs/RELEASING.md): scheduled messages are the user-visible feature.
+2. ROADMAP items the user queued (not started): select all in "Pick from LINE"; a red dot
+   while scheduled messages wait for approval.
+3. Later 2.x: structured MCP output, README.zh-TW, audit rotation, pyright and coverage.
    Opus nits left: winmutex/single_instance duplicate `_k32`; a test that the LINE mutex is
    released by the worker thread after a timeout.
 
@@ -61,8 +50,8 @@ and keep it under 100 lines.
   `%LOCALAPPDATA%\accessible-line\` (holds message text until final: never print it).
 
 ## Waiting on the user
-- Real config: `send_enabled` true, Keep Memo and the test group have send, `auto_popout`
-  and `hand_back_focus` on.
+- Real config was reset by the Restore defaults test: the user turns `send_enabled`,
+  `auto_popout` and `switch_main_chat` back on (Keep Memo and the test group keep send).
 - The running `line` MCP server and the user's tray still run 2.0.0 code until restarted.
 - Optionally fill `.tmp/private-terms.txt` for `privacy_check.py`.
 
