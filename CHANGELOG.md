@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-18
+
 ### Added
 - **Update from the tray** (plan/014): a daily PyPI check at tray start (opt-out in the
   settings window, stored in `update.json` next to `config.json`) and *Update to X.Y.Z…* in
