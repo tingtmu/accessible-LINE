@@ -4,75 +4,70 @@ Session relay for the next session: only what is needed to pick up the work.
 Rewrite it whole at the end of each session (never append), drop anything done or stale,
 and keep it under 100 lines.
 
-## State (2026-12-17)
-- **2.0.0 is released** (PyPI `accessible-line-mcp`). `main` is ahead of it with unreleased
-  work (CHANGELOG `[Unreleased]`):
-  - `GLOSSARY.md`: shared vocabulary. Use its terms; challenge conflicting ones. Key split:
-    **Read receipt** (zh-TW 我被已讀) / **Mark as read** (zh-TW 我已讀對方). Also Foreground
-    (not "front"), User (not "human", except Human-only setting), Scheduler (not "sender").
-  - plan/009: `hand_back_focus` default on; settings app *Restore defaults*.
-  - **plan/010 scheduled messages** (implemented, Opus plan + diff reviews applied):
-    `schedule_message` / `list_scheduled_messages` / `cancel_scheduled_message`; the tray's
-    Scheduler (`gui/scheduler.py`) sends due ones via `sending.py` on its own UIA worker
-    thread; `scheduled.json` in LocalAppData (`schedule.py`, store mutex); Human-only
-    `approve_scheduled` (default on) with a *Scheduled messages* window; session-wide LINE
-    mutex (`winmutex.py`) for send/read across processes; rate limit now counts a send only
-    once typing starts.
-- Verified: 316 unit tests, ruff, privacy check; live Scheduler E2E to Keep Memo; real-tray
-  test (2026-12-17/18): approve -> sent on time, tray cancel, agent cancel, send while the
-  screen is locked (all OK). PC sleep past the window -> `missed`, as designed (README).
-  Restore defaults in the real tray: OK (send_enabled, auto_popout, switch_main_chat off;
-  hand_back_focus on; chat list kept).
-- Competitive note: OpenAI "Skydive" (2026-12-14) is Mac-only, foreground; OpenAI computer use
-  on Windows is foreground-only. Our edge: Windows, fully background, per-chat allowlist,
-  review gate, any MCP client. Favour MCP-only features.
+## State (2026-12-18)
+- **2.1.0 is released** (PyPI `accessible-line-mcp`, GitHub Release v2.1.0): scheduled
+  messages (plan/010), Restore defaults + `hand_back_focus` default on (plan/009), and the
+  settings-app items of plan/011:
+  - Attention badge: while scheduled messages wait for approval or agent changes wait for
+    review, the whole tray icon becomes a red square with a large white count (1-9, "9+";
+    a corner dot was unreadable at 16 px). Tooltip has the count. A left click (pystray's
+    default item; there is no double-click) opens Scheduled messages while approvals wait.
+    The settings window's Scheduled messages button turns red with the count.
+  - Pick from LINE: Select all / Clear (only rows shown under the search, not yet added),
+    "Add (N)", one dialog on Add: Read only / Read and send / Cancel (keeps picks). Groups
+    show `name (N)` (display only; config keeps the bare name, the settings table has no
+    count).
+  - `parsing.row_candidate` returns `(name, members)` and reads the member token only right
+    after the name or the unread count (preview text must never become a count). Residual:
+    a 1:1 row whose preview right after the unread count is exactly "3人" reads as a group.
+- `GLOSSARY.md` is the shared vocabulary (Read receipt vs Mark as read, Foreground, User,
+  Scheduler). Use its terms.
+- Competitive note: favour MCP-only features (Windows, fully background, per-chat
+  allowlist, review gate, any MCP client).
+
+## Next (ROADMAP "Next (2.x)", in order)
+1. **App icon and shortcut** (user request): a real .ico and a Start menu / desktop shortcut
+   (pinnable to the taskbar) that opens the settings window like a tray click. Today only
+   `accessible-line-settings.exe` exists, without an icon. Research how to create the
+   shortcut from a pip/uvx install first (`research/`).
+2. Send stickers (research spike), structured MCP output, README.zh-TW, audit rotation,
+   pyright + coverage in CI. Opus nits left: winmutex/single_instance duplicate `_k32`; a
+   test that the LINE mutex is released by the worker thread after a timeout.
 
 ## Known limits / not verified
-- `hand_back_focus` restores keyboard focus, not the z-order (LINE stays above other
-  windows; cosmetic, sketch in research/foreground.md).
+- `hand_back_focus` restores keyboard focus, not the z-order (cosmetic,
+  research/foreground.md).
 - Wheel scrolling in the main window (only popped-out windows scroll); zh-TW `已讀` marker
   shape (only the English UI was seen).
-- Restore defaults: if an agent writes in the instant between the reset write and the
-  reload, the status says "restored" instead of "reloaded" (approval safety unaffected).
-
-## Next
-1. Release 2.1.0 (docs/RELEASING.md): scheduled messages are the user-visible feature.
-2. ROADMAP items the user queued (not started): select all in "Pick from LINE"; a red dot
-   while scheduled messages wait for approval.
-3. Later 2.x: structured MCP output, README.zh-TW, audit rotation, pyright and coverage.
-   Opus nits left: winmutex/single_instance duplicate `_k32`; a test that the LINE mutex is
-   released by the worker thread after a timeout.
-
-## Gotchas for scheduled-message tests
-- Headless live E2E script: `.tmp/sched_e2e.py send` (own `.tmp` config, Keep Memo must be
-  open, user idle ~2 min); `approval` mode checks pending is skipped.
-- The tray's Scheduler only sends while the tray runs; `scheduled.json` lives in
-  `%LOCALAPPDATA%\accessible-line\` (holds message text until final: never print it).
+- Restore defaults: an agent write in the instant between reset and reload shows "restored"
+  instead of "reloaded" (approval safety unaffected).
 
 ## Waiting on the user
-- Real config was reset by the Restore defaults test: the user turns `send_enabled`,
-  `auto_popout` and `switch_main_chat` back on (Keep Memo and the test group keep send).
-- The running `line` MCP server and the user's tray still run 2.0.0 code until restarted.
+- Real config was reset by an earlier Restore defaults test: the user turns `send_enabled`,
+  `auto_popout` and `switch_main_chat` back on if wanted.
 - Optionally fill `.tmp/private-terms.txt` for `privacy_check.py`.
 
 ## Gotchas
 - `uv sync` fails with "Access denied" while the `line` MCP server holds
   `.venv\Scripts\accessible-line-mcp.exe`. Use `uv run --no-sync ...` / `.venv/Scripts/python.exe`
-  and `uv pip install`. Stale servers make Claude Code report `CONNECTION_CLOSED`: end the old
+  and `uv pip install`; `uv lock --check` instead of `uv sync --locked` in the release
+  checklist. Stale servers make Claude Code report `CONNECTION_CLOSED`: end the old
   `accessible-line-mcp` processes and restart.
+- The user's tray runs the editable `.venv` code: Quit it from the tray menu, then start
+  `.venv\Scripts\accessible-line-settings.exe` to pick up new code.
 - Live tests: LINE in the background and the user idle. `.tmp/wait_ready.py` (env
-  `PROBE_CHAT`) waits for "chat not popped out, LINE in back, user idle 3 s" before a pop-out
-  test. A closing window can raise a transient COMError in UIA walks.
-- LINE facts (research/foreground.md, research/line-behaviors.md): a pop-out jumps twice
-  (main window, then the new window ~1.2 s) and itself counts as input; Qt clamps one wheel
-  message to one page (post one per notch); message items carry no structure (sender and
-  reply quotes are text only).
-- Posted keys go to Qt's focus widget: always click the input and probe one char first.
-- Never print real chat names or messages (the audit log holds real names: don't tail it
-  to the console); keep the test group and bot names (in Claude's memory) out of repo files.
-  `uiautomation` is imported only on worker threads.
-- Smoke config sets `start_tray: false`. Test trays use a .tmp config plus `LOCALAPPDATA` and
-  are stopped by PID. Never stop the user's own tray.
+  `PROBE_CHAT`) waits for "chat not popped out, LINE in back, user idle 3 s". A closing
+  window can raise a transient COMError in UIA walks.
+- Scheduled-message tests: `.tmp/sched_e2e.py send|approval` (own `.tmp` config, Keep Memo
+  open). `scheduled.json` lives in `%LOCALAPPDATA%\accessible-line\` and holds message text
+  until final: never print it. Test trays: `.tmp` config + `LOCALAPPDATA` (see
+  `.tmp/run011.ps1`), stopped by PID; never stop the user's own tray.
+- LINE facts (research/foreground.md, research/line-behaviors.md): a pop-out jumps twice and
+  itself counts as input; Qt clamps one wheel message to one page; message items carry no
+  structure. Posted keys go to Qt's focus widget: click the input and probe one char first.
+- Never print real chat names or messages (the audit log holds real names); keep the test
+  group and bot names (in Claude's memory) out of repo files. `uiautomation` only on worker
+  threads. Smoke config sets `start_tray: false`.
 - GUI strings are literal Unicode in `gui/strings.py` (EN and zh-TW parity is tested).
 - Talk to the user in Traditional Chinese, with English for technical terms. Repo files are
   in English.
