@@ -5,11 +5,13 @@ Drawn 4x and downscaled (plan/007), so the curves stay smooth at 16-64 px."""
 
 from __future__ import annotations
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 BLUE = (47, 111, 222, 255)
 WHITE = (255, 255, 255, 255)
 AMBER = (245, 166, 35, 255)
+RED = (220, 38, 38, 255)
+BADGE_BOX = (31.0, 0.0, 64.0, 33.0)  # 64-unit coordinates: large, over the top-right corner
 _SUPERSAMPLE = 4
 _STEPS = 16  # points per Bezier segment
 
@@ -48,7 +50,9 @@ def shield_outline() -> list[Point]:
     return right + left
 
 
-def image(size: int = 64) -> Image.Image:
+def image(size: int = 64, badge: int = 0) -> Image.Image:
+    """The icon; `badge` > 0 adds a red dot at the top right (plan/011): the digit for 1-9,
+    a plain dot above 9 (two digits are unreadable at tray size; the tooltip has the count)."""
     n = size * _SUPERSAMPLE
     s = n / 64
     img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
@@ -58,4 +62,16 @@ def image(size: int = 64) -> Image.Image:
     d.polygon([(20 * s, 38 * s), (16 * s, 52 * s), (31 * s, 41 * s)], fill=WHITE)
     # shield: the allowlist
     d.polygon([(x * s, y * s) for x, y in shield_outline()], fill=AMBER)
+    if badge > 0:
+        _draw_badge(d, s, badge)
     return img.resize((size, size), Image.LANCZOS)
+
+
+def _draw_badge(d: ImageDraw.ImageDraw, s: float, count: int) -> None:
+    x0, y0, x1, y1 = BADGE_BOX
+    d.ellipse((x0 * s, y0 * s, x1 * s, y1 * s), fill=RED, outline=WHITE, width=round(2 * s))
+    if count <= 9:
+        # Embedded TrueType font (FreeType); without FreeType Pillow ignores `size`.
+        font = ImageFont.load_default(size=26 * s)
+        centre = ((x0 + x1) / 2 * s, (y0 + y1) / 2 * s)
+        d.text(centre, str(count), fill=WHITE, font=font, anchor="mm")

@@ -49,6 +49,13 @@ EN: dict[str, str] = {
     "Click to choose, then Add. Only names are read, never messages.",
     "picker_loading": "Reading LINE…",
     "picker_add": "Add",
+    "picker_add_n": "Add ({n})",
+    "picker_select_all": "Select all",
+    "picker_clear": "Clear",
+    "picker_confirm": "Add {n} chat(s). The AI agent can read them.\n"
+    'Also allow sending? Sending still needs "Allow sending messages" on, and keeps its limits.',
+    "picker_read_only": "Read only",
+    "picker_read_send": "Read and send",
     "picker_count": "{n} chats found. Not listed? Scroll LINE's chat list, or type the name.",
     "picker_empty": "No chats found. Open LINE's chat list, or type the name.",
     "picker_error": "Could not read LINE. Is it running, not minimized, on the Chats tab?",
@@ -69,6 +76,8 @@ EN: dict[str, str] = {
     "toast_scheduled": "The AI agent scheduled {n} message(s) that wait for your approval: "
     "click the accessible-LINE tray icon.",
     "sched_open": "Scheduled messages…",
+    "sched_open_pending": "Scheduled messages ({n} to approve)…",
+    "tooltip_waiting": "{n} waiting for you",
     "sched_title": "Scheduled messages",
     "sched_hint": "Messages the AI agent scheduled, shown as they will be typed (with your "
     "message prefix).\nThis tray app sends them: keep it running. Finished ones stay for a day.",
@@ -180,6 +189,13 @@ ZH: dict[str, str] = {
     "點選後按「加入」。只讀取名稱，不會讀取訊息內容。",
     "picker_loading": "正在讀取 LINE…",
     "picker_add": "加入",
+    "picker_add_n": "加入（{n}）",
+    "picker_select_all": "全選",
+    "picker_clear": "清除",
+    "picker_confirm": "加入 {n} 個聊天，AI agent 可以讀取。\n"
+    "也要允許傳送嗎？傳送仍須開啟「允許傳送訊息」，並受原本的限制。",
+    "picker_read_only": "只讀取",
+    "picker_read_send": "讀取並傳送",
     "picker_count": "找到 {n} 個聊天。沒看到？請在 LINE 捲動聊天清單，或手動輸入名稱。",
     "picker_empty": "沒有找到聊天。請打開 LINE 的聊天清單，或手動輸入名稱。",
     "picker_error": "讀不到 LINE。請確認 LINE 開著、沒有縮到最小，並在「聊天」分頁。",
@@ -199,6 +215,8 @@ ZH: dict[str, str] = {
     "menu_scheduled_pending": "排程訊息（{n} 則待核准）",
     "toast_scheduled": "AI agent 排程了 {n} 則訊息，等你核准：請點 accessible-LINE 的 tray 圖示。",
     "sched_open": "排程訊息…",
+    "sched_open_pending": "排程訊息（{n} 則待核准）…",
+    "tooltip_waiting": "{n} 項待處理",
     "sched_title": "排程訊息",
     "sched_hint": "AI agent 排程的訊息，顯示為實際會打出的文字（含訊息前綴）。\n"
     "由這個 tray app 送出：請讓它保持執行。已結束的會保留一天。",

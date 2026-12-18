@@ -26,6 +26,7 @@ BUTTON_COLORS = {
     "primary": (theme.BLUE, "white", theme.BLUE_DEEP, "white"),
     "soft": (theme.BLUE_SOFT, theme.BLUE_DEEP, theme.BLUE, "white"),
     "accent": (theme.ORANGE, theme.TEXT, theme.ORANGE_DEEP, theme.TEXT),
+    "alert": (theme.ERROR, "white", theme.ERROR_DEEP, "white"),
 }
 DISABLED = (theme.BORDER, theme.MUTED)
 FOCUS_RING = theme.BLUE_DEEP
@@ -138,6 +139,13 @@ class RoundButton(tk.Canvas):
         self.enabled = enabled
         self.configure(takefocus=1 if enabled else 0, cursor="hand2" if enabled else "")
         self._draw()
+
+    def set_text(self, text: str, variant: str | None = None) -> None:
+        """Relabel (and optionally recolour) the button; it resizes to the new text."""
+        self.text = text
+        if variant is not None:
+            self.colors = BUTTON_COLORS[variant]
+        self.refresh()
 
     def invoke(self) -> None:
         if self.enabled:

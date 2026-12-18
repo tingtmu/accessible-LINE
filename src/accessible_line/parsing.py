@@ -90,14 +90,25 @@ def header_member_token(header_name: str, chat_name: str) -> str | None:
     return token if _MEMBER_TOKEN.fullmatch(token) else None
 
 
-def row_candidate(row_name: str) -> tuple[str, bool]:
-    """(name, looks_like_group) of a chat-list row, for the settings app's picker only.
+def member_count(token: str | None) -> int | None:
+    """The number in a member token ("3 people", "3人", "成員 3"); None if not a token."""
+    if not token or not _MEMBER_TOKEN.fullmatch(token):
+        return None
+    return int(re.search(r"\d+", token).group())  # type: ignore[union-attr]
+
+
+def row_candidate(row_name: str) -> tuple[str, int | None]:
+    """(name, member count or None) of a chat-list row, for the settings app's picker only.
 
     The name is the text up to the first ", " (a name that itself contains ", " comes out
     cut; the user can still type it). A group row carries a member token right after the
-    name (or after the unread count)."""
+    name, or right after the unread count; never later, where the preview starts. Residual:
+    a 1:1 row whose preview is exactly a member token ("3人") still looks like a group."""
     parts = row_name.split(", ")
-    return parts[0], any(_MEMBER_TOKEN.fullmatch(p) for p in parts[1:3])
+    token = parts[1] if len(parts) > 1 else None
+    if token and _UNREAD.match(token) and len(parts) > 2:
+        token = parts[2]
+    return parts[0], member_count(token)
 
 
 @dataclass(frozen=True)

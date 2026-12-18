@@ -9,7 +9,7 @@ import pytest
 from accessible_line import policy
 from accessible_line.config import Settings, apply_updates, diff
 from accessible_line.errors import LineError
-from accessible_line.gui import changes, icon, strings
+from accessible_line.gui import changes, icon, picker, strings, tray, window
 
 STAMP = "2026-12-17T04:48:11+00:00"
 
@@ -152,3 +152,61 @@ def test_agent_written_text_cannot_fake_lines_or_reorder() -> None:
     assert "\n" not in pre.split("(")[0] and "‮" not in pre
     raw = changes.describe("junk\nmore‮")
     assert "\n" not in raw and "‮" not in raw
+
+
+def _red(px: tuple) -> bool:
+    r, g, b, a = px
+    return a > 200 and r > 180 and g < 90 and b < 90
+
+
+@pytest.mark.parametrize("badge", [1, 9, 12])
+def test_badge_draws_a_red_dot_top_right_only(badge: int) -> None:
+    plain, marked = icon.image(64), icon.image(64, badge)
+    assert not any(_red(plain.getpixel((x, y))) for x in range(64) for y in range(64))
+    assert sum(_red(marked.getpixel((x, y))) for x in range(32, 64) for y in range(32)) > 100
+    # Well away from the dot (LANCZOS bleeds a few pixels), the icon is unchanged.
+    assert all(plain.getpixel((x, y)) == marked.getpixel((x, y))
+               for x in range(28) for y in range(36, 64))  # fmt: skip
+    assert icon.image(64, 0).tobytes() == plain.tobytes()
+
+
+def test_badge_digit_only_up_to_nine() -> None:
+    def white(im) -> int:
+        box = [(x, y) for x in range(36, 60) for y in range(4, 28)]
+        return sum(im.getpixel(p)[:3] == (255, 255, 255) for p in box)
+
+    assert white(icon.image(64, 5)) > white(icon.image(64, 12))
+
+
+def test_tray_tooltip_counts_only() -> None:
+    assert tray.tooltip(0) == strings.t("app_title")
+    assert tray.tooltip(3).startswith(strings.t("app_title")) and "3" in tray.tooltip(3)
+
+
+CHATS = [
+    {"name": "Family", "group": True, "members": 4},
+    {"name": "Keep Memo", "group": False, "members": None},
+    {"name": "family-old", "group": False, "members": None},
+    {"name": "Team", "group": True, "members": None},
+]
+
+
+def test_picker_label_shows_member_count() -> None:
+    assert [picker.label(c) for c in CHATS] == ["Family (4)", "Keep Memo", "family-old", "Team"]
+
+
+def test_picker_select_all_follows_search_and_skips_existing() -> None:
+    assert picker.selectable(CHATS, "", set()) == ["Family", "Keep Memo", "family-old", "Team"]
+    assert picker.selectable(CHATS, " FAM ", set()) == ["Family", "family-old"]
+    assert picker.selectable(CHATS, "fam", {"Family"}) == ["family-old"]
+    assert picker.selectable(CHATS, "zzz", set()) == []
+
+
+def test_left_click_target() -> None:
+    assert tray.opens_scheduled(1) and not tray.opens_scheduled(0)
+
+
+def test_added_rows_read_on_send_as_chosen() -> None:
+    on, off = window._mark(True), window._mark(False)
+    assert window.row_values({"name": "A"}, False) == ("A", on, off, off)
+    assert window.row_values({"name": "G", "group": True}, True) == ("G", on, on, on)

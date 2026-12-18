@@ -31,6 +31,11 @@ TEXT_SAVE_DELAY_MS = 700
 REVIEW_MAX_LINES = 8
 
 
+def row_values(chat: dict, send: bool) -> tuple[str, str, str, str]:
+    """Settings-table row for a newly added chat: read on, send as the user chose."""
+    return (chat["name"], _mark(True), _mark(send), _mark(chat.get("group", False)))
+
+
 class SettingsWindow:
     def __init__(
         self,
@@ -169,8 +174,10 @@ class SettingsWindow:
             )
         row = ttk.Frame(gen, style="Card.TFrame")
         row.pack(fill="x", pady=(10, 0))
+        self.sched_btn: RoundButton | None = None
         if self.on_scheduled is not None:
-            RoundButton(row, t("sched_open"), self.on_scheduled, "soft").pack(side="left")
+            self.sched_btn = RoundButton(row, t("sched_open"), self.on_scheduled, "soft")
+            self.sched_btn.pack(side="left")
         RoundButton(row, t("reset"), self.restore_defaults, "soft").pack(side="right")
         return card
 
@@ -385,13 +392,20 @@ class SettingsWindow:
     def _names(self) -> set[str]:
         return {self.tree.item(i, "values")[0] for i in self.tree.get_children()}
 
-    def _add_rows(self, chats: list[dict]) -> None:
+    def set_pending(self, n: int) -> None:
+        """Show how many Scheduled messages wait for approval (a count only)."""
+        if self.sched_btn is None or not self.alive():
+            return
+        if n:
+            self.sched_btn.set_text(t("sched_open_pending", n=n), "alert")
+        else:
+            self.sched_btn.set_text(t("sched_open"), "soft")
+
+    def _add_rows(self, chats: list[dict], send: bool = False) -> None:
         names = self._names()
         for c in chats:
             if c["name"] not in names:
-                group = c.get("group", False)
-                values = (c["name"], _mark(True), _mark(False), _mark(group))
-                self.tree.insert("", "end", values=values)
+                self.tree.insert("", "end", values=row_values(c, send))
         self._schedule(0)
 
     def _pick(self) -> None:

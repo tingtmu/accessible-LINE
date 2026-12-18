@@ -168,8 +168,13 @@ def test_pickable_chats_names_only(fake: FakeLine) -> None:
     fake.popped.append("Family")
     picked = fake.ui().pickable_chats()
     names = {p["name"]: p for p in picked}
-    assert names["Family"] == {"name": "Family", "group": True, "popped_out": True}
-    assert names["Keep Memo"] == {"name": "Keep Memo", "group": False, "popped_out": False}
+    assert names["Family"] == {"name": "Family", "group": True, "members": 4, "popped_out": True}
+    assert names["Keep Memo"] == {
+        "name": "Keep Memo",
+        "group": False,
+        "members": None,
+        "popped_out": False,
+    }
     assert all("dinner" not in str(p) and "plans" not in str(p) for p in picked)  # no previews
     assert fake.invoked == [] and fake.fg_pid != LINE_PID
 
@@ -177,9 +182,29 @@ def test_pickable_chats_names_only(fake: FakeLine) -> None:
 def test_row_candidate() -> None:
     from accessible_line.parsing import row_candidate
 
-    assert row_candidate("Family, 3, 4 people, Mom, dinner, December 7, 2026") == ("Family", True)
-    assert row_candidate("Keep Memo, hi, December 1, 2026") == ("Keep Memo", False)
-    assert row_candidate("群組, 5人, 你好, 2026年12月10日") == ("群組", True)
+    assert row_candidate("Family, 3, 4 people, Mom, dinner, December 7, 2026") == ("Family", 4)
+    assert row_candidate("Team, 1 person, hi, December 7, 2026") == ("Team", 1)
+    assert row_candidate("Keep Memo, hi, December 1, 2026") == ("Keep Memo", None)
+    assert row_candidate("群組, 5人, 你好, 2026年12月10日") == ("群組", 5)
+    assert row_candidate("Solo") == ("Solo", None)
+    # A token right after the unread count counts (a preview "3人" there is the documented
+    # residual); later segments are preview text and never do.
+    assert row_candidate("Bob, 2, 3人, December 1, 2026") == ("Bob", 3)
+    assert row_candidate("Bob, 2, hi, 3人, December 1, 2026") == ("Bob", None)
+    assert row_candidate("Bob, hi, 3 people, December 1, 2026") == ("Bob", None)
+
+
+def test_member_count() -> None:
+    from accessible_line.parsing import member_count
+
+    assert member_count("4 people") == 4
+    assert member_count("1 person") == 1
+    assert member_count("12 members") == 12
+    assert member_count("5人") == 5
+    assert member_count("成員 7") == 7
+    assert member_count("hello 3") is None
+    assert member_count("") is None
+    assert member_count(None) is None
 
 
 def test_hand_back_also_when_the_window_never_comes(fake: FakeLine, monkeypatch) -> None:

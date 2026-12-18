@@ -27,6 +27,7 @@ ORANGE = "#F5C98B"
 ORANGE_DEEP = "#E2A65A"
 ORANGE_SOFT = "#FDF1DE"
 ERROR = "#C8665A"
+ERROR_DEEP = "#A94E43"
 OK = "#5C9C77"
 
 # Base font size in points per level; "medium" is the 1.0 look.

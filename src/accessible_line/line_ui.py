@@ -300,8 +300,10 @@ class LineUi:
         for w in others:
             if _is_popout(w) and w.root is not None and w.root.name:
                 title = w.root.name
-                group = bool(header_token(_chat_panel(w.root), title))
-                out[title] = {"name": title, "group": group, "popped_out": True}
+                token = header_token(_chat_panel(w.root), title)
+                members = parsing.member_count(token)
+                out[title] = {"name": title, "group": bool(token), "members": members,
+                              "popped_out": True}  # fmt: skip
         try:
             root = self._require_main_tree(main, others)
             rows = chat_rows(root)
@@ -310,9 +312,10 @@ class LineUi:
                 raise
             rows = []
         for r in rows:
-            name, group = parsing.row_candidate(r.name)
+            name, members = parsing.row_candidate(r.name)
             if name and name not in out:
-                out[name] = {"name": name, "group": group, "popped_out": False}
+                out[name] = {"name": name, "group": members is not None, "members": members,
+                             "popped_out": False}  # fmt: skip
         return list(out.values())
 
     def _locate(

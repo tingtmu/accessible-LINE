@@ -70,12 +70,19 @@ class TrayApp:
         self.sched_window: ScheduledWindow | None = None
         self.sched_digest: str | None = "unset"
         self.pending = 0
+        self.badge = 0
         self.icon = pystray.Icon(
             "accessible-line",
             icon.image(64),
             t("app_title"),
             menu=pystray.Menu(
-                pystray.MenuItem(t("menu_open"), lambda: self.commands.put("open"), default=True),
+                # The default item is what a left click on the icon does: Scheduled
+                # messages while some wait for approval, else the settings (plan/011).
+                pystray.MenuItem(
+                    t("menu_open"),
+                    lambda: self.commands.put("open"),
+                    default=lambda _item: not opens_scheduled(self.pending),
+                ),
                 pystray.MenuItem(
                     lambda _item: t("menu_review", n=self.count),
                     lambda: self.commands.put("open"),
@@ -88,6 +95,7 @@ class TrayApp:
                         else t("menu_scheduled")
                     ),
                     lambda: self.commands.put("scheduled"),
+                    default=lambda _item: opens_scheduled(self.pending),
                 ),
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem(t("menu_quit"), lambda: self.commands.put("quit")),
@@ -144,6 +152,17 @@ class TrayApp:
             self.icon.update_menu()
             if self.window is not None and self.window.alive():
                 self.window.file_changed(digest)
+        self._update_badge()
+
+    def _update_badge(self) -> None:
+        """Tk thread, only once the icon is visible, only on change (pystray's setters call
+        Shell_NotifyIcon on the caller's thread, like `notify`). Counts only."""
+        total = self.pending + self.count
+        if total == self.badge:
+            return
+        self.badge = total
+        self.icon.icon = icon.image(64, total)
+        self.icon.title = tooltip(total)
 
     def _poll_schedule(self) -> None:
         digest = model.file_digest(self.schedule.path)
@@ -160,6 +179,8 @@ class TrayApp:
             self.icon.notify(t("toast_scheduled", n=pending), t("toast_title"))
         self.pending = pending
         self.icon.update_menu()
+        if self.window is not None and self.window.alive():
+            self.window.set_pending(pending)
         if self.sched_window is not None and self.sched_window.alive():
             self.sched_window.refresh()
 
@@ -167,6 +188,7 @@ class TrayApp:
         if self.window is None or not self.window.alive():
             self.window = SettingsWindow(self.root, self.store, on_saved=self._after_save,
                                          on_scheduled=self.open_scheduled)  # fmt: skip
+            self.window.set_pending(self.pending)
         self.window.show()
 
     def open_scheduled(self) -> None:
@@ -186,6 +208,16 @@ class TrayApp:
     def _tk_error(self, exc_type, _exc, tb) -> None:
         log_exception(exc_type, tb)
         messagebox.showerror(t("app_title"), t("error"))
+
+
+def opens_scheduled(pending: int) -> bool:
+    """A left click on the icon opens Scheduled messages while some wait for approval."""
+    return pending > 0
+
+
+def tooltip(total: int) -> str:
+    """The tray tooltip: the app title, plus how many things wait for the user."""
+    return f"{t('app_title')} - {t('tooltip_waiting', n=total)}" if total else t("app_title")
 
 
 def _dpi_aware() -> None:

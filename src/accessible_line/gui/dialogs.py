@@ -1,5 +1,5 @@
-"""A Tk yes/no dialog that follows the app's text size and theme (the native message box
-does not). Focus starts on "no": a stray Enter never approves."""
+"""Tk yes/no and multiple-choice dialogs that follow the app's text size and theme (the native
+message box does not). Focus starts on "no" / Cancel: a stray Enter never approves."""
 
 from __future__ import annotations
 
@@ -14,7 +14,15 @@ MAX_TEXT_LINES = 22
 
 
 def ask_yes_no(parent: tk.Misc, title: str, text: str, yes: str, no: str) -> bool:
-    answer = {"yes": False}
+    return ask_choice(parent, title, text, [(yes, "accent")], no) == 0
+
+
+def ask_choice(
+    parent: tk.Misc, title: str, text: str, choices: list[tuple[str, str]], cancel: str
+) -> int | None:
+    """Buttons `choices` [(label, RoundButton variant)], first one rightmost, plus `cancel`.
+    Returns the chosen index, or None for Cancel / Escape / close (focus starts on Cancel)."""
+    answer: dict[str, int | None] = {"i": None}
     top = tk.Toplevel(parent, background=theme.CREAM)
     top.title(title)
     top.transient(parent)
@@ -32,15 +40,17 @@ def ask_yes_no(parent: tk.Misc, title: str, text: str, yes: str, no: str) -> boo
     row = ttk.Frame(f)
     row.pack(fill="x", pady=(theme.px(14), 0))
 
-    def done(value: bool) -> None:
-        answer["yes"] = value
+    def done(value: int | None) -> None:
+        answer["i"] = value
         top.destroy()
 
-    RoundButton(row, yes, lambda: done(True), "accent", theme.CREAM).pack(side="right")
-    no_btn = RoundButton(row, no, lambda: done(False), "soft", theme.CREAM)
+    for i, (label, variant) in enumerate(choices):
+        btn = RoundButton(row, label, lambda i=i: done(i), variant, theme.CREAM)
+        btn.pack(side="right", padx=(0, theme.px(8)) if i else 0)
+    no_btn = RoundButton(row, cancel, lambda: done(None), "soft", theme.CREAM)
     no_btn.pack(side="right", padx=theme.px(8))
-    top.bind("<Escape>", lambda _e: done(False))
-    top.protocol("WM_DELETE_WINDOW", lambda: done(False))
+    top.bind("<Escape>", lambda _e: done(None))
+    top.protocol("WM_DELETE_WINDOW", lambda: done(None))
     top.update()  # lay the text out at its real width before counting wrapped lines
     lines = (body.count("1.0", "end", "displaylines") or (1,))[0]
     body.configure(height=min(MAX_TEXT_LINES, lines))
@@ -51,4 +61,4 @@ def ask_yes_no(parent: tk.Misc, title: str, text: str, yes: str, no: str) -> boo
     no_btn.focus_set()
     top.grab_set()
     top.wait_window()
-    return answer["yes"]
+    return answer["i"]
