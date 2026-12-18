@@ -5,34 +5,34 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-18)
-- **2.1.0 is released** (PyPI `accessible-line-mcp`, GitHub Release v2.1.0): scheduled
-  messages (plan/010), Restore defaults + `hand_back_focus` default on (plan/009), and the
-  settings-app items of plan/011:
-  - Attention badge: while scheduled messages wait for approval or agent changes wait for
-    review, the whole tray icon becomes a red square with a large white count (1-9, "9+";
-    a corner dot was unreadable at 16 px). Tooltip has the count. A left click (pystray's
-    default item; there is no double-click) opens Scheduled messages while approvals wait.
-    The settings window's Scheduled messages button turns red with the count.
-  - Pick from LINE: Select all / Clear (only rows shown under the search, not yet added),
-    "Add (N)", one dialog on Add: Read only / Read and send / Cancel (keeps picks). Groups
-    show `name (N)` (display only; config keeps the bare name, the settings table has no
-    count).
-  - `parsing.row_candidate` returns `(name, members)` and reads the member token only right
-    after the name or the unread count (preview text must never become a count). Residual:
-    a 1:1 row whose preview right after the unread count is exactly "3人" reads as a group.
-- `GLOSSARY.md` is the shared vocabulary (Read receipt vs Mark as read, Foreground, User,
-  Scheduler). Use its terms.
+- **2.1.0 is released** (PyPI `accessible-line-mcp`): scheduled messages, Restore defaults,
+  attention badge, select all in Pick from LINE.
+- **Unreleased on main (plan/012, commit c94cd7f):** the first tray the MCP server starts
+  (`--background`, `ACCESSIBLE_LINE_CONFIG` unset) creates `accessible-LINE.lnk` in the
+  Start menu and on the Desktop (`gui/shortcut.py`, comtypes, `%LOCALAPPDATA%\accessible-line\
+  shortcuts.json` marker + `app.ico`). Deleted links stay deleted; an older version never
+  retargets a newer live one. New users (no marker, empty allowlist) get the settings window
+  once without focus + a welcome toast. Version in the tray menu and under the window title.
+  `comtypes` is now a declared dependency. Research: `research/windows-shortcut.md`.
+- `GLOSSARY.md` is the shared vocabulary. Use its terms.
 - Competitive note: favour MCP-only features (Windows, fully background, per-chat
   allowlist, review gate, any MCP client).
 
-## Next (ROADMAP "Next (2.x)", in order)
-1. **App icon and shortcut** (user request): a real .ico and a Start menu / desktop shortcut
-   (pinnable to the taskbar) that opens the settings window like a tray click. Today only
-   `accessible-line-settings.exe` exists, without an icon. Research how to create the
-   shortcut from a pip/uvx install first (`research/`).
-2. Send stickers (research spike), structured MCP output, README.zh-TW, audit rotation,
-   pyright + coverage in CI. Opus nits left: winmutex/single_instance duplicate `_k32`; a
-   test that the LINE mutex is released by the worker thread after a timeout.
+## Next
+1. **Bug (pre-existing, found by the verifier):** at every tray start Tk's withdrawn,
+   invisible root window (`tk.Tk()` + `withdraw()` in `tray.main`) becomes the foreground
+   window, so the user's keyboard focus moves to an invisible window whenever an agent
+   session starts. Fix so a `--background` tray never takes the foreground; verify with
+   `GetForegroundWindow` before/after (harness idea in `.tmp/v012/step4h.py`).
+2. User check of plan/012 on the real machine: first run creates both shortcuts (search
+   "accessible-LINE" in Start), pinning works. Not verified: the version label text
+   (Tk labels have no UIA text) and the welcome toast. Optional later: AppUserModelID so a
+   pinned shortcut groups with the window (snippet in research/windows-shortcut.md).
+3. Release 2.2.0 when the above is done (CHANGELOG [Unreleased] is filled).
+4. ROADMAP "Next (2.x)": send stickers (research spike), structured MCP output,
+   README.zh-TW, audit rotation, pyright + coverage in CI. Opus nits: winmutex/single_instance
+   duplicate `_k32`; a test that the LINE mutex is released by the worker thread after a
+   timeout.
 
 ## Known limits / not verified
 - `hand_back_focus` restores keyboard focus, not the z-order (cosmetic,
