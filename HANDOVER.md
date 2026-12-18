@@ -5,37 +5,34 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-18)
-- **2.1.0 is released** (PyPI `accessible-line-mcp`). **main is ahead with unreleased work**
-  (CHANGELOG [Unreleased] is filled), all pushed, CI green:
-  - plan/012: the first tray the MCP server starts (`--background`, `ACCESSIBLE_LINE_CONFIG`
-    unset) creates `accessible-LINE.lnk` in the Start menu and on the Desktop
-    (`gui/shortcut.py`, comtypes; marker `shortcuts.json` in
-    `%LOCALAPPDATA%\accessible-line\`; icon shipped as `gui/app.ico`, never written at run
-    time). Deleted links stay deleted; an older version never
-    retargets a newer live one. New users (no marker, empty allowlist) get the settings
-    window once without focus + a welcome toast. Version in the tray menu and under the
-    window title. Research: `research/windows-shortcut.md`.
-  - Fix: a `--background` tray sets up its Tk root under `LockSetForegroundWindow`, so it no
-    longer makes an invisible window the foreground at every agent session start
-    (`tray._hidden_root`, research/foreground.md).
-  - CI actions on Node 24: checkout v7, setup-uv pinned to `v10.4.2` (immutable releases
-    since v8: there is no moving `v10` tag), upload-artifact v7, download-artifact v8.
-    `release.yml` is not exercised until the next tag: watch its first run.
+- **2.2.0 is released** (PyPI `accessible-line-mcp`, tag `v2.2.0`, GitHub Release made;
+  `uvx accessible-line-mcp` verified from PyPI). Nothing unreleased on main.
+  - The first tray the MCP server starts (`--background`, `ACCESSIBLE_LINE_CONFIG` unset)
+    creates `accessible-LINE.lnk` in the Start menu and on the Desktop (`gui/shortcut.py`,
+    comtypes; marker `shortcuts.json` in `%LOCALAPPDATA%\accessible-line\` records version,
+    target and icon, so a moved icon retargets the links). Deleted links stay deleted.
+    New users get the settings window once without focus + a welcome toast. Verified on the
+    real machine: both shortcuts appear and the icon shows.
+  - The icon ships as package data (`gui/app.ico`, made by `scripts/make_icon.py`; a test
+    fails if it drifts from `gui/icon.py`). Never write it under `%LOCALAPPDATA%`: a server
+    started by a packaged app (Claude desktop) gets that folder virtualized per package, so
+    Explorer shows a blank icon (research/windows-shortcut.md).
+  - Tray started by the server no longer takes the foreground (`tray._hidden_root`).
+  - CI actions on Node 24; `release.yml` ran green for the first time with 2.2.0.
 - `GLOSSARY.md` is the shared vocabulary. Use its terms.
 - Competitive note: favour MCP-only features (Windows, fully background, per-chat
   allowlist, review gate, any MCP client).
 
 ## Next
-1. User check of plan/012 on the real machine (after restarting the tray, see Gotchas):
-   first run creates both shortcuts, "accessible-LINE" is found in Start, pinning works, the
-   version label and welcome toast look right (not verifiable by UIA: Tk labels have no UIA
-   text). Optional later: AppUserModelID so a pinned shortcut groups with the window
-   (snippet in research/windows-shortcut.md).
-2. Release 2.2.0 (bump version, CHANGELOG date, tag; watch the release workflow).
-3. ROADMAP "Next (2.x)": send stickers (research spike), structured MCP output,
+1. ROADMAP "Next (2.x)": send stickers (research spike), structured MCP output,
    README.zh-TW, audit rotation, pyright + coverage in CI. Opus nits: winmutex/single_instance
    duplicate `_k32`; a test that the LINE mutex is released by the worker thread after a
    timeout.
+2. Optional: AppUserModelID so a pinned shortcut groups with the window (snippet in
+   research/windows-shortcut.md).
+3. Not checked: uvx environments created from inside a packaged app could be virtualized
+   too (then both `pythonw.exe` and `app.ico` are invisible to Explorer). Not the case on the
+   user's machine; try a uvx install started from the Claude app if a user reports it.
 
 ## Known limits / not verified
 - `hand_back_focus` restores keyboard focus, not the z-order (cosmetic).
@@ -47,10 +44,10 @@ and keep it under 100 lines.
   shape (only the English UI was seen).
 - Restore defaults: an agent write in the instant between reset and reload shows "restored"
   instead of "reloaded" (approval safety unaffected).
+- `scripts/smoke.py --send` needs `--auto-popout --hand-back` (or Keep Memo already popped
+  out) and an idle user; a run without them fails on `switch_disabled`.
 
 ## Waiting on the user
-- Real config was reset by an earlier Restore defaults test: the user turns `send_enabled`,
-  `auto_popout` and `switch_main_chat` back on if wanted.
 - Optionally fill `.tmp/private-terms.txt` for `privacy_check.py`.
 
 ## Gotchas
@@ -61,6 +58,10 @@ and keep it under 100 lines.
   `accessible-line-mcp` processes and restart.
 - The user's tray runs the editable `.venv` code: Quit it from the tray menu, then start
   `.venv\Scripts\accessible-line-settings.exe` to pick up new code.
+- Stop test processes only by explicit PID, never by a command-line pattern (a broad match
+  can hit the user's tray or your own shell). Test servers: use a config with
+  `"start_tray": false` or they leave trays behind. `uvx accessible-line-mcp --help` runs the
+  stdio server and hangs: pipe an MCP `initialize` instead.
 - Live tests: LINE in the background and the user idle. `.tmp/wait_ready.py` (env
   `PROBE_CHAT`) waits for "chat not popped out, LINE in back, user idle 3 s". A closing
   window can raise a transient COMError in UIA walks.
