@@ -5,8 +5,7 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-18)
-- **2.3.0 is committed (release commit), tag `v2.3.0` pushes to PyPI via release.yml.**
-  Check `git tag`/PyPI to see whether the tag was pushed. Earlier: 2.2.0 (shortcut, icon).
+- **2.3.0 is released** (PyPI, tag `v2.3.0`). Earlier: 2.2.0 (shortcut, icon).
 - 2.3.0 = **structured MCP output** (plan/013). `results.py` is the output contract: frozen
   pydantic models returned by every tool (`outputSchema` + `structuredContent` + same JSON
   text; JSON omits `None`). `server.guarded(Model, fn)` refuses any other result type.
