@@ -10,9 +10,14 @@ from accessible_line.errors import LineError
 def test_missing_config_created_with_safe_defaults(tmp_path):
     store = ConfigStore(tmp_path / "c" / "config.json")
     s, _, external = store.load()
-    assert s.send_enabled is False and s.chats == [] and s.rate_limit.per_hour == 30
+    assert (
+        s.send_enabled is True
+        and s.auto_popout is True
+        and s.chats == []
+        and s.rate_limit.per_hour == 30
+    )
     assert not external
-    assert json.loads(store.path.read_text())["send_enabled"] is False
+    assert json.loads(store.path.read_text())["send_enabled"] is True
 
 
 def test_invalid_config_names_key_not_value(tmp_path):
@@ -49,7 +54,7 @@ def test_apply_updates_closed_keys():
 
 
 def test_diff_and_widening():
-    before = Settings()
+    before = Settings(send_enabled=False)
     after = apply_updates(before, {"send_enabled": True, "rate_limit": {"per_hour": 10}})
     after = after.model_copy(
         update={"chats": [*after.chats, *Settings(chats=[{"name": "A"}]).chats]}

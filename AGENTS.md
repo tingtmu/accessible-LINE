@@ -39,9 +39,10 @@ coordinates. See `research/line-uia-tree.md`.
   bring LINE to the foreground.
   While LINE is the foreground window, typing and scrolling run only behind the input guard
   (`line_ui.InputGuard`: user idle, no key or mouse button held, abort on any new input).
-  Exceptions: the opt-in `auto_popout` setting (default off) may Invoke a chat-list row and
-  the header's pop-out Button, which brings LINE forward once per chat (the same call then
-  goes on, behind the guard); the human-only `hand_back_focus` (default on, so it acts after
+  Exceptions: the `auto_popout` setting (on by default since plan/020; the user can turn it off) may Invoke a chat-list row and
+  the header's pop-out Button, which brings LINE forward once per chat, only after the user has been idle (no input for
+  `IDLE_MS`, no key or button held, checked even while LINE is behind; otherwise `line_in_use`)
+  (the same call then goes on, behind the guard); the human-only `hand_back_focus` (default on, so it acts after
   any `auto_popout` jump; an agent can turn `auto_popout` on, recorded for review) may then hand the
   foreground back once, only to the window that was in front before that pop-out and only
   while the user is idle: `SetForegroundWindow`, and if Windows refuses (a console-less MCP

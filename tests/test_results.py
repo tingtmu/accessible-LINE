@@ -43,6 +43,7 @@ def env(tmp_path):
             {
                 "start_tray": False,  # the client runs the lifespan: never spawn a tray
                 "send_enabled": True,
+                "auto_popout": False,
                 "read_opens_chat": True,
                 "switch_main_chat": True,
                 "chats": [{"name": "Keep Memo", "send": True}, {"name": "Family"}],

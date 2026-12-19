@@ -23,6 +23,24 @@ All notable changes to this project are documented here. The format follows
 - `scripts/codex_e2e.py`: live check of the tools through headless Codex (`codex exec`).
 
 ### Changed
+- Main-window chats scroll for older messages too (plan/018), with a re-check that the main
+  window still shows the chat (the user may click another one): input from the user or a
+  chat switch discards the final read and stops the scroll back.
+- After a hand-back, LINE's windows are put back below the window the user was using
+  (z-order restore), instead of staying on top (plan/018).
+- A chat that is not in the chat list (scrolled out, or hidden by the list's own filter) is
+  found through LINE's search box before popping it out; the box is cleared again (plan/018).
+- Reading a chat marks messages read in zh-TW LINE as well (confirmed live, plan/018).
+- **New installs start usable:** `send_enabled` and `auto_popout` default to on. A chat still
+  needs its own `send` permission, so nothing can be sent until you allow a chat. An existing
+  `config.json` keeps its saved values; a hand-written one that lacks these keys now gets them
+  on. "Restore defaults" never turns either on.
+- **Pop-outs wait for you to be idle** (also for users who already had `auto_popout` on): the
+  row Invoke that takes the foreground waits until there has been no input for 1.5 s and no
+  key or button is held, otherwise the call returns `line_in_use` (retry). Your next keys no
+  longer land in a friend's chat input.
+- Settings window: a read-only "Watching" column (until when, paused, replied) in the chats
+  table; every setting that brings LINE to the front is grouped in the Advanced card.
 - `.codex/config.toml` forwards `ACCESSIBLE_LINE_CONFIG` / `ACCESSIBLE_LINE_AUDIT` (Codex passes
   only a fixed set of environment variables to MCP servers) and allows 120 s per tool call.
 - README: the client examples run the PyPI release with `uvx`; Codex notes (tested with

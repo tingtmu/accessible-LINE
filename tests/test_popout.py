@@ -50,6 +50,29 @@ def test_send_not_popped_out_while_user_busy_in_line(fake: FakeLine, monkeypatch
     assert fake.popped == [] and fake.invoked == []
 
 
+@pytest.mark.parametrize("busy", ["idle_ms", "keys_held"])
+def test_read_not_popped_out_while_user_types_elsewhere(fake: FakeLine, monkeypatch, busy) -> None:
+    monkeypatch.setattr("accessible_line.line_ui.IDLE_WAIT", 0.2)
+    assert fake.fg_pid != LINE_PID  # another app is in front, LINE in the background
+    if busy == "idle_ms":
+        fake.idle_ms = 200
+    else:
+        fake.keys_held = True
+    with pytest.raises(LineError) as exc:
+        fake.ui().read("Keep Memo", 5, allow_switch=False, allow_popout=True)
+    assert exc.value.code == "line_in_use"
+    assert fake.popped == [] and fake.invoked == [] and fake.fg_pid != LINE_PID
+
+
+def test_send_not_popped_out_while_user_types_elsewhere(fake: FakeLine, monkeypatch) -> None:
+    monkeypatch.setattr("accessible_line.line_ui.IDLE_WAIT", 0.2)
+    fake.idle_ms = 200
+    with pytest.raises(LineError) as exc:
+        fake.ui().send("Keep Memo", "hi", False, threading.Event(), allow_popout=True)
+    assert exc.value.code == "line_in_use"
+    assert fake.popped == [] and fake.invoked == [] and fake.sent == []
+
+
 def test_send_after_popout_waits_out_a_busy_user(fake: FakeLine, monkeypatch) -> None:
     monkeypatch.setattr("accessible_line.line_ui.IDLE_WAIT", 0.3)
     orig = fake.pop_out
@@ -385,3 +408,53 @@ def test_search_clear_never_types_into_a_chat_open_in_the_main_window(offlist: F
     offlist.ui().read("Keep Memo", 5, False, allow_popout=True)  # Keep Memo is in the list
     assert offlist.inputs["Family"] == "draft"
     assert offlist.search == ""  # cleared once the pop-out left the main window empty
+
+
+def test_input_during_the_search_stops_before_the_row_invoke(offlist: FakeLine) -> None:
+    """The search can take seconds: the idle gate is checked again right before the Invoke."""
+    orig = offlist.poster.chars
+
+    def user_types(hwnd: int, text: str) -> None:
+        orig(hwnd, text)
+        offlist.input_time += 1  # the user touched a key meanwhile (LINE is in the back)
+
+    offlist.poster.chars = user_types
+    with pytest.raises(LineError) as exc:
+        offlist.ui().read(HIDDEN, 5, False, allow_popout=True)
+    assert exc.value.code == "line_in_use"
+    assert offlist.invoked == [] and offlist.popped == [] and offlist.search == ""
+
+
+def test_input_before_the_popout_button_stops_it(fake: FakeLine) -> None:
+    fake.groups["Family"] = "4 people"
+    fake.open_chat = "Family"  # shown in main: no row Invoke, only the header button
+    polls = {"n": 0}
+
+    def user_arrives() -> None:
+        polls["n"] += 1
+        if polls["n"] == 2:  # after the gate's own reading
+            fake.input_time += 1
+
+    fake.on_input_poll = user_arrives
+    with pytest.raises(LineError) as exc:
+        fake.ui().read("Family", 5, allow_switch=False, group=True, allow_popout=True)
+    assert exc.value.code == "line_in_use" and fake.popped == []
+
+
+def test_minimized_line_is_reported_before_the_idle_wait(fake: FakeLine, monkeypatch) -> None:
+    monkeypatch.setattr("accessible_line.line_ui.IDLE_WAIT", 30)  # would hang if waited
+    fake.iconic = True
+    fake.keys_held = True
+    with pytest.raises(LineError) as exc:
+        fake.ui().read("Keep Memo", 5, allow_switch=False, allow_popout=True)
+    assert exc.value.code == "line_minimized"
+
+
+def test_read_opens_chat_row_invoke_waits_for_an_idle_user(monkeypatch) -> None:
+    monkeypatch.setattr("accessible_line.line_ui.IDLE_WAIT", 0.2)
+    f = FakeLine()
+    f.open_chat = "Keep Memo"
+    f.idle_ms = 200
+    with pytest.raises(LineError) as exc:
+        f.ui().read("Family", 1, allow_switch=True)
+    assert exc.value.code == "line_in_use" and f.invoked == []

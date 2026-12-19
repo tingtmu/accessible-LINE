@@ -29,7 +29,7 @@ Read (M1) and send (M2). See [ROADMAP.md](ROADMAP.md).
 |---|---|
 | `get_status` | Settings (with the allowlist and agent changes awaiting your review), config/audit paths, LINE state, what blocks a send |
 | `list_allowed_chats` | Allowlisted chats as seen in the chat list (unread count, preview). Does **not** mark anything read |
-| `read_messages(chat_name, limit)` | Latest messages of an allowlisted chat (up to 300; scrolls a popped-out chat for older ones) |
+| `read_messages(chat_name, limit)` | Latest messages of an allowlisted chat (up to 300; scrolls the chat for older ones) |
 | `send_message(chat_name, text, dry_run)` | Send a one-line message to a chat allowed to send |
 | `schedule_message(chat_name, text, send_at, window_minutes)` | Schedule a message for later; the tray app sends it (needs your approval by default) |
 | `list_scheduled_messages` / `cancel_scheduled_message(id)` | See or cancel scheduled messages |
@@ -49,21 +49,26 @@ default. If you set both `read_opens_chat` and `switch_main_chat` to `true`, `re
 opens the chat in the main window, which brings LINE to the front, **marks its messages as
 read** (the sender sees 已讀) and leaves that chat open. Sending never switches.
 
-**Or let it pop chats out for you (`auto_popout`, off by default).** When on, a chat that is
+**Or let it pop chats out for you (`auto_popout`, on by default; turn it off in the settings app).** A chat that is
 not open is popped out the way you would do it (select it in the chat list, then the chat
 header's *Open in separate window* / *以個別視窗開啟* button). This **brings LINE to the
-front once per chat** and marks its messages as read; the same call then reads or sends.
+front once per chat** (only after you have been idle for a moment, otherwise the call returns
+`line_in_use`) and marks its messages as read: an agent's first read of a chat that is not
+open pops it out, and while that window stays open, new messages are read as they arrive and
+a Watch on that chat pauses. The same call then reads or sends.
 With `hand_back_focus` (on by default; settings app only) the window you were using gets the
 screen back right after the pop out, if you are not using the keyboard or mouse at that
 moment. Windows only allows this after input, so the server makes one mouse "move" of zero
 pixels (the cursor does not move, nothing is clicked). It needs LINE's main window open
 (not minimized or hidden to the tray), and the
-chat visible in the chat list. Turn it on in the settings app.
+chat visible in the chat list.
 
-**Older messages.** In a popped-out chat, `read_messages` with a `limit` larger than what
+**Older messages.** In a popped-out chat or the chat open in LINE's main window, `read_messages` with a `limit` larger than what
 LINE has loaded scrolls the chat up in the background (window messages to LINE, like
 typing: your mouse and keyboard are untouched), reads, and scrolls back to the bottom. It
-leaves the chat alone if you have scrolled it up yourself or are using LINE.
+leaves the chat alone if you have scrolled it up yourself or are using LINE. In the main
+window it also checks that the chat is still the one it started with, and stops if you click
+another chat.
 
 ## Settings app (tray icon)
 The MCP server starts a small tray icon (`accessible-line-settings`) the first time it runs.
@@ -106,8 +111,9 @@ the two shortcuts and `%LOCALAPPDATA%\accessible-line`.
   `config_invalid`.
 
 ## Sending
-A message you send is **real**: everyone in the chat sees it. Sending is off by default.
-To allow it, set `"send_enabled": true` and `"send": true` on the chat in `config.json`.
+A message you send is **real**: everyone in the chat sees it. No chat can be sent to until you allow it:
+set `"send": true` on the chat in the settings app or `config.json` (`send_enabled` is on by
+default; turn it off to block all sending).
 
 - **How it works:** the server posts a click on LINE's message box, then the characters and
   Return, as window messages to LINE's own window (`PostMessage`). Your mouse, keyboard and

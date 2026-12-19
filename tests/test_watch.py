@@ -268,6 +268,15 @@ def test_watcher_fires_once_and_toasts_the_chat_name_only(env):
     assert set(ev) == {"ts", "event", "actor", "chat", "id"}  # no text, no sender
 
 
+def test_watcher_keeps_the_entries_it_read_for_the_window(env):
+    _fake, app = env
+    server.watch_chat("Family")
+    w = watcher_for(app, lambda: T0)
+    assert w.entries == ()
+    w.tick()
+    assert [e.chat for e in w.entries] == ["Family"]
+
+
 def test_watcher_polls_at_its_interval_and_only_while_active(env):
     fake, app = env
     now = [T0]
@@ -420,7 +429,7 @@ def test_tray_poll_drains_watch_toasts_once():
         scheduler=SimpleNamespace(tick=lambda: None),
         watcher=SimpleNamespace(tick=lambda: None, take_replied=lambda: ["A", "B"]),
         icon=SimpleNamespace(visible=True, notify=lambda *a: sent.append(a)),
-        welcome=False, updated=False, _poll=lambda: None,
+        welcome=False, updated=False, _poll=lambda: None, window=None,
         _poll_schedule=lambda: None, _update_badge=lambda: None,
         store=SimpleNamespace(path=None), digest=None, count=0,
     )  # fmt: skip

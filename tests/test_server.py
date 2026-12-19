@@ -29,6 +29,8 @@ def env(tmp_path):
     store.path.write_text(
         json.dumps(
             {
+                "send_enabled": False,
+                "auto_popout": False,
                 "read_opens_chat": True,
                 "switch_main_chat": True,
                 "chats": [{"name": "Keep Memo"}, {"name": "Family"}],
@@ -229,6 +231,7 @@ def send_env(env):
         json.dumps(
             {
                 "send_enabled": True,
+                "auto_popout": False,
                 "message_prefix": "[bot] ",
                 "chats": [{"name": "Keep Memo", "send": True}, {"name": "Family"}],
             }
@@ -517,17 +520,22 @@ def _write(app, data):
 
 def test_status_ready_to_send_lists_all_blockers(env):
     fake, app = env
-    _write(app, {
-        "agent_changes_to_review": ["x"],
-        "chats": [{"name": "Keep Memo", "send": True}, {"name": "Family", "send": False}],
-    })  # fmt: skip
+    chats = [{"name": "Keep Memo", "send": True}, {"name": "Family", "send": False}]
 
     def ready() -> dict:
         return server.get_status().model_dump(mode="json")["ready_to_send"]
 
+    _write(app, {"send_enabled": False, "auto_popout": False,
+                 "agent_changes_to_review": ["x"], "chats": chats})  # fmt: skip
     assert ready() == {
         "Keep Memo": {"ready": False, "blockers": ["send_disabled", "pending_review", "not_open"]}
     }
+    _write(app, {"agent_changes_to_review": ["x"], "chats": chats})  # fmt: skip
+    assert ready()["Keep Memo"] == {
+        "ready": False,
+        "blockers": ["pending_review"],
+        "will_pop_out": True,
+    }  # new defaults: no send_disabled
     _write(app, {"send_enabled": True, "auto_popout": True,
                  "chats": [{"name": "Keep Memo", "send": True}]})  # fmt: skip
     assert ready()["Keep Memo"] == {"ready": True, "blockers": [], "will_pop_out": True}

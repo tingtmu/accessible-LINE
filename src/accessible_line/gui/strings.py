@@ -14,7 +14,7 @@ EN: dict[str, str] = {
     "menu_quit": "Quit",
     "menu_version": "Version {v}",
     "version": "Version {v}",
-    "toast_welcome": "accessible-LINE is ready. Add the LINE chats your AI agent may read in the settings window. Reopen it any time from the Start menu or the desktop.",
+    "toast_welcome": "accessible-LINE is ready. Add the chats your AI agent may read in the settings window. Sending needs the Send tick on a chat. An agent's first read of a chat pops it out and marks its messages read.",
     "toast_title": "accessible-LINE",
     "toast_body": "The AI agent changed {n} permission setting(s). Sending is paused until you "
     "check them: click the accessible-LINE tray icon.",
@@ -41,6 +41,8 @@ EN: dict[str, str] = {
     "min_interval": "Min seconds between sends",
     "per_hour": "Max sends per hour",
     "advanced_title": "Advanced (bring LINE to the front)",
+    "advanced_hint": "Pop-outs wait until you are idle and mark the chat's messages read.\n"
+    "The last two switch the main window's chat.",
     "read_opens_chat": "Reading may open the chat",
     "switch_main_chat": "Allow switching the main window's chat",
     "subtitle": "What your AI agent may read and send in LINE",
@@ -69,6 +71,14 @@ EN: dict[str, str] = {
     "col_read": "Read",
     "col_send": "Send",
     "col_group": "Group",
+    "col_watch": "Watching",
+    "watch_until": "until {time}",
+    "watch_until_day": "until {date} {time}",
+    "watch_replied": "replied {time}",
+    "watch_replied_day": "replied {date} {time}",
+    "watch_paused_chat_open": "chat window open",
+    "watch_paused_line_minimized": "LINE minimized",
+    "watch_paused": "paused",
     "add": "Type a name…",
     "remove": "Remove",
     "add_prompt": "Exact chat name as LINE shows it:",
@@ -107,11 +117,10 @@ EN: dict[str, str] = {
     "st_cancelled": "cancelled",
     "st_missed": "not sent in time (missed)",
     "reset": "Restore defaults",
-    "reset_confirm": "Put every setting back to its default?\n\nYour chat list stays as it is. "
-    "Sending turns off (“Allow sending messages” is off by default), and so does "
-    "auto pop out. Dry run, the message prefix, the limits, the tray icon, the text size and the "
-    "Advanced switches also go back to their defaults: "
-    "check them before you turn sending on again.",
+    "reset_confirm": "Put every setting back to its default?\n\nYour chat list stays as it is, "
+    "and so do “Allow sending messages” and auto pop out (a reset never turns them on). "
+    "Dry run, the message prefix, the limits, the tray icon, the text size and the "
+    "Advanced switches go back to their defaults: check them afterwards.",
     "reset_yes": "Restore defaults",
     "reset_done": "Settings restored to defaults. Your chat list was kept.",
     "reloaded": "config.json was changed elsewhere (maybe by an agent) and was reloaded.",
@@ -181,7 +190,7 @@ ZH: dict[str, str] = {
     "menu_quit": "結束",
     "menu_version": "版本 {v}",
     "version": "版本 {v}",
-    "toast_welcome": "accessible-LINE 已就緒。請在設定視窗加入 AI agent 可以讀取的 LINE 聊天。之後可隨時從開始功能表或桌面再開啟。",
+    "toast_welcome": "accessible-LINE 已就緒。請在設定視窗加入 AI agent 可以讀取的 LINE 聊天；傳送仍需在該聊天勾選「傳送」。agent 第一次讀取某個聊天時會把它彈出成視窗，並讓其訊息變成已讀。之後可隨時從開始功能表或桌面再開啟。",
     "toast_title": "accessible-LINE",
     "toast_body": "AI agent 變更了 {n} 項權限設定。在你確認前會暫停傳送訊息，"
     "請點 accessible-LINE 的 tray 圖示查看。",
@@ -206,6 +215,8 @@ ZH: dict[str, str] = {
     "min_interval": "兩次傳送最少間隔（秒）",
     "per_hour": "每小時最多傳送數",
     "advanced_title": "進階（會讓 LINE 跳到前景）",
+    "advanced_hint": "彈出視窗會等你閒置時才進行，並讓該聊天的訊息變成已讀。\n"
+    "後兩項會切換主視窗的聊天。",
     "read_opens_chat": "讀取時可開啟聊天",
     "switch_main_chat": "允許切換主視窗的聊天",
     "subtitle": "設定 AI agent 可以在 LINE 讀取與傳送什麼",
@@ -234,6 +245,14 @@ ZH: dict[str, str] = {
     "col_read": "讀取",
     "col_send": "傳送",
     "col_group": "群組",
+    "col_watch": "監看中",
+    "watch_until": "到 {time}",
+    "watch_until_day": "到 {date} {time}",
+    "watch_replied": "已回覆 {time}",
+    "watch_replied_day": "已回覆 {date} {time}",
+    "watch_paused_chat_open": "聊天視窗開著",
+    "watch_paused_line_minimized": "LINE 已最小化",
+    "watch_paused": "暫停",
     "add": "手動輸入…",
     "remove": "移除",
     "add_prompt": "輸入 LINE 顯示的完整聊天名稱：",
@@ -271,8 +290,8 @@ ZH: dict[str, str] = {
     "st_missed": "未在時限內送出（missed）",
     "reset": "恢復預設值",
     "reset_confirm": "要把所有設定恢復成預設值嗎？\n\n聊天清單會保留不變。"
-    "傳送訊息會被關閉（「允許傳送訊息」預設為關），自動以個別視窗開啟聊天也會關閉。"
-    "「預設只檢查、不實際傳送」、訊息前綴、各項上限、tray 圖示、文字大小和進階選項也會恢復預設值：重新開啟傳送前請先檢查。",
+    "「允許傳送訊息」和自動以個別視窗開啟聊天維持目前的狀態（恢復預設值不會把它們打開）。"
+    "「預設只檢查、不實際傳送」、訊息前綴、各項上限、tray 圖示、文字大小和進階選項會恢復預設值：之後請檢查一下。",
     "reset_yes": "恢復預設值",
     "reset_done": "設定已恢復成預設值，聊天清單已保留。",
     "reloaded": "config.json 在別處被修改（可能是 agent），已重新載入。",

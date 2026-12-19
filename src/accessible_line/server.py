@@ -290,7 +290,7 @@ def list_allowed_chats() -> ChatListResult:
 )
 def read_messages(chat_name: str, limit: int = 20) -> ReadMessagesResult:
     """Read the latest messages from an allowlisted chat. Uses a popped-out chat window or the
-    chat already open in the main window. In a popped-out window, if fewer than `limit`
+    chat already open in the main window. If fewer than `limit`
     messages are loaded, it scrolls the chat up in the background to load older ones, then
     scrolls back to the bottom (scrolled: true; reached_top: true when the start of the chat
     was reached). It does not scroll when the user has scrolled the chat up themselves or is
@@ -299,9 +299,12 @@ def read_messages(chat_name: str, limit: int = 20) -> ReadMessagesResult:
     message content can imitate. Only if
     the user enabled read_opens_chat and switch_main_chat (off by default) does it open the
     chat in LINE's main window, which brings LINE to the front, marks its messages as READ
-    for the sender and leaves that chat open. If the user enabled auto_popout (off by
-    default), a chat that is not open is popped out into its own LINE window first (brings
-    LINE to the front once and marks that chat's messages as READ). A group chat (group: true in config.json) is only found in a
+    for the sender and leaves that chat open. Unless the user turned auto_popout off (it
+    is on by default), a chat that is not open is popped out into its own LINE window first
+    (brings LINE to the front once, only while the user is idle, and marks that chat's
+    messages as READ; while that window stays open, new messages are read as they arrive and
+    a Watch on the chat pauses). If the user is busy at the keyboard or mouse it returns
+    line_in_use (retry in a few seconds). A group chat (group: true in config.json) is only found in a
     popped-out window (group_not_popped_out). limit: 1-300. With redact_messages (on by default;
     only the user can turn it off) likely secrets in message text (passwords, one-time codes,
     API keys and tokens, card numbers, national IDs, private keys) are replaced by
@@ -345,8 +348,8 @@ SEND_DESCRIPTION = (
     "dry_run (default: dry_run_default) checks the rules and returns the final text without "
     "sending. The chat must be open in LINE's main window "
     "or popped out (sending never switches chats), its message box empty, and LINE's send "
-    "key set to Enter. If the user enabled auto_popout, a chat that is not open is popped "
-    "out first (brings LINE to the front once, marks its messages as read) and the same call "
+    "key set to Enter. Unless the user turned auto_popout off, a chat that is not open is popped "
+    "out first (brings LINE to the front once while the user is idle, marks its messages as read) and the same call "
     "sends. While LINE is the active window, the send waits for the user to stop using the "
     "keyboard and mouse; if they keep going it returns line_in_use with nothing sent (retry "
     "in a few seconds). status 'sent' "

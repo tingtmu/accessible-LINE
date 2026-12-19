@@ -44,7 +44,12 @@ def test_numbers_carry_before_and_after() -> None:
 
 
 def test_every_widening_kind_is_plain_language() -> None:
-    before = Settings(chats=[{"name": "A [x] B", "read": False}], dry_run_default=True)
+    before = Settings(
+        chats=[{"name": "A [x] B", "read": False}],
+        dry_run_default=True,
+        send_enabled=False,
+        auto_popout=False,
+    )
     after = Settings(
         chats=[{"name": "A [x] B", "read": True, "send": True, "group": True}],
         send_enabled=True,

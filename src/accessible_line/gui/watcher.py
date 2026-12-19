@@ -61,6 +61,8 @@ class Watcher:
         self._replied: queue.SimpleQueue[str] = queue.SimpleQueue()
         self._mutex = winmutex.NamedMutex(watch.watcher_mutex(store.path))
         self.active = False
+        # The entries of the last successful read, for the settings window's Watching column.
+        self.entries: watch.Entries = ()
         self._activate()
 
     def _activate(self) -> None:
@@ -87,15 +89,15 @@ class Watcher:
         if self._stopping.is_set() or self.busy():
             return
         try:
-            if not self.active:
+            entries = self.entries = self.store.load().entries  # also in a tray that is not
+            if not self.active:  # the Watcher: the window shows what the active one does
                 self._activate()
                 if not self.active:
                     return
             now = self._clock()
-            entries = self.store.load().entries
             if watch.needs_housekeeping(entries, now):
                 self.store.update(lambda es: watch.housekeep(es, now))
-                entries = self.store.load().entries
+                entries = self.entries = self.store.load().entries
             if not any(e.state == "watching" for e in entries):
                 return
             if self._last_start is not None and (now - self._last_start).total_seconds() < (

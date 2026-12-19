@@ -32,20 +32,21 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
 - [x] **Redact sensitive info in LINE messages** (plan/016): likely secrets in message text
   and previews become `[REDACTED:<kind>]`; human-only `redact_messages`, on by default. The
   settings-app toggle follows in the next release.
-- Hand-back restores the foreground but not the z-order (LINE stays above other windows;
-  cosmetic, sketch in `research/foreground.md`).
+- [x] **z-order after hand-back** (plan/018): LINE's windows that jumped go back below the
+  window that was above them (`SetWindowPos`, no activation).
 
 ## Later
-- Find chats not visible in the chat list (via the search box, without taking focus).
+- [x] **Find chats not visible in the chat list** (plan/018): `auto_popout` types the name into
+  the search box with posted input (LINE stays in the background until the row opens).
 - [x] **Monitor and notify new messages** (plan/019): `watch_chat` waits for the next incoming
   message in a chat; the tray's Watcher polls the chat list's unread counts and toasts.
-- Wheel scrolling in the main window (only popped-out windows scroll today); confirm the
-  zh-TW read-receipt shape (`已讀`).
+- [x] **Wheel scrolling in the main window** and the zh-TW read mark `已讀` (plan/018).
 - Test and document more agents (Gemini CLI, Cursor, VS Code).
 - macOS support (Accessibility API), if there is demand.
 - [x] **Track replies** (plan/019): the same Watch (`watch_chat`, `list_watches`,
   `cancel_watch`).
-- **Settings GUI design and UX**: improve layout, wording and flow of the settings tray app.
+- [x] **Settings GUI** (plan/020): defaults that work out of the box (`send_enabled`,
+  `auto_popout` on; per-chat `send` still off), a "Watching" column, Advanced card regrouped.
 
 ## Not planned
 - **Send files**: LINE's file button opens a Windows file dialog (takes the foreground),
@@ -56,6 +57,7 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
 
 ## Known limitation (documented in README)
 Switching chats in the background is not possible (row Invoke and a posted row click both
-bring LINE to the front), so `read_opens_chat` / `switch_main_chat` / `auto_popout` are off
-by default. Chats must be popped out or already open in the main window, or the user opts in
-to `auto_popout`. Revisit only with a new mechanism.
+bring LINE to the front), so `read_opens_chat` / `switch_main_chat` are off by default and
+`auto_popout` (on by default since plan/020) brings LINE forward once per chat, after the
+user is idle. Otherwise chats must be popped out or already open in the main window.
+Revisit only with a new mechanism.

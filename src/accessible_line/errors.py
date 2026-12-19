@@ -47,8 +47,9 @@ MESSAGES: dict[str, str] = {
     "popped-out chat window titled exactly with the chat name.",
     "too_long": "The message (with message_prefix) is longer than max_length.",
     "rate_limited": "Send rate limit reached (rate_limit in config.json).",
-    "line_in_use": "LINE is the active window and the user is using the keyboard or mouse, "
-    "so nothing was typed (or our text was removed again). Retry in a few seconds.",
+    "line_in_use": "The user is using the keyboard or mouse (in LINE, or anywhere before LINE "
+    "would be brought forward), so nothing was typed, opened or popped out (or our text was "
+    "removed again). Retry in a few seconds.",
     "line_busy": "A previous read_messages call (it may scroll a chat) is still finishing. "
     "Retry in a moment; if this persists, restart the MCP server.",
     "send_busy": "A previous send is still finishing. Retry in a moment; if this persists, "

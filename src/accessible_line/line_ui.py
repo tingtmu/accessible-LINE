@@ -32,6 +32,7 @@ EDGE_PX = 2
 HAND_BACK_WAIT = 2.0  # how long LINE may take to activate a new popped-out window
 HAND_BACK_SETTLE = 0.3
 _POPPED_SOURCES = ("popped_out_window", "popped_out_now")
+_MAIN_SOURCES = ("main_window", "main_window_switched")
 log = logging.getLogger(__name__)
 
 
@@ -78,10 +79,12 @@ class InputGuard:
         self._front = line_in_front
         self._start: int | None = None
 
-    def begin(self, wait: float | None = None) -> None:
+    def begin(self, wait: float | None = None, always: bool = False) -> None:
+        """Wait for an idle user when LINE is in front (`always`: also when it is behind,
+        for the pop-out jump, which takes the foreground from whatever the user is typing)."""
         d = self._desktop
         wait = IDLE_WAIT if wait is None else wait
-        if self._front():
+        if always or self._front():
 
             def idle() -> bool:
                 t = d.last_input()
@@ -102,6 +105,12 @@ class InputGuard:
 
     def check(self) -> None:
         if not self.ok():
+            raise LineError("line_in_use")
+
+    def check_always(self) -> None:
+        """After `begin(always=True)`: no new input and no key held, also with LINE behind."""
+        d = self._desktop
+        if d.last_input() != self._start or d.keys_down():
             raise LineError("line_in_use")
 
 
@@ -375,7 +384,7 @@ class LineUi:
     ) -> tuple[Window, Node, Source]:
         """(window, chat panel, source) for `name`. `strict` (sends) refuses any ambiguity.
 
-        `allow_popout` (opt-in `auto_popout`): a chat that is not popped out is popped out
+        `allow_popout` (`auto_popout`, on by default since plan/020): a chat that is not popped out is popped out
         first, which brings LINE to the front; the call goes on (a send behind its input
         guard).
         """
@@ -411,6 +420,8 @@ class LineUi:
             raise LineError("not_visible")
         if len(matches) > 1:
             raise LineError("ambiguous")
+        # The Invoke may bring LINE forward (read_opens_chat): only while the user is idle.
+        InputGuard(self._desktop, self._line_in_foreground).begin(always=True)
         matches[0].invoke()
         deadline = time.monotonic() + self._switch_timeout
         while True:
@@ -428,28 +439,33 @@ class LineUi:
 
     def _popout(self, name: str, group: bool, strict: bool = False) -> tuple[Window, Node]:
         """Pop `name` out of the main window: row Invoke (switches the main chat), then the
-        header's "open in separate window" Button. Both bring LINE to the front (opt-in only,
-        research/m2-send-options.md). A minimized or hidden main window is refused (restoring
+        header's "open in separate window" Button. Both bring LINE to the front (`auto_popout`,
+        research/m2-send-options.md), so first wait for an idle user (plan/020). A minimized or hidden main window is refused (restoring
         windows stays forbidden). `strict` (sends) needs exactly one new matching window.
         With `hand_back_focus`, the window that was in front gets the foreground back."""
-        prev = self._desktop.foreground_window()
+        # The jump takes the foreground: never while the user types somewhere else (their next
+        # keys would land in a friend's chat input). plan/020.
         main, others = self._snapshot()
-        root = self._require_main_tree(main, others)
+        root = self._require_main_tree(main, others)  # first: a minimized LINE fails at once
+        guard = InputGuard(self._desktop, self._line_in_foreground)
+        guard.begin(always=True)
+        prev = self._desktop.foreground_window()
         anchor = self._z_anchor(main.info.hwnd, prev)  # type: ignore[union-attr]
         hwnd = main.info.hwnd  # type: ignore[union-attr]
         if hwnd in _search_left:
             self._clear_search(root, hwnd)
         try:
-            return self._switch_and_pop(main, root, name, group, strict, prev, anchor)  # type: ignore[arg-type]
+            return self._switch_and_pop(main, root, name, group, strict, prev, anchor, guard)  # type: ignore[arg-type]
         finally:  # after the hand-back: LINE is behind, the main window shows no chat
             if hwnd in _search_left:
                 self._clear_search(root, hwnd)
 
     def _switch_and_pop(
         self, main: Window, root: Node, name: str, group: bool, strict: bool, prev: int,
-        anchor: int,
+        anchor: int, guard: InputGuard,
     ) -> tuple[Window, Node]:  # fmt: skip
         hwnd = main.info.hwnd
+        row_invoked = False
         if not self._shows_in_main(root, name, group):
             matches = [r for r in chat_rows(root) if parsing.row_matches(r.name, name)]
             if not matches:
@@ -459,7 +475,9 @@ class LineUi:
                 raise LineError("not_visible")
             if len(matches) > 1:
                 raise LineError("ambiguous")
+            guard.check_always()  # the search above may have taken seconds
             matches[0].invoke()
+            row_invoked = True
             if not _wait_until(
                 lambda: self._shows_in_main(root, name, group), self._switch_timeout, 0.15
             ):
@@ -472,6 +490,8 @@ class LineUi:
         ]
         if len(buttons) != 1:
             raise LineError("ui_not_recognized")
+        if not row_invoked:  # a row Invoke is itself input: only check when there was none
+            guard.check_always()
         buttons[0].invoke()
         found: list[tuple[Window, Node]] = []
 
@@ -670,6 +690,14 @@ class LineUi:
         result = self._read_stable(panel, name, limit, source)
         if result.count < limit and source in _POPPED_SOURCES:
             result = self._read_older(win, panel, limit, result)
+        elif result.count < limit and source in _MAIN_SOURCES and win.root is not None:
+            # The main window's chat can change under us (the user clicks another chat): a
+            # scroll and the final read only go on while it still shows `name` (plan/018).
+            root = win.root
+            result = self._read_older(
+                win, panel, limit, result,
+                still=lambda: shows_chat(root, _chat_panel(root), name, group),
+            )  # fmt: skip
         if not redact_text:
             return result
         msgs = [m.model_copy(update={"untrusted_text": redact.redact(m.untrusted_text)})
@@ -702,9 +730,14 @@ class LineUi:
             time.sleep(0.15)
 
     def _read_older(
-        self, win: Window, panel: Node, limit: int, loaded: MessagesRead
+        self,
+        win: Window,
+        panel: Node,
+        limit: int,
+        loaded: MessagesRead,
+        still: Callable[[], bool] = lambda: True,
     ) -> MessagesRead:
-        """Scroll a popped-out chat up with posted wheel messages until `limit` messages are
+        """Scroll a chat up with posted wheel messages until `limit` messages are
         loaded, the top is reached or the budget runs out; read; scroll back to the bottom.
 
         Skipped (the loaded messages are returned, scrolled false) when the user has scrolled up to read
@@ -712,6 +745,13 @@ class LineUi:
         (Qt would give it the wheel), or when the user is busy in LINE (input guard).
         research/line-behaviors.md, plan/008.
         """
+
+        def same_chat() -> bool:
+            try:
+                return still()
+            except Exception:  # noqa: BLE001 - a vanished tree: treat as changed
+                return False
+
         lst = _message_list(panel)
         left, top, right, bottom = lst.rect()
         items = _texts(lst)
@@ -753,17 +793,25 @@ class LineUi:
                 else:
                     wheel(SCROLL_BURST)
                     time.sleep(0.15)
-                if len(parsing.parse_messages(message_names(panel))) >= limit:
+                if not same_chat() or len(parsing.parse_messages(message_names(panel))) >= limit:
                     break
-            result = _messages(panel, loaded.chat_name, limit, loaded.source)
+            # The header and the list change at different times when the user clicks another
+            # chat: read only while neither the guard nor the header objects, and once more
+            # after the read (a click during it may have swapped the list under us).
+            result = loaded
+            if guard.ok() and same_chat():
+                read = _messages(panel, loaded.chat_name, limit, loaded.source)
+                if guard.ok() and same_chat():
+                    result = read
         finally:
-            if up:
-                self._scroll_back(lst, hwnd, cx, cy, bottom, guard)
+            if up and same_chat():  # never scroll a chat the user switched to
+                self._scroll_back(lst, hwnd, cx, cy, bottom, guard, same_chat)
         return result.model_copy(update={"scrolled": up > 0, "reached_top": reached_top})
 
     def _scroll_back(
-        self, lst: Node, hwnd: int, cx: int, cy: int, bottom: int, guard: InputGuard
-    ) -> None:
+        self, lst: Node, hwnd: int, cx: int, cy: int, bottom: int, guard: InputGuard,
+        same_chat: Callable[[], bool] = lambda: True,
+    ) -> None:  # fmt: skip
         """Back to the bottom (the *current* last item in view: new messages may have come).
         A mere mouse move must not leave the chat parked on old history (later reads would
         take that for the user's own scrolling), so this stops only while LINE is in front
@@ -773,6 +821,8 @@ class LineUi:
             while time.monotonic() < deadline:
                 if self._line_in_foreground() and self._desktop.keys_down():
                     break
+                if not same_chat():  # the user switched chats: never scroll their new one
+                    return
                 items = _texts(lst)
                 if not items or items[-1].rect()[3] <= bottom + EDGE_PX:
                     return

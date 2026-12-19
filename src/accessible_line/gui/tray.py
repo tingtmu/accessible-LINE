@@ -173,11 +173,11 @@ class TrayApp:
                     self.latest = self._found
                 self._show_update()
             elif cmd == "update_stalled":
-                self.icon.notify(t("toast_update_stalled"), t("toast_title"))
+                notify(self.icon, t("toast_update_stalled"))
             elif cmd == "update_failed":
                 self.updating = False
                 self._show_update()
-                self.icon.notify(t("toast_update_failed"), t("toast_title"))
+                notify(self.icon, t("toast_update_failed"))
             elif cmd == "quit":
                 self.root.quit()
                 return
@@ -187,17 +187,19 @@ class TrayApp:
         self.root.after(POLL_MS, self._poll)  # first: one error must not stop polling
         self.scheduler.tick()  # time-based: every poll, also before the icon shows
         self.watcher.tick()
+        if self.window is not None and self.window.alive():
+            self.window.set_watching(self.watcher.entries)  # cells set only where they changed
         if not self.icon.visible:
             return  # a notification before the icon exists is lost: wait for it
         if self.welcome:
             self.welcome = False
-            self.icon.notify(t("toast_welcome"), t("toast_title"))
+            notify(self.icon, t("toast_welcome"))
         if self.updated:
             self.updated = False
-            self.icon.notify(t("toast_updated", v=__version__), t("toast_title"))
+            notify(self.icon, t("toast_updated", v=__version__))
         replied = self.watcher.take_replied()
         if replied:  # one toast per poll; a chat name only (toasts can show when locked)
-            self.icon.notify(watch_toast(replied), t("toast_title"))
+            notify(self.icon, watch_toast(replied))
         self._poll_schedule()
         digest = model.file_digest(self.store.path)
         if digest != self.digest:
@@ -206,7 +208,7 @@ class TrayApp:
             if count and not self.count:
                 # Only a count: review entries hold chat names, and toasts persist in the
                 # Action Center and may show on the lock screen.
-                self.icon.notify(t("toast_body", n=count), t("toast_title"))
+                notify(self.icon, t("toast_body", n=count))
             self.count = count
             self.icon.update_menu()
             if self.window is not None and self.window.alive():
@@ -235,7 +237,7 @@ class TrayApp:
         pending = sum(e.state == "pending_approval" for e in entries)
         if pending > self.pending:
             # A count only: never a chat name or message text in a toast.
-            self.icon.notify(t("toast_scheduled", n=pending), t("toast_title"))
+            notify(self.icon, t("toast_scheduled", n=pending))
         self.pending = pending
         self.icon.update_menu()
         if self.window is not None and self.window.alive():
@@ -254,6 +256,7 @@ class TrayApp:
                                          update_check=check)  # fmt: skip
             self.window.set_pending(self.pending)
             self.window.set_update(self.latest, self.updating)
+            self.window.set_watching(self.watcher.entries)
         self.window.show(focus)
 
     def open_scheduled(self) -> None:
@@ -350,6 +353,15 @@ class TrayApp:
 def opens_scheduled(pending: int) -> bool:
     """A left click on the icon opens Scheduled messages while some wait for approval."""
     return pending > 0
+
+
+def notify(icon_: object, text: str, title: str | None = None) -> None:
+    """Show a toast; a failure (e.g. text over the 256-char limit) is logged by type only and
+    never stops the poll that called it."""
+    try:
+        icon_.notify(text, title or t("toast_title"))  # type: ignore[attr-defined]
+    except Exception as exc:  # noqa: BLE001
+        log.error("toast failed: %s", type(exc).__name__)
 
 
 def watch_toast(chats: list[str]) -> str:

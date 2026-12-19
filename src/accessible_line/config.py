@@ -40,7 +40,8 @@ class ChatRule(BaseModel):
 
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    send_enabled: bool = False
+    # On by default (plan/020): a chat still needs its own `send` permission.
+    send_enabled: bool = True
     dry_run_default: bool = False
     message_prefix: str = ""
     max_length: int = Field(2000, ge=1, le=10000)
@@ -48,12 +49,13 @@ class Settings(BaseModel):
     # Off by default: switching chats (row Invoke) brings LINE to the foreground.
     read_opens_chat: bool = False
     switch_main_chat: bool = False
-    # Opt-in: pop a chat that is not open out into its own window (row Invoke + the header's
-    # "open in separate window" Button). This brings LINE to the front once per chat.
-    auto_popout: bool = False
+    # On by default since plan/020 (the user can turn it off): pop a chat that is not open out
+    # into its own window (row Invoke + the header's "open in separate window" Button). This
+    # brings LINE to the front once per chat, only while the user is idle.
+    auto_popout: bool = True
     # Human-only (not in UPDATABLE_KEYS): after auto_popout brings LINE to the front, give the
     # foreground back to the window the user was using (best effort, research/foreground.md).
-    # On by default: it only acts after an opt-in auto_popout jump (plan/009).
+    # On by default: it only acts after an auto_popout jump (plan/009).
     hand_back_focus: bool = True
     # Human-only (not in UPDATABLE_KEYS): a Scheduled message the agent creates waits for the
     # user's approval in the settings app before it can be sent (plan/010).

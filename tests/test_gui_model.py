@@ -183,7 +183,9 @@ def test_reset_restores_settings_but_keeps_chats_and_review(store: ConfigStore) 
     )  # fmt: skip
     shown = model.save(store, shown, custom, approve=False)
     reset = model.reset(shown.settings)
-    assert reset.max_length == Settings().max_length and not reset.send_enabled
+    assert reset.max_length == Settings().max_length
+    assert reset.send_enabled == shown.settings.send_enabled  # a reset never widens
+    assert reset.auto_popout == shown.settings.auto_popout
     assert reset.hand_back_focus and reset.font_size == "medium"
     assert reset.chats == shown.settings.chats
     assert reset.agent_changes_to_review == ["x agent: send_enabled enabled"]
@@ -228,3 +230,24 @@ def test_running_sees_only_that_versions_tray(tmp_path: Path) -> None:
         assert not single_instance.running(cfg, "0.0.1")
     finally:
         single_instance._k32().CloseHandle(handle)
+
+
+def test_every_toast_fits_the_256_char_balloon_limit() -> None:
+    from accessible_line.gui import strings
+
+    values = {"n": 99, "v": "10.20.30", "chat": "x" * 60}
+    for table in (strings.EN, strings.ZH):
+        for key, text in table.items():
+            if key.startswith("toast_"):
+                assert len(text.format(**values)) < 256, key
+
+
+def test_a_failing_toast_never_raises() -> None:
+    from types import SimpleNamespace
+
+    from accessible_line.gui.tray import notify
+
+    def boom(*_a: object) -> None:
+        raise ValueError("too long")
+
+    notify(SimpleNamespace(notify=boom), "text")  # logged by type, not raised

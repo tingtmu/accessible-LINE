@@ -64,8 +64,14 @@ def build(base: Settings, form: dict[str, Any]) -> Settings:
 
 def reset(base: Settings) -> Settings:
     """Shipped defaults for every setting; the allowlist (`chats`) and the review list are the
-    user's data and stay as they are (plan/009)."""
-    return Settings(chats=base.chats, agent_changes_to_review=list(base.agent_changes_to_review))
+    user's data and stay as they are (plan/009). `send_enabled` and `auto_popout` keep their
+    current values: a human reset never widens what an agent may do (plan/020)."""
+    return Settings(
+        chats=base.chats,
+        agent_changes_to_review=list(base.agent_changes_to_review),
+        send_enabled=base.send_enabled,
+        auto_popout=base.auto_popout,
+    )
 
 
 def save(store: ConfigStore, shown: Snapshot, new: Settings, approve: bool) -> Snapshot:

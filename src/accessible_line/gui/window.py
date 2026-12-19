@@ -8,26 +8,28 @@ from __future__ import annotations
 
 import tkinter as tk
 from collections.abc import Callable
+from datetime import UTC, datetime
 from tkinter import simpledialog, ttk
 
 from PIL import ImageTk
 
-from .. import __version__
+from .. import __version__, watch
 from ..config import ConfigStore, Settings
 from ..errors import LineError
 from . import changes, icon, model, rounded, theme
+from .chats_table import watch_cells
 from .dialogs import ask_yes_no
 from .picker import PickerDialog
 from .rounded import RoundButton, RoundCard
 from .strings import t
 
-_BOOL_KEYS = (
-    "send_enabled", "dry_run_default", "approve_scheduled", "auto_popout", "hand_back_focus",
-    "start_tray",
-)  # fmt: skip
-_ADVANCED_KEYS = ("read_opens_chat", "switch_main_chat")
+_BOOL_KEYS = ("send_enabled", "dry_run_default", "approve_scheduled", "start_tray")
+# Everything that brings LINE to the front, grouped in one card (plan/020).
+_ADVANCED_KEYS = ("auto_popout", "hand_back_focus", "read_opens_chat", "switch_main_chat")
 _TEXT_KEYS = ("message_prefix", "max_length", "min_interval", "per_hour")
-_CHAT_COLS = ("read", "send", "group")
+_CHAT_COLS = ("read", "send", "group")  # the permission columns: the user toggles these
+_WATCH_COL = "watch"  # read-only: who is being watched right now (watches.json)
+_TREE_COLS = ("name", *_CHAT_COLS, _WATCH_COL)
 TEXT_SAVE_DELAY_MS = 700
 REVIEW_MAX_LINES = 8
 
@@ -54,6 +56,7 @@ class SettingsWindow:
         self.update_check = update_check  # (checked, on_toggle); None: no update checks
         self.snapshot: model.Snapshot | None = None
         self.seen_review: set[str] | None = None  # None until the first load
+        self._watch_cells: dict[str, str] = {}
         self._loading = False
         self._pending: str | None = None
         self.top = tk.Toplevel(root, background=theme.CREAM)
@@ -158,9 +161,9 @@ class SettingsWindow:
         card = RoundCard(parent, t("chats_title"))
         box = card.body
         ttk.Label(box, text=t("chats_hint"), style="Muted.Card.TLabel").pack(anchor="w")
-        self.tree = ttk.Treeview(box, columns=("name", *_CHAT_COLS), show="headings", height=8)
+        self.tree = ttk.Treeview(box, columns=_TREE_COLS, show="headings", height=8)
         self.tree.heading("name", text=t("col_name"), anchor="w")
-        self.tree.column("name", width=220, anchor="w")
+        self.tree.heading(_WATCH_COL, text=t("col_watch"), anchor="w")
         for col in _CHAT_COLS:
             self.tree.heading(col, text=t(f"col_{col}"))
         self._size_columns()
@@ -174,8 +177,11 @@ class SettingsWindow:
         return card
 
     def _size_columns(self) -> None:
+        self.tree.column("name", width=theme.px(200), minwidth=theme.px(90), anchor="w")
         for col in _CHAT_COLS:
-            self.tree.column(col, width=theme.px(60), anchor="center", stretch=False)
+            self.tree.column(col, width=theme.px(62), minwidth=theme.px(44), anchor="center",
+                             stretch=False)  # fmt: skip
+        self.tree.column(_WATCH_COL, width=theme.px(120), minwidth=theme.px(60), anchor="w")
 
     def _build_general(self, parent: ttk.Frame) -> RoundCard:
         card = RoundCard(parent, t("general_title"))
@@ -205,6 +211,8 @@ class SettingsWindow:
 
     def _build_advanced(self, parent: ttk.Frame) -> RoundCard:
         card = RoundCard(parent, t("advanced_title"))
+        ttk.Label(card.body, text=t("advanced_hint"), style="Muted.Card.TLabel",
+                  justify="left").pack(anchor="w", pady=(0, 2))  # fmt: skip
         for key in _ADVANCED_KEYS:
             self.vars[key] = tk.BooleanVar()
             ttk.Checkbutton(card.body, text=t(key), variable=self.vars[key]).pack(anchor="w")
@@ -240,7 +248,7 @@ class SettingsWindow:
             self.tree.delete(*self.tree.get_children())
             for c in s.chats:
                 values = (c.name, *(_mark(getattr(c, k)) for k in _CHAT_COLS))
-                self.tree.insert("", "end", values=values)
+                self.tree.insert("", "end", values=(*values, self._watch_cells.get(c.name, "")))
         finally:
             self._loading = False
         self._apply_size(s.font_size)
@@ -304,9 +312,9 @@ class SettingsWindow:
 
         chats = []
         for item in self.tree.get_children():
-            name, *flags = self.tree.item(item, "values")
-            perms = {k: f == _mark(True) for k, f in zip(_CHAT_COLS, flags, strict=True)}
-            chats.append({"name": name, **perms})
+            row = dict(zip(_TREE_COLS, self.tree.item(item, "values"), strict=True))
+            perms = {k: row[k] == _mark(True) for k in _CHAT_COLS}
+            chats.append({"name": row["name"], **perms})
         return {
             **{k: bool(self.vars[k].get()) for k in (*_BOOL_KEYS, *_ADVANCED_KEYS)},
             "message_prefix": self.vars["message_prefix"].get(),
@@ -402,14 +410,26 @@ class SettingsWindow:
         if self.tree.identify_region(event.x, event.y) != "cell":
             return
         item = self.tree.identify_row(event.y)
-        col = self.tree.identify_column(event.x)  # "#1" = name
-        if not item or col in ("", "#1"):
+        col = self.tree.identify_column(event.x)  # "#N": 1-based, in `_TREE_COLS` order
+        if not item or not col:
             return
-        values = list(self.tree.item(item, "values"))
-        idx = int(col[1:]) - 1
-        values[idx] = _mark(values[idx] != _mark(True))
-        self.tree.item(item, values=values)
+        key = _TREE_COLS[int(col[1:]) - 1]
+        if key not in _CHAT_COLS:  # the name and the Watching column are never toggled
+            return
+        self.tree.set(item, key, _mark(self.tree.set(item, key) != _mark(True)))
         self._schedule(0)
+
+    def set_watching(self, entries: tuple[watch.Watch, ...]) -> None:
+        """Fill the Watching column from the tray's last read of watches.json (Tk thread).
+        Cells are set in place, only where the text changed (no row rebuild, no selection loss);
+        called every poll, so "until" times follow midnight."""
+        if not self.alive():
+            return
+        self._watch_cells = watch_cells(entries, datetime.now(UTC), t)
+        for item in self.tree.get_children():
+            text = self._watch_cells.get(self.tree.set(item, "name"), "")
+            if self.tree.set(item, _WATCH_COL) != text:
+                self.tree.set(item, _WATCH_COL, text)
 
     def _names(self) -> set[str]:
         return {self.tree.item(i, "values")[0] for i in self.tree.get_children()}
@@ -442,7 +462,8 @@ class SettingsWindow:
         names = self._names()
         for c in chats:
             if c["name"] not in names:
-                self.tree.insert("", "end", values=row_values(c, send))
+                values = (*row_values(c, send), self._watch_cells.get(c["name"], ""))
+                self.tree.insert("", "end", values=values)
         self._schedule(0)
 
     def _pick(self) -> None:

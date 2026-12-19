@@ -4,81 +4,84 @@ Session relay for the next session: only what is needed to pick up the work.
 Rewrite it whole at the end of each session (never append), drop anything done or stale,
 and keep it under 100 lines.
 
-## State (2026-12-18)
-- **2.4.0 is released** (PyPI, tag `v2.4.0`, GitHub Release): update from the tray
-  (plan/014). `gui/updater.py`: daily PyPI check (opt-out in `update.json` next to
-  `config.json`), "Update to X.Y.Z" in the tray menu and settings window. Only uvx updates in
-  one click (`uv --no-config --cache-dir <our cache> tool run --refresh-package ... python -c
-  <probe>`, then `spawn_tray(exe=new pythonw, "--updated")`; the old tray quits once
-  `single_instance.running(new version)`). uv tool / dev / pip: the dialog shows the command.
-  uv = only `<known-folder profile>\.local\bin\uv.exe`. Earlier: 2.3.0 structured output.
-  **Not yet verified: the click-through in a real uvx tray** (needs a release newer than the
-  installed one: a 2.3.0 uvx tray has no updater, so test from a 2.4.0 tray at 2.4.1+).
-- New rule (AGENTS.md): config.json must stay readable by the last release
-  (`tests/fixtures/settings_keys_released.json`); a new `Settings` field ships read-tolerant
-  one release first.
-- Sticker spike done (`research/stickers.md`): the panel is a separate `StickerWindow` that
-  takes the foreground; owned-pack tabs are unnamed. Gate not met. A posted click on an
-  `LcButton` needs hover + spaced down/up (batched `LivePoster.click` does nothing there).
-- `GLOSSARY.md` is the shared vocabulary. Competitive note: favour MCP-only features.
+## State (2026-12-19)
+- `main` holds everything planned for **2.5.0** (CHANGELOG Unreleased), not yet released:
+  - Watch (plan/019): `watch_chat` / `list_watches` / `cancel_watch`, tray Watcher on the
+    chat list's unread counts, `watches.json`.
+  - Redaction (plan/016): `redact_messages`, human-only, on by default. **Read-only this
+    release**: saves omit it at its default, no GUI toggle yet.
+  - plan/018: z-order restore after hand-back, search-box fallback for chats not in the
+    list, main-window wheel scrolling (re-checks the chat before the final read), zh-TW read
+    mark confirmed.
+  - plan/020: new-install defaults `send_enabled` and `auto_popout` on, an idle gate before
+    every pop-out, Restore defaults never widens, a "Watching" column, Advanced card regrouped.
+  - plan/015 maintenance, plan/017 README.zh-TW, Codex `codex exec` verification, `server.json`.
+- The user decided: ask before any tag, release or registry publish. They run
+  `mcp-publisher login github` themselves.
 
 ## Next
-1. At the next release: the real uvx click-through test from a 2.4.0 tray.
-2. Pre-existing bug: a `send` entry with a bad `ts` in audit.jsonl makes `get_status` fail
-   (`audit.send_times` / `sends_within`); skip bad entries like `last_config_change`.
-3. Stickers: one last probe (select a pack tab, dump: are sticker cells named?) or park it.
-4. ROADMAP "Next (2.x)": README.zh-TW, audit rotation, pyright + coverage in CI. Opus nits:
-   winmutex/single_instance duplicate `_k32`; a test that the LINE mutex is released by the
-   worker thread after a timeout. `accessible-line-inspect --help` crashes on a cp1252
-   pipe (CJK in help text).
+1. Release 2.5.0 (`docs/RELEASING.md`), after the user's OK. Then:
+   - the real uvx click-through update from a 2.4.0 tray (first chance: 2.4.0 has the
+     updater);
+   - the MCP registry publish (step 12).
+2. Follow-up release (2.5.1/2.6.0):
+   - add `redact_messages` to `tests/fixtures/settings_keys_released.json`, let saves write
+     it, and add the GUI toggle (human-only);
+   - pyright ignores left in `config.py`, `line_ui.py` and several gui files;
+   - a cap on chat-name length;
+   - mention audit rotation in the README.
+3. Not done live: a positive Watch E2E. It needs a message from someone else; your own
+   messages never raise the unread count. The negative check passed: no false fire.
+4. Stickers: one last probe (are sticker cells named?) or park it.
 5. Optional: AppUserModelID for pinned shortcut grouping (research/windows-shortcut.md).
 
 ## Known limits / not verified
-- `hand_back_focus` restores keyboard focus, not the z-order (cosmetic).
+- Watch v1 pauses while the chat is open or popped out (`chat_open`): the agent asks the
+  user to close the window. With `auto_popout` on, an agent's first read pops the chat out,
+  so a Watch on a chat the agent just read pauses until the window is closed.
 - The tray's foreground lock is system-wide for a few hundred ms at a background tray start:
   a `hand_back_focus` in that instant fails (low odds).
 - uvx shortcuts point into uv's cache: dead after `uv cache clean` until the next
-  server-started tray repairs them (`uv tool install` is stable; README says so).
-- Wheel scrolling in the main window (only popped-out windows scroll); zh-TW `已讀` marker
-  shape (only the English UI was seen).
+  server-started tray repairs them.
 - Restore defaults: an agent write in the instant between reset and reload shows "restored"
   instead of "reloaded" (approval safety unaffected).
-- `scripts/smoke.py` (reads too, not only `--send`) needs `--auto-popout --hand-back` (or Keep
-  Memo already popped out) and an idle user; without them reads fail on `switch_disabled`.
-  LINE's main window was seen minimized (IsIconic) while the user saw it open, then normal
-  again minutes later: check `winapi.line_top_windows()` before blaming code.
-
-## Waiting on the user
-- Optionally fill `.tmp/private-terms.txt` for `privacy_check.py`.
+- In the zh-TW UI, Keep Memo is shown as `Keep筆記`: allowlist entries use the shown name.
 
 ## Gotchas
 - `uv sync` fails with "Access denied" while the `line` MCP server holds
-  `.venv\Scripts\accessible-line-mcp.exe`. Use `uv run --no-sync ...` / `.venv/Scripts/python.exe`
-  and `uv pip install`; `uv lock --check` instead of `uv sync --locked` in the release
-  checklist. Stale servers make Claude Code report `CONNECTION_CLOSED`: end the old
-  `accessible-line-mcp` processes and restart.
-- The user's tray runs the editable `.venv` code: Quit it from the tray menu, then start
-  `.venv\Scripts\accessible-line-settings.exe` to pick up new code.
-- Stop test processes only by explicit PID, never by a command-line pattern (a broad match
-  can hit the user's tray or your own shell). Test servers: use a config with
-  `"start_tray": false` or they leave trays behind. `uvx accessible-line-mcp --help` runs the
-  stdio server and hangs: pipe an MCP `initialize` instead.
-- Live tests: LINE in the background and the user idle. `.tmp/wait_ready.py` (env
-  `PROBE_CHAT`) waits for "chat not popped out, LINE in back, user idle 3 s". A closing
-  window can raise a transient COMError in UIA walks.
-- Test trays: `.tmp` config via `ACCESSIBLE_LINE_CONFIG` + `LOCALAPPDATA` (see
-  `.tmp/run011.ps1`), stopped by PID (the venv `pythonw` is a launcher with a child: kill
-  the tree); never stop the user's own tray. With `ACCESSIBLE_LINE_CONFIG` set no shortcut
-  is written. Foreground probe: `.tmp/fg/tray_probe.py [--background|welcome]`. Killing a
-  probe process can hand the foreground to the next window (LINE): keep probes few.
-- Scheduled-message tests: `.tmp/sched_e2e.py send|approval` (own `.tmp` config, Keep Memo
-  open). `scheduled.json` holds message text until final: never print it.
-- LINE facts (research/foreground.md, research/line-behaviors.md): a pop-out jumps twice and
-  itself counts as input; Qt clamps one wheel message to one page; message items carry no
-  structure. Posted keys go to Qt's focus widget: click the input and probe one char first.
-- Never print real chat names or messages (the audit log holds real names); keep the test
-  group and bot names (in Claude's memory) out of repo files. `uiautomation` only on worker
-  threads; comtypes for shortcuts only on its own thread. Smoke config sets `start_tray: false`.
-- GUI strings are literal Unicode in `gui/strings.py` (EN and zh-TW parity is tested).
+  `.venv\Scripts\accessible-line-mcp.exe`.
+  - Use `.venv/Scripts/python.exe` (or `uv run --no-sync`) and `uv pip install`.
+  - In the release checklist, use `uv lock --check` instead of `uv sync --locked`.
+  - pyright: `.venv/Scripts/pyright --pythonpath .venv/Scripts/python.exe`.
+  - Stale servers make Claude Code report `CONNECTION_CLOSED`: end them and restart.
+- The user's tray runs the editable `.venv` code. To pick up new code, Quit it from the tray
+  menu, then start `.venv\Scripts\accessible-line-settings.exe`.
+- Stop test processes only by explicit PID. The venv `pythonw` is a launcher with a child,
+  so kill the tree.
+  - Test servers: use a config with `"start_tray": false`.
+  - Test trays: `.tmp` config via `ACCESSIBLE_LINE_CONFIG` + `LOCALAPPDATA`
+    (`.tmp/run011.ps1`).
+  - `uvx accessible-line-mcp --help` runs the stdio server and hangs: pipe an MCP
+    `initialize` instead.
+- Live tests need LINE in the background and the user idle.
+  - `PROBE_CHAT=<name> .tmp/wait_ready.py` waits for that. Without `PROBE_CHAT` it never
+    reports ready.
+  - `scripts/smoke.py --auto-popout --hand-back [--send]` (Keep Memo).
+  - A closing window can raise a transient COMError in UIA walks.
+  - LINE's main window was once seen minimized while the user saw it open: check
+    `winapi.line_top_windows()` before blaming code.
+- LINE facts (research/foreground.md, research/line-behaviors.md):
+  - A pop-out jumps twice and itself counts as input.
+  - Qt clamps one wheel message to one page.
+  - Message items carry no structure: others' messages are `<sender>, <body>, <time>`, own
+    are `<body>, <time>[, Read N]`.
+  - Posted keys go to Qt's focus widget: click and probe one char first.
+  - The search field takes a posted click plus characters in the background (never
+    SetValue).
+- Never print real chat names or messages; the audit log and `scheduled.json` hold real
+  data. Keep the test group, bot and real group names (in Claude's memory) out of repo files.
+  The real group is read-only for masked shape probes.
+- `uiautomation` only on worker threads. GUI strings are literal Unicode in `gui/strings.py`;
+  EN and zh-TW parity is tested, and toasts must stay under 256 characters.
 - Talk to the user in Traditional Chinese, with English for technical terms. Repo files are
   in English.

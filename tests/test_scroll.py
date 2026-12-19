@@ -72,11 +72,29 @@ def test_user_busy_in_line_skips_scrolling():
     assert out.count == 12 and not out.scrolled and "wheel" not in fake.poster.log
 
 
-def test_main_window_is_not_scrolled():
+def test_main_window_scrolls_too():  # plan/018: posted wheel works on the main window
     fake = memo_with_history(30)
     fake.popped, fake.open_chat = [], "Keep Memo"
     out = read(fake, 20)
-    assert out.source == "main_window" and not out.scrolled
+    assert out.source == "main_window" and out.count == 20 and out.scrolled
+    assert fake.scroll["Keep Memo"] == 0
+
+
+def test_main_window_switched_by_the_user_mid_scroll_returns_what_was_read():
+    fake = memo_with_history(30)
+    fake.popped, fake.open_chat = [], "Keep Memo"
+    fake.chats["Family"] = [f"fam {i}, 7:{i:02d} PM" for i in range(40)]
+    orig = fake.poster.wheel
+
+    def user_clicks_family(hwnd: int, x: int, y: int, notches: int) -> None:
+        orig(hwnd, x, y, notches)
+        fake.open_chat = "Family"
+
+    fake.poster.wheel = user_clicks_family
+    out = read(fake, 20)
+    assert out.source == "main_window" and out.count == 12  # only what was loaded before
+    assert all(m.untrusted_text.startswith("memo") for m in out.messages)
+    assert fake.scroll.get("Family", 0) == 0  # never scrolled the chat the user opened
 
 
 def test_user_holding_a_key_mid_scroll_is_not_fought():
@@ -168,3 +186,21 @@ def test_live_wheel_encoding(monkeypatch):
     assert lparam == ((-10 & 0xFFFF) << 16) | (-100 & 0xFFFF)
     with pytest.raises(OSError):
         poster.wheel(5, 10, 10, 1)  # outside the window
+
+
+def test_main_window_user_click_mid_scroll_discards_a_final_read():
+    """The user clicks another chat with LINE in front: input arrives while the header still
+    names the old chat and the list already holds the new one. Nothing new is read."""
+    fake = memo_with_history(30)
+    fake.popped, fake.open_chat = [], "Keep Memo"
+    fake.fg_pid = LINE_PID
+    orig = fake.poster.wheel
+
+    def click(hwnd: int, x: int, y: int, notches: int) -> None:
+        orig(hwnd, x, y, notches)
+        fake.input_time += 1  # the guard sees new input
+        fake.older["Keep Memo"] = [f"fam {i}, 7:{i:02d} PM" for i in range(30)]
+
+    fake.poster.wheel = click
+    out = read(fake, 20)
+    assert out.count == 12 and all(m.untrusted_text.startswith("memo") for m in out.messages)

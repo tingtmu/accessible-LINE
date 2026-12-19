@@ -313,7 +313,8 @@ def senv(tmp_path):
     fake.open_chat = "Keep Memo"
     store = ConfigStore(tmp_path / "config.json")
     store.path.write_text(json.dumps({
-        "send_enabled": True, "message_prefix": "[bot] ", "start_tray": False,
+        "send_enabled": True, "auto_popout": False, "message_prefix": "[bot] ",
+        "start_tray": False,
         "rate_limit": {"min_interval_sec": 0},
         "chats": [{"name": "Keep Memo", "send": True}, {"name": "Family"}],
     }))  # fmt: skip
