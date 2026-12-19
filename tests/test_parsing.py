@@ -109,3 +109,11 @@ def test_zh_tw_group_header_row_and_messages_match_live_shapes():
 def test_read_marker_after_the_time(item, text, time, read):
     (m,) = parsing.parse_messages([item])
     assert (m.text, m.time, m.read) == (text, time, read)
+
+
+def test_zh_tw_own_read_message_shape() -> None:
+    # Live shape, zh-TW UI (2026-12-19, plan/018 §5); synthetic body.
+    msgs = parsing.parse_messages(["2026年12月17日", "測試訊息, 好的, 下午 6:13, 已讀 1"])
+    assert msgs == [
+        parsing.Message(text="測試訊息, 好的", time="下午 6:13", date="2026年12月17日", read=True)
+    ]

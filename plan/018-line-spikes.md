@@ -28,8 +28,13 @@ defaults to the chat name (1:1, to be confirmed by a masked probe of a 1:1 chat)
   switching from code brings LINE forward) to probe a posted `WM_MOUSEWHEEL` to the main
   HWND.
 
+- Probe (2026-12-19, chat clicked open by the user): three posted notches to the main HWND
+  moved the last item 408 px, posted notches back reached the bottom, and the foreground
+  stayed put. Another app's window covered the point: like pop-outs, only a LINE window over
+  the point is a reason to skip.
+
 Gate: three posted notches move the last item and scrolling back reaches the bottom, with
-the foreground unchanged. If it passes, add `main_window` to the scroll-eligible sources
+the foreground unchanged. **Passed.** If it passes, add `main_window` to the scroll-eligible sources
 (same hit-test and input guard).
 
 ## 3. Search box (find chats not in the visible list)
@@ -63,6 +68,11 @@ Gate: the field filters with the foreground unchanged. **Passed.** So:
   window.
 
 ## 5. zh-TW read mark
-`parsing._READ_MARK` already accepts `已讀( N)?`, unverified. The user switches LINE to
+**Confirmed** (2026-12-19, zh-TW UI): own read messages are `<body>, 下午 6:13, 已讀 1`. Dates
+are `2026年12月17日`, the group header is `<name>, 2人`. The parser handles all three (fixture
+test in `tests/test_parsing.py`). Note: Keep Memo is `Keep筆記` in the zh-TW UI, and an
+allowlist entry must use the name the UI shows.
+
+Original note: `parsing._READ_MARK` already accepts `已讀( N)?`, unverified. The user switches LINE to
 Traditional Chinese, we dump one own read message's shape (test group), and add a synthetic
 fixture plus a test. Also confirm the zh-TW date separator and time shapes in the same dump.

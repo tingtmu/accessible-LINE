@@ -30,8 +30,8 @@
   after scrolling back to the bottom.
 - Item rects are reliable: "at the bottom" = last item's bottom ≤ list rect bottom;
   "at the top of what is loaded" = first item's top ≥ list rect top.
-- Not probed: wheel on the main window's chat (it showed no chat at the time). Auto-scroll is
-  limited to popped-out windows until checked.
+- Wheel on the main window's chat (probed 2026-12-19): works the same way, with LINE in the
+  background, even under another app's window (only a LINE window over the point matters).
 - Qt routes a wheel by the Qt window under the point, so a LINE window overlapping the point
   would get it: hit-test the point first (`WindowFromPoint` → `GetAncestor(GA_ROOT)`).
 - **Message items have no structure**: no children, empty LegacyIAccessible Description/Value/
@@ -39,7 +39,9 @@
   Reply: …") and own-vs-other are only in the text, which message bodies can imitate.
 - **Own messages carry a read marker after the time**: `<body>, <h:mm AM|PM>, Read <N>` in a
   group, `…, Read` expected in 1:1. This is why `time` used to be null. The marker sits after
-  LINE's own time suffix, which a message body cannot reach. zh-TW form (`已讀`) not seen yet.
+  LINE's own time suffix, which a message body cannot reach. zh-TW (2026-12-19):
+  `<body>, 下午 6:13, 已讀 1`, dates `2026年12月17日`, group header `<name>, 2人`, Keep Memo
+  shown as `Keep筆記`.
 
 [qtbase uiautomation]: https://github.com/qt/qtbase/tree/dev/src/plugins/platforms/windows/uiautomation
 
