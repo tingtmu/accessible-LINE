@@ -52,7 +52,9 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "pyright[nodejs]>=1.1.414",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
 ]
 
@@ -72,3 +74,21 @@ ignore = ["E501", "S101", "RUF001", "RUF002", "RUF003"]
 testpaths = ["tests"]
 markers = ["live: needs a running LINE Desktop (run locally: pytest -m live)"]
 addopts = "-m 'not live'"
+
+[tool.pyright]
+include = ["src", "scripts"]  # tests: loose fakes, not checked yet (plan/015)
+pythonVersion = "3.12"
+typeCheckingMode = "basic"
+# Known errors in files other work owns (plan/015 "Parked"): drop each entry once it is clean.
+ignore = [
+    "src/accessible_line/config.py",
+    "src/accessible_line/line_ui.py",
+    "src/accessible_line/gui/dialogs.py",
+    "src/accessible_line/gui/icon.py",
+    "src/accessible_line/gui/model.py",
+    "src/accessible_line/gui/rounded.py",
+    "src/accessible_line/gui/theme.py",
+    "src/accessible_line/gui/tray.py",
+    "src/accessible_line/gui/updater.py",
+    "src/accessible_line/gui/window.py",
+]

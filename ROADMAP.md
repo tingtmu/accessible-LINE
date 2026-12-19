@@ -27,7 +27,8 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
   `scripts/codex_e2e.py`).
 - [x] **MCP registry**: `server.json` and the `mcp-name` line are ready (plan/017); publish
   after the 2.5.0 release (`docs/RELEASING.md` step 12).
-- **Maintenance**: audit-log rotation; pyright and coverage in CI.
+- [x] **Maintenance** (plan/015): audit-log rotation (5 MB, three older files); pyright
+  (basic) and coverage in CI.
 - [x] **Redact sensitive info in LINE messages** (plan/016): likely secrets in message text
   and previews become `[REDACTED:<kind>]`; human-only `redact_messages`, on by default. The
   settings-app toggle follows in the next release.

@@ -29,7 +29,7 @@ def init_uiautomation() -> Any:
     import uiautomation as auto  # imported lazily: only ever on the worker thread
 
     auto.Logger.SetLogFile("")
-    auto.Logger.Write = staticmethod(lambda *a, **k: None)
+    setattr(auto.Logger, "Write", staticmethod(lambda *a, **k: None))  # noqa: B010 - stubs type it
     auto.SetGlobalSearchTimeout(2)
     return auto.UIAutomationInitializerInThread()
 
@@ -77,6 +77,8 @@ class UiaWorker:
         fut: concurrent.futures.Future = concurrent.futures.Future()
         with self._lock:
             q = self._queue
+        if q is None:
+            raise RuntimeError("worker closed")
         q.put((fn, fut))
         try:
             return fut.result(timeout)

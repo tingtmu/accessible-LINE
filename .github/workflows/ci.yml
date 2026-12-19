@@ -24,6 +24,8 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run pytest
+      - run: uv run pyright
+        if: matrix.python == '3.12'  # pythonVersion is pinned in pyproject.toml
+      - run: uv run pytest --cov=accessible_line --cov-report=term  # report only, no threshold
       - run: uv run python scripts/privacy_check.py
       - run: uv build --no-sources

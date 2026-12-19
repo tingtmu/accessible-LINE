@@ -82,13 +82,16 @@ def require_no_mention(final: str, group: bool) -> None:
         raise LineError("mention_text")
 
 
+RATE_WINDOW_SEC = 3600  # per_hour's window; audit.CARRY_WINDOW must cover it
+
+
 def send_wait_seconds(settings: Settings, send_times: list[datetime], now: datetime) -> int:
     """Seconds until the rate limit allows a send (0 = now). `send_times`: last hour's sends."""
     rl = settings.rate_limit
     waits = [0.0]
-    recent = sorted(t for t in send_times if (now - t).total_seconds() < 3600)
+    recent = sorted(t for t in send_times if (now - t).total_seconds() < RATE_WINDOW_SEC)
     if len(recent) >= rl.per_hour:
-        waits.append(3600 - (now - recent[-rl.per_hour]).total_seconds())
+        waits.append(RATE_WINDOW_SEC - (now - recent[-rl.per_hour]).total_seconds())
     if recent:
         waits.append(rl.min_interval_sec - (now - recent[-1]).total_seconds())
     return max(0, math.ceil(max(waits)))

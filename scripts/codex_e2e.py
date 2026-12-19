@@ -23,6 +23,7 @@ Usage:  uv run python scripts/codex_e2e.py [--chat "Keep Memo"] [--send]
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import shutil
@@ -91,7 +92,8 @@ def main() -> int:
     ap.add_argument("--chat", default="Keep Memo")
     ap.add_argument("--send", action="store_true", help="send one REAL message to --chat")
     args = ap.parse_args()
-    sys.stdout.reconfigure(encoding="utf-8")
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
     codex = shutil.which("codex")
     if not codex:
         print("codex not found on PATH")

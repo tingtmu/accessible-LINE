@@ -23,6 +23,21 @@ All notable changes to this project are documented here. The format follows
   only a fixed set of environment variables to MCP servers) and allows 120 s per tool call.
 - README: the client examples run the PyPI release with `uvx`; Codex notes (tested with
   codex-cli 0.179.0, approval of `send_message` in `codex exec`, `env_vars`, timeouts).
+- The audit log rotates (plan/015): at 5 MB `audit.jsonl` becomes `audit.jsonl.1`, keeping
+  three older files (`.1` to `.3`). The new file starts with trimmed copies (`"carried": true`) of
+  the last hour's sends and the last settings change, so rate limits (also of older
+  versions still running after an update) and `get_status` need only `audit.jsonl`.
+- A send whose rate check cannot read the audit log (locked by the other process) is refused
+  with `send_busy`; a refusal or send result the audit log cannot record no longer turns
+  into `internal_error`.
+- CI runs pyright (basic mode) and reports test coverage.
+
+### Fixed
+- A hand-edited or damaged `audit.jsonl` entry (no or bad `ts`, a timestamp without a time
+  zone, a line that is not a JSON object, invalid UTF-8) no longer makes `get_status` and
+  every send fail with `internal_error`: such entries are skipped.
+- `accessible-line-inspect --help` no longer crashes when its output goes to a non-UTF-8
+  console or pipe.
 
 ## [2.4.0] - 2026-12-18
 

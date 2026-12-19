@@ -8,6 +8,7 @@ process-local locks (unit tests on other systems only).
 from __future__ import annotations
 
 import ctypes
+import functools
 import hashlib
 import logging
 import os
@@ -39,17 +40,27 @@ def name_for(kind: str, path: Path) -> str:
     return f"Local\\accessible-line-{kind}-{path_key(path)}"
 
 
-def _k32() -> ctypes.WinDLL:
+@functools.cache
+def kernel32() -> ctypes.WinDLL:
+    """kernel32 with the prototypes of the mutex and event functions we call (shared with
+    `gui/single_instance.py`). Read errors with `ctypes.get_last_error()`."""
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
     k32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
     k32.CreateMutexW.restype = wintypes.HANDLE
-    k32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
-    k32.WaitForSingleObject.restype = wintypes.DWORD
-    k32.ReleaseMutex.argtypes = [wintypes.HANDLE]
-    k32.ReleaseMutex.restype = wintypes.BOOL
     k32.OpenMutexW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
     k32.OpenMutexW.restype = wintypes.HANDLE
+    k32.ReleaseMutex.argtypes = [wintypes.HANDLE]
+    k32.ReleaseMutex.restype = wintypes.BOOL
+    k32.CreateEventW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
+    k32.CreateEventW.restype = wintypes.HANDLE
+    k32.OpenEventW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+    k32.OpenEventW.restype = wintypes.HANDLE
+    k32.SetEvent.argtypes = [wintypes.HANDLE]
+    k32.SetEvent.restype = wintypes.BOOL
+    k32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    k32.WaitForSingleObject.restype = wintypes.DWORD
     k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    k32.CloseHandle.restype = wintypes.BOOL
     return k32
 
 
@@ -60,7 +71,7 @@ def exists(name: str) -> bool:
     """True if some process holds a handle to this mutex (does not acquire it)."""
     if os.name != "nt":
         return False
-    k32 = _k32()
+    k32 = kernel32()
     handle = k32.OpenMutexW(SYNCHRONIZE, False, name)
     if not handle:
         return False
@@ -83,7 +94,7 @@ class NamedMutex:
                 self._local = lock
                 return True
             return False
-        k32 = _k32()
+        k32 = kernel32()
         handle = k32.CreateMutexW(None, False, self.name)
         if not handle:
             raise OSError(ctypes.get_last_error(), "CreateMutexW failed")
@@ -102,7 +113,7 @@ class NamedMutex:
             self._local = None
             return
         if self._handle is not None:
-            k32 = _k32()
+            k32 = kernel32()
             if not k32.ReleaseMutex(self._handle):  # not the owning thread: a bug
                 log.warning("ReleaseMutex failed: %s", ctypes.get_last_error())
             k32.CloseHandle(self._handle)

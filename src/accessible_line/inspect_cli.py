@@ -10,6 +10,7 @@ date/time tokens kept). This shows formats without revealing content.
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import sys
 import unicodedata
@@ -124,7 +125,15 @@ def collect(show_names: bool, patterns: bool, max_nodes: int) -> list[dict]:
     return result
 
 
+def _reconfigure(stream: object, encoding: str | None = None, errors: str | None = None) -> None:
+    if isinstance(stream, io.TextIOWrapper):  # pytest and some hosts swap in other streams
+        stream.reconfigure(encoding=encoding, errors=errors)
+
+
 def main(argv: list[str] | None = None) -> int:
+    # The help text has CJK: a cp1252 console or pipe would raise UnicodeEncodeError.
+    _reconfigure(sys.stdout, errors="replace")
+    _reconfigure(sys.stderr, errors="replace")
     ap = argparse.ArgumentParser(prog="accessible-line-inspect", description=__doc__)
     ap.add_argument("--show-names", action="store_true", help="real names; written to .tmp/ only")
     ap.add_argument("--patterns", action="store_true", help="list supported UIA patterns (slower)")
@@ -168,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
     else:
-        sys.stdout.reconfigure(encoding="utf-8")
+        _reconfigure(sys.stdout, encoding="utf-8")
         print(text)
     return 0
 

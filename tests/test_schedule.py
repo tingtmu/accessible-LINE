@@ -15,6 +15,7 @@ from accessible_line.errors import LineError
 from accessible_line.gui import model
 from accessible_line.gui.scheduler import Scheduler
 from accessible_line.schedule import ScheduleStore
+from accessible_line.worker import UiaWorker
 from tests.fakes import FakeLine
 
 T0 = datetime(2026, 12, 18, 1, 0, tzinfo=UTC)
@@ -258,6 +259,49 @@ def test_line_mutex_busy_codes(tmp_path):
         release.set()
         th.join()
     assert app.ui(lambda ui: ui.status()).running is True
+
+
+def test_timed_out_call_keeps_then_releases_the_line_mutex(tmp_path):
+    name = f"Local\\accessible-line-test-{uuid.uuid4().hex}"
+    app = server.App(store=ConfigStore(tmp_path / "c.json"), audit=AuditLog(tmp_path / "a.jsonl"),
+                     line_mutex=name, schedule=ScheduleStore(tmp_path / "s.json"))  # fmt: skip
+    app._worker = UiaWorker(init=lambda: None)  # a real worker thread, without COM
+    started, finish = threading.Event(), threading.Event()
+    threads: list[str] = []
+
+    def stuck(_ui):
+        threads.append(threading.current_thread().name)
+        started.set()
+        finish.wait(10)
+
+    def free_from_other_thread(timeout: float) -> bool:
+        got: list[bool] = []
+
+        def probe():
+            with winmutex.held(name, timeout) as ok:
+                got.append(ok)
+
+        th = threading.Thread(target=probe)
+        th.start()
+        th.join()
+        return got[0]
+
+    app.ui(lambda _ui: None, line_lock=True)  # warm: the thread is up and taking calls
+    try:
+        with pytest.raises(LineError) as err:
+            app.ui(stuck, timeout=1.0, line_lock=True)
+        assert err.value.code == "timeout" and started.is_set()
+        # The abandoned worker thread still runs the call: it still holds the LINE mutex.
+        assert not free_from_other_thread(0.1)
+    finally:
+        finish.set()
+    # Once that call returns, its own thread releases it (a Win32 mutex is thread-owned).
+    assert free_from_other_thread(5)
+    # The replacement worker thread takes and releases it as usual.
+    assert app.ui(lambda _ui: threading.current_thread().name, line_lock=True) == "uia-worker"
+    assert free_from_other_thread(1)
+    assert threads == ["uia-worker"]
+    app.close()
 
 
 # -- MCP tools and the Scheduler ----------------------------------------------------------

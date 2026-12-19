@@ -21,11 +21,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import io
 import json
 import os
 import sys
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -124,7 +126,7 @@ async def run(
             before = background_state()
             result = await session.call_tool(name, args)
             after = background_state()
-            payload = result.structured_content
+            payload: Any = result.structured_content
             raw = "".join(getattr(c, "text", "") for c in result.content)
             if not result.is_error:  # plan/013: structuredContent mirrors the text JSON
                 try:
@@ -182,7 +184,8 @@ def main() -> int:
     ap.add_argument("--auto-popout", action="store_true", help="turn on auto_popout")
     ap.add_argument("--hand-back", action="store_true", help="turn on hand_back_focus")
     args = ap.parse_args()
-    sys.stdout.reconfigure(encoding="utf-8")
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
     return asyncio.run(
         run(args.chat, args.show, args.send, args.group, args.at, args.auto_popout, args.hand_back)
     )

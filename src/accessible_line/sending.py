@@ -125,6 +125,25 @@ def safe_chat(s: Settings, chat_name: str) -> str | None:
     return chat_name if s.rule(chat_name) is not None else None
 
 
+def _send_times(app: App) -> list[datetime]:
+    """The last hour's sends for the rate check; fail closed if the audit log is locked."""
+    try:
+        return app.audit.send_times(strict=True)
+    except OSError:  # TimeoutError (locked) or the file held by another program
+        raise LineError("send_busy") from None
+
+
+def _record_outcome(app: App, event: str, **fields: Any) -> None:
+    """Record a refusal or a send's result. Best effort: if the audit log cannot be written
+    (locked, held by another program), the agent must still get the real outcome (sent,
+    send_busy, send_unknown...), never internal_error, which might invite a second send.
+    The rate limit is unaffected: it counts the `send` attempt, written before typing."""
+    try:
+        app.audit.record(event, **fields)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("audit log: %s not recorded (%s)", event, type(exc).__name__)
+
+
 def send(
     app: App,
     chat_name: str,
@@ -143,10 +162,11 @@ def send(
             final = policy.final_text(s, text)
             group = s.rule(chat_name).group  # type: ignore[union-attr] # require_send
             policy.require_no_mention(final, group)
-            policy.require_rate(s, app.audit.send_times(), datetime.now(UTC))
+            policy.require_rate(s, _send_times(app), datetime.now(UTC))
         except LineError as exc:
-            app.audit.record("send_refused", actor=actor, chat=safe_chat(s, chat_name),
-                             code=exc.code, **extra)  # fmt: skip
+            if exc.code != "send_busy":  # send_busy here: the audit log itself is locked
+                _record_outcome(app, "send_refused", actor=actor, chat=safe_chat(s, chat_name),
+                                code=exc.code, **extra)  # fmt: skip
             raise
         if s.dry_run_default if dry_run is None else dry_run:
             return SendResult(chat_name=chat_name, dry_run=True, policy_allows=True,
@@ -166,7 +186,7 @@ def send(
             app.sending.set()
             try:
                 # Again under the LINE mutex: the other process may have sent meanwhile.
-                policy.require_rate(s, app.audit.send_times(), datetime.now(UTC))
+                policy.require_rate(s, _send_times(app), datetime.now(UTC))
                 # Never switch chats to send: a row Invoke brings LINE to the foreground
                 # (verified live 2026-12-10). auto_popout opens the window (LINE comes to the
                 # front); the send goes on behind the input guard.
@@ -181,18 +201,18 @@ def send(
             abort.set()
             code = "send_unknown" if exc.code == "timeout" else exc.code
             outcome = "unknown" if code in MAYBE_SENT else "failed"
-            app.audit.record("send_result", actor=actor, chat=chat_name,
-                             length=len(final), outcome=outcome, code=code, **extra)  # fmt: skip
+            _record_outcome(app, "send_result", actor=actor, chat=chat_name,
+                            length=len(final), outcome=outcome, code=code, **extra)  # fmt: skip
             if code != exc.code:
                 raise LineError(code) from None
             raise
         except BaseException:
             abort.set()
-            app.audit.record("send_result", actor=actor, chat=chat_name, length=len(final),
-                             outcome="unknown", code="internal_error", **extra)  # fmt: skip
+            _record_outcome(app, "send_result", actor=actor, chat=chat_name, length=len(final),
+                            outcome="unknown", code="internal_error", **extra)  # fmt: skip
             raise
-        app.audit.record("send_result", actor=actor, chat=chat_name, length=len(final),
-                         outcome=status, **extra)  # fmt: skip
+        _record_outcome(app, "send_result", actor=actor, chat=chat_name, length=len(final),
+                        outcome=status, **extra)  # fmt: skip
     try:
         return SendResult(chat_name=chat_name, dry_run=False, status=status, source=source,
                           length=len(final))  # fmt: skip

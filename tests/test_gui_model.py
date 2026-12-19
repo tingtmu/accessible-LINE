@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import sys
 from pathlib import Path
 
@@ -149,6 +150,18 @@ def test_single_instance(tmp_path: Path) -> None:
     assert single_instance.acquire(tmp_path / "a.json") is None
     assert single_instance.acquire(tmp_path / "b.json") is not None  # other config file
     assert SECRET not in single_instance.mutex_name(tmp_path / SECRET)
+
+
+def test_single_instance_names_unchanged(tmp_path: Path) -> None:
+    """Released trays look each other up by these names (plan/015 moved the helpers)."""
+    cfg = tmp_path / "config.json"
+    key = hashlib.sha256(str(cfg.resolve()).lower().encode()).hexdigest()[:12]
+    assert single_instance.mutex_name(cfg, version="2.4.0") == (
+        f"Local\\accessible-line-tray-2.4.0-{key}"
+    )
+    assert single_instance.mutex_name(cfg, "open", "2.4.0") == (
+        f"Local\\accessible-line-open-2.4.0-{key}"
+    )
 
 
 def test_write_then_agent_change_is_stale(store: ConfigStore) -> None:

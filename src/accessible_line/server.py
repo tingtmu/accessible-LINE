@@ -37,6 +37,7 @@ from .results import (
     ScheduleCreated,
     ScheduledList,
     ScheduledView,
+    ScheduleWarning,
     SendResult,
     SettingsChange,
     StatusResult,
@@ -361,7 +362,7 @@ def send_message(chat_name: str, text: str, dry_run: bool | None = None) -> Send
     return guarded(SendResult, lambda: sending.send(get_app(), chat_name, text, dry_run))
 
 
-def _local_time() -> dict[str, str]:
+def _local_time() -> dict[str, Any]:
     """The PC's clock, so the agent can turn "tomorrow 9:00" into a send_at."""
     now = datetime.now().astimezone()
     offset = now.utcoffset()
@@ -453,12 +454,13 @@ def schedule_message(
         running = _scheduler_running(app)
         if s.start_tray and not running:
             start_tray()
-        warnings = [code for code, on in (
+        flags: list[tuple[ScheduleWarning, bool]] = [
             ("send_disabled", not s.send_enabled),
             ("pending_review", bool(s.agent_changes_to_review)),
             ("tray_starting", s.start_tray and not running),
             ("tray_not_running", not s.start_tray and not running),
-        ) if on]  # fmt: skip
+        ]
+        warnings: list[ScheduleWarning] = [code for code, on in flags if on]
         return ScheduleCreated(**_entry_fields(entry), send_at_utc=entry.due.isoformat(),
                                warnings=warnings, **_local_time())  # fmt: skip
 
@@ -533,7 +535,8 @@ def _save_change(tool: str, mutate: Callable[[Settings], Settings]) -> SettingsC
             + "; ".join(widened)
             + ". Recorded under agent_changes_to_review in config.json for the user to review."
         )
-    return SettingsChange(warning=warning, changed=True, diff=changes, settings=after)
+    # pydantic validates the plain diff dicts into DiffEntry.
+    return SettingsChange(warning=warning, changed=True, diff=changes, settings=after)  # pyright: ignore[reportArgumentType]
 
 
 SETTINGS_WRITE = ToolAnnotations(

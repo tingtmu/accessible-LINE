@@ -2,6 +2,8 @@ import json
 import logging
 import subprocess
 import sys
+import threading
+from datetime import UTC, datetime
 
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
@@ -321,6 +323,110 @@ def test_send_message_timeout_is_unknown(send_env):
     # The attempt is recorded on the worker right before the first posted input (plan/010):
     # this call never got there, so it does not use up the rate limit.
     assert len(app.audit.sends_within(3600)) == 0
+
+
+CORRUPT_AUDIT = [
+    "not json",
+    "[1, 2]",
+    "7",
+    json.dumps({"event": "send"}),
+    json.dumps({"ts": "garbage", "event": "send"}),
+    json.dumps({"ts": "2026-12-18T10:00:00", "event": "send"}),  # naive
+    json.dumps({"ts": "garbage", "event": "config_change", "actor": "agent"}),
+]
+
+
+def write_audit(app, extra=()):
+    lines = [*CORRUPT_AUDIT, *extra]
+    app.audit.path.write_text("".join(f"{x}\n" for x in lines), encoding="utf-8")
+
+
+def test_status_survives_a_corrupt_audit_log(env):
+    _, app = env
+    recent = datetime.now(UTC).isoformat(timespec="seconds")
+    write_audit(app, [json.dumps({"ts": recent, "event": "send", "outcome": "attempt"})])
+    out = server.get_status()
+    assert out.settings is not None and out.settings_error is None
+    assert out.sends_last_hour == 1  # only the valid send counts
+    assert out.last_config_change is None
+
+
+def test_send_survives_a_corrupt_audit_log(send_env):
+    fake, app = send_env
+    write_audit(app)
+    assert server.send_message("Keep Memo", "hi").status == "sent"
+    # The valid send just recorded still drives the rate limit.
+    with pytest.raises(ToolError) as e:
+        server.send_message("Keep Memo", "again")
+    assert str(e.value).startswith("rate_limited")
+    assert len(fake.sent) == 1
+
+
+def test_rate_limit_sees_a_send_rotated_by_another_process(send_env):
+    fake, app = send_env
+    assert server.send_message("Keep Memo", "hi").status == "sent"
+    other = AuditLog(app.audit.path, max_bytes=200)  # e.g. the tray's Scheduler
+    while not app.audit.path.with_name("audit.jsonl.1").exists():
+        other.record("read")
+    with pytest.raises(ToolError) as e:
+        server.send_message("Keep Memo", "again")
+    assert str(e.value).startswith("rate_limited")
+    assert len(fake.sent) == 1
+
+
+def test_send_fails_closed_while_the_audit_log_is_locked(send_env, monkeypatch):
+    """The rate check reads under the lock (strict); a busy lock is send_busy, not
+    internal_error, even though the refusal itself cannot be recorded."""
+    fake, app = send_env
+    monkeypatch.setattr("accessible_line.audit.WRITE_TIMEOUT", 0.1)
+    other = AuditLog(app.audit.path)  # e.g. the tray: shares only the named mutex
+    holding, release = threading.Event(), threading.Event()
+    ui_calls = []
+    real_ui_call = app._ui_call
+    app._ui_call = lambda fn: ui_calls.append(fn) or real_ui_call(fn)
+
+    def hold():
+        with other._held() as ok:
+            assert ok
+            holding.set()
+            release.wait(5)
+
+    th = threading.Thread(target=hold)
+    th.start()
+    holding.wait(5)
+    try:
+        with pytest.raises(ToolError) as e:
+            server.send_message("Keep Memo", "hi")
+        assert str(e.value).startswith("send_busy")
+    finally:
+        release.set()
+        th.join()
+    assert fake.sent == [] and fake.poster.log == []
+    assert ui_calls == []  # refused by the rate check, before any UI call
+
+
+def test_unrecordable_outcome_keeps_the_real_result(send_env, monkeypatch):
+    """A sent message whose result cannot be written is still reported as sent (an
+    internal_error might make the agent send it twice); the attempt was recorded."""
+    fake, app = send_env
+    real = app.audit.record
+
+    def record(event, **fields):
+        if event == "send_result":
+            raise PermissionError("held by another program")
+        return real(event, **fields)
+
+    monkeypatch.setattr(app.audit, "record", record)
+    assert server.send_message("Keep Memo", "hi").status == "sent"
+    assert [e["event"] for e in app.audit.entries()] == ["send"]
+    assert len(fake.sent) == 1
+
+
+def test_carry_window_covers_the_rate_window():
+    from accessible_line.audit import CARRY_WINDOW
+    from accessible_line.policy import RATE_WINDOW_SEC
+
+    assert CARRY_WINDOW.total_seconds() >= RATE_WINDOW_SEC
 
 
 def test_ui_refused_while_timed_out_send_still_runs(send_env):

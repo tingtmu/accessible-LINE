@@ -8,6 +8,7 @@ Put real chat names / contact names (one per line) in .tmp/private-terms.txt
 
 from __future__ import annotations
 
+import io
 import subprocess
 import sys
 from pathlib import Path
@@ -24,7 +25,8 @@ def git(*args: str) -> str:
 
 
 def main() -> int:
-    sys.stdout.reconfigure(encoding="utf-8")
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
     problems: list[str] = []
     files = set(git("ls-files", "--cached", "--others", "--exclude-standard").splitlines())
     problems += [f"forbidden file tracked: {f}" for f in files if Path(f).name in FORBIDDEN_FILES]

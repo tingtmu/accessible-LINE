@@ -6,11 +6,11 @@ tray opens its settings window."""
 from __future__ import annotations
 
 import ctypes
-import hashlib
-from ctypes import wintypes
 from pathlib import Path
 
 from .. import __version__
+from ..winmutex import SYNCHRONIZE, path_key
+from ..winmutex import kernel32 as _k32
 
 ERROR_ALREADY_EXISTS = 183
 
@@ -18,29 +18,10 @@ ERROR_ALREADY_EXISTS = 183
 WAIT_OBJECT_0 = 0
 INFINITE = 0xFFFFFFFF
 EVENT_MODIFY_STATE = 0x0002
-SYNCHRONIZE = 0x00100000
 
 
 def mutex_name(config_path: Path, kind: str = "tray", version: str = __version__) -> str:
-    key = hashlib.sha256(str(config_path.resolve()).lower().encode()).hexdigest()[:12]
-    return f"Local\\accessible-line-{kind}-{version}-{key}"
-
-
-def _k32() -> ctypes.WinDLL:
-    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    k32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
-    k32.CreateMutexW.restype = wintypes.HANDLE
-    k32.CreateEventW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
-    k32.CreateEventW.restype = wintypes.HANDLE
-    k32.OpenEventW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
-    k32.OpenEventW.restype = wintypes.HANDLE
-    k32.OpenMutexW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
-    k32.OpenMutexW.restype = wintypes.HANDLE
-    k32.SetEvent.argtypes = [wintypes.HANDLE]
-    k32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
-    k32.WaitForSingleObject.restype = wintypes.DWORD
-    k32.CloseHandle.argtypes = [wintypes.HANDLE]
-    return k32
+    return f"Local\\accessible-line-{kind}-{version}-{path_key(config_path)}"
 
 
 def acquire(config_path: Path) -> int | None:
