@@ -145,7 +145,7 @@ accessible-line-mcp accessible-line-settings`）。如果不想要它，可以�
 最小化）、[uv](https://docs.astral.sh/uv/)。
 
 它已在 PyPI 上，名稱是 `accessible-line-mcp`：`uvx accessible-line-mcp` 不需要 clone 就能
-執行（見[連接 agent](#連接-agent)）。若要開發它，或執行一份 checkout：
+執行（見下方〈連接 agent〉）。若要開發它，或執行一份 checkout：
 
 ```powershell
 git clone https://github.com/tingtmu/accessible-LINE
@@ -191,22 +191,23 @@ claude mcp add line --scope user -- uvx accessible-line-mcp
 [mcp_servers.line]
 command = "uvx"
 args = ["accessible-line-mcp"]
-startup_timeout_sec = 30
+startup_timeout_sec = 60
 tool_timeout_sec = 120
 ```
 已於 2026-12-19 用 codex-cli 0.179.0 的無頭模式（`codex exec`）測試。
 - Codex 只會把一組固定的環境變數（PATH、APPDATA、LOCALAPPDATA……）傳給 MCP server。要使用
   `ACCESSIBLE_LINE_CONFIG` 或 `ACCESSIBLE_LINE_AUDIT`，請加上
   `env_vars = ["ACCESSIBLE_LINE_CONFIG", "ACCESSIBLE_LINE_AUDIT"]`。
-- Codex 呼叫標為 destructive 的工具前會先問你：`send_message`、`schedule_message`、
-  `update_settings` 和 `set_chat_permission`（讀取不必詢問）。在 `codex exec` 中沒有人能
+- 除非工具標為唯讀，或同時標為非 destructive 且不對外（closed-world），Codex 呼叫工具前
+  都會先問你。在這裡就是 `send_message`、`schedule_message`、`update_settings` 和
+  `set_chat_permission`；讀取不必詢問。在 `codex exec` 中沒有人能
   回答，所以這些呼叫會失敗（「interactive approval is unavailable in exec mode」）。若要讓無頭
   執行能傳送，請只核准這一個工具：
   ```toml
   [mcp_servers.line.tools.send_message]
   approval_mode = "approve"
   ```
-- `tool_timeout_sec`（預設 60）是給需要捲動的較慢 `read_messages`，或第一次使用
+- `startup_timeout_sec`（預設 10）留時間給第一次 `uvx` 下載；`tool_timeout_sec`（預設 60）是給需要捲動的較慢 `read_messages`，或第一次使用
   `auto_popout` 的情況。
 
 **Gemini CLI**（`~/.gemini/settings.json`）、**Cursor**（`~/.cursor/mcp.json`）

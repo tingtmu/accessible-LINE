@@ -41,8 +41,8 @@ the sdist and wheel, then publishes to PyPI with trusted publishing (no API toke
     `mcp-name` line from its description): `mcp-publisher login github` (device flow; again
     when the token has expired), then `mcp-publisher publish` in the repo root. Check
     `https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.tingtmu/accessible-line-mcp`.
-    A registry version is immutable: to fix only its metadata, publish `X.Y.Z-1` (a
-    prerelease, so it does not become "latest" over `X.Y.Z`).
+    A registry version is immutable and cannot be published twice: to fix its metadata,
+    make the fix part of the next patch release.
 
 ## If something goes wrong
 - A PyPI file cannot be replaced or re-uploaded under the same version. Fix forward: bump the

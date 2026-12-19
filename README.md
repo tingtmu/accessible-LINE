@@ -167,7 +167,7 @@ Requirements: Windows 10/11, LINE Desktop 26.6+ running (its window may be behin
 not minimized), [uv](https://docs.astral.sh/uv/).
 
 It is on PyPI as `accessible-line-mcp`: `uvx accessible-line-mcp` runs it without a clone (see
-[Connect your agent](#connect-your-agent)). To work on it, or to run a checkout:
+*Connect your agent* below). To work on it, or to run a checkout:
 
 ```powershell
 git clone https://github.com/tingtmu/accessible-LINE
@@ -215,22 +215,23 @@ checkout once you trust the project)
 [mcp_servers.line]
 command = "uvx"
 args = ["accessible-line-mcp"]
-startup_timeout_sec = 30
+startup_timeout_sec = 60
 tool_timeout_sec = 120
 ```
 Tested with codex-cli 0.179.0 in headless mode (`codex exec`) on 2026-12-19.
 - Codex passes only a fixed set of environment variables (PATH, APPDATA, LOCALAPPDATA, …) to MCP
   servers. To use `ACCESSIBLE_LINE_CONFIG` or `ACCESSIBLE_LINE_AUDIT`, add
   `env_vars = ["ACCESSIBLE_LINE_CONFIG", "ACCESSIBLE_LINE_AUDIT"]`.
-- Codex asks you before it calls a tool marked destructive: `send_message`,
-  `schedule_message`, `update_settings` and `set_chat_permission` (reading runs without
-  asking). In `codex exec` nobody can answer, so those calls fail ("interactive approval is
+- Codex asks you before it calls a tool unless the tool is marked read-only, or both
+  non-destructive and closed-world. Here that means `send_message`, `schedule_message`,
+  `update_settings` and `set_chat_permission`; reading runs without asking. In `codex exec` nobody can answer, so those calls fail ("interactive approval is
   unavailable in exec mode"). To let a headless run send, approve just that tool:
   ```toml
   [mcp_servers.line.tools.send_message]
   approval_mode = "approve"
   ```
-- `tool_timeout_sec` (default 60) covers a slow `read_messages` that scrolls, or a first use
+- `startup_timeout_sec` (default 10) leaves time for the first `uvx` download;
+  `tool_timeout_sec` (default 60) covers a slow `read_messages` that scrolls, or a first use
   with `auto_popout`.
 
 **Gemini CLI** (`~/.gemini/settings.json`), **Cursor** (`~/.cursor/mcp.json`)

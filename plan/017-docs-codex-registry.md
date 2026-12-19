@@ -90,7 +90,7 @@ Changes:
   explicitly accepted; the name must be followed by whitespace or `-->`). It reaches PyPI only
   with the next release (2.5.0), so publishing must wait for that release. Not added to
   README.zh-TW (not the long description).
-- Tests (`tests/test_registry.py`): server.json version == pyproject version, package
+- Tests (`tests/test_docs.py`, with the README parity test): server.json version == pyproject version, package
   identifier == project name, server name appears as `mcp-name:` in README.md, and (when
   `jsonschema` is importable, it is via `mcp`) server.json validates against a vendored copy
   of the schema in `tests/fixtures/server.schema.json` (offline; schema URL recorded in the
@@ -110,7 +110,7 @@ timeout; README Codex notes; README no longer says "not on PyPI yet".
 - Translation drift beyond code blocks/headings is not machine-checked; the README says the
   English one wins on conflict.
 - Privacy: the script never prints message text or chat names other than `--chat`; Codex's
-  final message is schema-constrained; JSONL events stay in memory.
+  final message is "DONE" and not printed; JSONL events stay in memory.
 
 ## Verification
 ruff, pytest (new tests), `privacy_check.py`; live `codex_e2e.py --send` (Keep Memo); Sonnet
@@ -125,8 +125,8 @@ verifier reruns unit tests + `scripts/smoke.py`; Opus review of the diff; CI gre
   `get_status` → `send_message` (synthetic text) → `list_allowed_chats` → `read_messages(limit=1)`,
   so the model only sees the synthetic message (the preview and last message are ours).
 - No `--output-schema` / `-o`: prompt "reply only DONE"; pass/fail comes from the JSONL
-  `mcp_tool_call` items (field names checked against a real run; a unit test covers the parser
-  with a synthetic event). Codex stderr is captured, only its line count is printed.
+  `mcp_tool_call` items (field names checked against a real run; no parser unit test: the
+  live run is the check). Codex stderr is captured, only its line count is printed.
 - First a run without `--send` (dry run) to confirm the MCP server works under exec's sandbox
   before the real send. No `--dangerously-bypass…`.
 - `-c` is deprecated in 0.179.0 but works for nested keys; the script converts only strings,

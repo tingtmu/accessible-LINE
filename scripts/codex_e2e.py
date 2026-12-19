@@ -3,7 +3,8 @@
 Usage:  uv run python scripts/codex_e2e.py [--chat "Keep Memo"] [--send]
 
 - Writes a throwaway config in .tmp/ that allowlists only --chat (default: Keep Memo, your
-  private self-chat), with no tray. --chat must already be popped out or shown in LINE's main
+  private self-chat), with no tray, and its own audit log (so your real rate limit does not
+  count these sends). --chat must already be popped out or shown in LINE's main
   window, and LINE must be in the background.
 - Runs `codex exec --json` with this repo's `.codex/config.toml` server entry passed as `-c`
   session flags (the project config loads only in a trusted project, and trusting it would
@@ -35,6 +36,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TMP = ROOT / ".tmp"
 SERVER = "line"
 APPROVED = ("send_message",)  # destructive: exec cannot ask
+TIMEOUT_SEC = 900
 READS = ("list_allowed_chats", "read_messages")  # only after the test message is sent
 
 
@@ -57,6 +59,8 @@ def tool_calls(stdout: str) -> list[dict]:
             event = json.loads(line)
         except json.JSONDecodeError:
             continue
+        if not isinstance(event, dict):
+            continue
         item = event.get("item") or {}
         if (
             event.get("type") == "item.completed"
@@ -65,6 +69,21 @@ def tool_calls(stdout: str) -> list[dict]:
         ):
             calls.append(item)
     return calls
+
+
+def run_codex(cmd: list[str], prompt: str, env: dict[str, str]) -> tuple[int, str, str]:
+    """Run Codex; on timeout kill the whole tree (codex.cmd -> node -> codex -> MCP server)."""
+    proc = subprocess.Popen(  # cwd: the server entry is `uv run` without --project
+        cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, encoding="utf-8", env=env, cwd=ROOT,
+    )  # fmt: skip
+    try:
+        out, err = proc.communicate(prompt, timeout=TIMEOUT_SEC)
+    except subprocess.TimeoutExpired:
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+        out, err = proc.communicate()
+        print(f"!! codex timed out after {TIMEOUT_SEC} s (process tree killed)")
+    return proc.returncode, out, err
 
 
 def main() -> int:
@@ -121,13 +140,10 @@ def main() -> int:
     cmd += ["--sandbox", "read-only", "-C", str(ROOT), *flags, "-"]  # prompt on stdin
     version = subprocess.run([codex, "--version"], capture_output=True, text=True, check=False)
     print(f"{version.stdout.strip()}; exec without user config; send={args.send}")
-    proc = subprocess.run(
-        cmd, input=prompt, capture_output=True, text=True, encoding="utf-8", env=env,
-        timeout=900, check=False,
-    )  # fmt: skip
-    print(f"codex exit={proc.returncode}, stderr lines={len(proc.stderr.splitlines())}")
+    code, out, err = run_codex(cmd, prompt, env)
+    print(f"codex exit={code}, stderr lines={len(err.splitlines())}")
 
-    calls = tool_calls(proc.stdout)
+    calls = tool_calls(out)
     failures = 0
     for item in calls:
         structured = (item.get("result") or {}).get("structured_content")
@@ -136,16 +152,19 @@ def main() -> int:
         print(f"   structuredContent keys: {keys}")
         if item.get("status") != "completed" or item.get("error") or keys is None:
             failures += 1
-        if item.get("tool") == "send_message" and args.send and isinstance(structured, dict):
-            status = structured.get("status")
-            print(f"   send status: {status}")
-            if status not in ("sent", "unconfirmed"):
-                failures += 1
+        if item.get("tool") == "send_message" and isinstance(structured, dict):
+            if args.send:
+                status = structured.get("status")
+                print(f"   send status: {status}")
+                failures += status not in ("sent", "unconfirmed")
+            else:
+                print(f"   policy_allows: {structured.get('policy_allows')}")
+                failures += structured.get("policy_allows") is not True
     order = tuple(c.get("tool") for c in calls)
     if order != expected:
         failures += 1
         print(f"!! tool calls {order}, expected {expected}")
-    if proc.returncode != 0:
+    if code != 0:
         failures += 1
     print(f"\ncodex e2e: {'OK' if failures == 0 else f'{failures} FAILURE(S)'}")
     return 1 if failures else 0
