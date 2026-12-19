@@ -5,25 +5,18 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-19)
-- `main` holds everything planned for **2.5.0** (CHANGELOG Unreleased), not yet released:
-  - Watch (plan/019): `watch_chat` / `list_watches` / `cancel_watch`, tray Watcher on the
-    chat list's unread counts, `watches.json`.
-  - Redaction (plan/016): `redact_messages`, human-only, on by default. **Read-only this
-    release**: saves omit it at its default, no GUI toggle yet.
-  - plan/018: z-order restore after hand-back, search-box fallback for chats not in the
-    list, main-window wheel scrolling (re-checks the chat before the final read), zh-TW read
-    mark confirmed.
-  - plan/020: new-install defaults `send_enabled` and `auto_popout` on, an idle gate before
-    every pop-out, Restore defaults never widens, a "Watching" column, Advanced card regrouped.
-  - plan/015 maintenance, plan/017 README.zh-TW, Codex `codex exec` verification, `server.json`.
-- The user decided: ask before any tag, release or registry publish. They run
-  `mcp-publisher login github` themselves.
+- **2.5.0 is released**: PyPI, tag `v2.5.0`, GitHub Release, and the MCP registry
+  (`io.github.tingtmu/accessible-line-mcp`). It includes Watch (plan/019), Redaction
+  (plan/016, read-only key this release), plan/018 (z-order restore, search box, main-window
+  scrolling, zh-TW read mark), plan/020 (defaults, idle gate before pop-outs, Watching
+  column), maintenance and docs (plan/015, plan/017).
+- `mcp-publisher` 1.8.38 is in `.tmp/mcp-publisher/`. The user's GitHub login token may
+  expire: they run `login github` again.
+- Ask the user before any tag, release or registry publish.
 
 ## Next
-1. Release 2.5.0 (`docs/RELEASING.md`), after the user's OK. Then:
-   - the real uvx click-through update from a 2.4.0 tray (first chance: 2.4.0 has the
-     updater);
-   - the MCP registry publish (step 12).
+1. The real uvx click-through update from a 2.4.0 tray to 2.5.0 is not verified yet: the
+   user's own tray runs the `.venv` code.
 2. Follow-up release (2.5.1/2.6.0):
    - add `redact_messages` to `tests/fixtures/settings_keys_released.json`, let saves write
      it, and add the GUI toggle (human-only);

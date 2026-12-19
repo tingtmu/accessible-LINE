@@ -25,8 +25,8 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
   `outputSchema` and returns `structuredContent`.
 - [x] **Docs**: `README.zh-TW.md`; Codex verified headless (`codex exec`, plan/017,
   `scripts/codex_e2e.py`).
-- [x] **MCP registry**: `server.json` and the `mcp-name` line are ready (plan/017); publish
-  after the 2.5.0 release (`docs/RELEASING.md` step 12).
+- [x] **MCP registry**: listed as `io.github.tingtmu/accessible-line-mcp` since 2.5.0
+  (plan/017, `docs/RELEASING.md` step 12).
 - [x] **Maintenance** (plan/015): audit-log rotation (5 MB, three older files); pyright
   (basic) and coverage in CI.
 - [x] **Redact sensitive info in LINE messages** (plan/016): likely secrets in message text
