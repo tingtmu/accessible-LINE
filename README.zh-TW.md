@@ -231,7 +231,7 @@ tool_timeout_sec = 120
 的一般長數字被換掉。
 
 遮蔽預設開啟，只有你能關閉：在 `config.json` 加上 `"redact_messages": false`（agent 無法
-更改它，*還原預設值* 會把它重新打開）。2.5.0 以前的 server 和設定 app 只要看到這個 key 就會
+更改它，*恢復預設值* 會把它重新打開）。2.5.0 以前的 server 和設定 app 只要看到這個 key 就會
 拒絕讀取 `config.json`，所以更新後請先重新啟動你的 agent 和設定 app 再加上它，也不要寫成
 `true`（那是預設值）。
 
