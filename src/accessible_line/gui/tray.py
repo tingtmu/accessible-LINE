@@ -17,6 +17,7 @@ import threading
 import time
 import tkinter as tk
 import traceback
+from concurrent.futures import Future
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from tkinter import messagebox
@@ -26,7 +27,7 @@ import pystray
 from .. import __version__, migrate, paths, schedule, watch
 from ..audit import AuditLog
 from ..config import ENV_CONFIG, ConfigStore, default_config_path
-from . import icon, launch, model, shortcut, single_instance, theme, updater
+from . import icon, launch, model, shortcut, single_instance, theme, toast, updater
 from .dialogs import ask_choice, ask_yes_no
 from .scheduled_window import ScheduledWindow
 from .scheduler import Scheduler
@@ -35,6 +36,7 @@ from .watcher import Watcher
 from .window import SettingsWindow
 
 POLL_MS = 2000
+LINK_WAIT_S = 60  # for the Start menu link check, before the first toast (plan/025)
 NEW_TRAY_WAIT_S = 120  # then a toast; the old tray still quits once the new one runs
 COINIT_APARTMENTTHREADED = 0x2
 LSFW_LOCK, LSFW_UNLOCK = 1, 2
@@ -79,7 +81,13 @@ class TrayIcon(pystray.Icon):
 
 
 class TrayApp:
-    def __init__(self, root: tk.Tk, store: ConfigStore, updated: bool = False) -> None:
+    def __init__(
+        self,
+        root: tk.Tk,
+        store: ConfigStore,
+        updated: bool = False,
+        link_ready: Future[bool] | None = None,
+    ) -> None:
         self.root = root
         self.store = store
         # Update checks (plan/014): never for an overridden config (tests, smoke, CI).
@@ -142,10 +150,21 @@ class TrayApp:
                 pystray.MenuItem(t("menu_quit"), lambda: self.commands.put("quit")),
             ),
         )
+        self.link_ready = link_ready
 
     def run(self, open_window: bool, welcome: bool = False) -> None:
         self.root.report_callback_exception = self._tk_error  # type: ignore[assignment]
         self.icon.run_detached()
+        # WinRT toasts: a click, also from the notification center, does what a left click
+        # on the icon does (plan/025); the balloon without them. After the icon runs: a click
+        # on an older toast may arrive as soon as the activator starts.
+        link_ready = self.link_ready
+        self.toaster = toast.Toaster(
+            toast.aumid(),
+            self._toast_clicked,
+            self._balloon,
+            lambda: link_ready is not None and link_ready.result(timeout=LINK_WAIT_S),
+        )
         event = single_instance.open_event(self.store.path)
         threading.Thread(target=self._wait_open, args=(event,), daemon=True).start()
         self.root.after(100, self._drain)
@@ -189,11 +208,11 @@ class TrayApp:
                     self.latest = self._found
                 self._show_update()
             elif cmd == "update_stalled":
-                notify(self.icon, t("toast_update_stalled"))
+                self.notify(t("toast_update_stalled"))
             elif cmd == "update_failed":
                 self.updating = False
                 self._show_update()
-                notify(self.icon, t("toast_update_failed"))
+                self.notify(t("toast_update_failed"))
             elif cmd == "quit":
                 self.root.quit()
                 return
@@ -209,13 +228,13 @@ class TrayApp:
             return  # a notification before the icon exists is lost: wait for it
         if self.welcome:
             self.welcome = False
-            notify(self.icon, t("toast_welcome"))
+            self.notify(t("toast_welcome"))
         if self.updated:
             self.updated = False
-            notify(self.icon, t("toast_updated", v=__version__))
+            self.notify(t("toast_updated", v=__version__))
         replied = self.watcher.take_replied()
         if replied:  # one toast per poll; a chat name only (toasts can show when locked)
-            notify(self.icon, watch_toast(replied))
+            self.notify(watch_toast(replied))
         self._poll_schedule()
         digest = model.file_digest(self.store.path)
         if digest != self.digest:
@@ -224,12 +243,25 @@ class TrayApp:
             if count and not self.count:
                 # Only a count: review entries hold chat names, and toasts persist in the
                 # Action Center and may show on the lock screen.
-                notify(self.icon, t("toast_body", n=count))
+                self.notify(t("toast_body", n=count), tag="review")
             self.count = count
             self.icon.update_menu()
             if self.window is not None and self.window.alive():
                 self.window.file_changed(digest)
         self._update_badge()
+
+    def notify(self, text: str, tag: str | None = None) -> None:
+        """Queue a toast (never blocks). A tag replaces the older toast with the same tag in
+        the notification center, e.g. a stale "N wait for approval"."""
+        self.toaster.show(t("toast_title"), text, tag)
+
+    def _toast_clicked(self) -> None:
+        """Toast or activator thread: what a left click on the icon does, like a balloon click
+        (`TrayIcon`); the default menu item only queues a command for Tk."""
+        self.icon()
+
+    def _balloon(self, title: str, text: str) -> None:
+        balloon(self.icon, text, title)
 
     def _update_badge(self) -> None:
         """Tk thread, only once the icon is visible, only on change (pystray's setters call
@@ -253,7 +285,7 @@ class TrayApp:
         pending = sum(e.state == "pending_approval" for e in entries)
         if pending > self.pending:
             # A count only: never a chat name or message text in a toast.
-            notify(self.icon, t("toast_scheduled", n=pending))
+            self.notify(t("toast_scheduled", n=pending), tag="scheduled")
         self.pending = pending
         self.icon.update_menu()
         if self.window is not None and self.window.alive():
@@ -371,9 +403,10 @@ def opens_scheduled(pending: int) -> bool:
     return pending > 0
 
 
-def notify(icon_: object, text: str, title: str | None = None) -> None:
-    """Show a toast; a failure (e.g. text over the 256-char limit) is logged by type only and
-    never stops the poll that called it."""
+def balloon(icon_: object, text: str, title: str | None = None) -> None:
+    """The tray balloon, when WinRT toasts are unavailable (plan/025). A plain Shell_NotifyIcon
+    call, safe on the toast thread. A failure (e.g. text over the 256-char limit) is logged by
+    type only and never stops the caller."""
     try:
         icon_.notify(text, title or t("toast_title"))  # type: ignore[attr-defined]
     except Exception as exc:  # noqa: BLE001
@@ -437,36 +470,49 @@ def main() -> None:
         return
     # Only a tray the MCP server started writes shortcuts (its environment is the one in
     # use); one started from a shortcut never retargets them (plan/012).
-    welcome = background and _sync_shortcuts() and _allowlist_empty(store)
+    first_run, link_ready = _start_shortcuts(sync=background)
+    welcome = first_run and _allowlist_empty(store)
     _dpi_aware()
     root = _hidden_root(keep_foreground=background)
     theme.apply(root)
     updated = "--updated" in sys.argv
-    TrayApp(root, store, updated=updated).run(open_window=not background, welcome=welcome)
+    TrayApp(root, store, updated=updated, link_ready=link_ready).run(
+        open_window=not background, welcome=welcome
+    )
 
 
-def _sync_shortcuts() -> bool:
-    """Start the Start menu + Desktop shortcut sync; True on the first run (no marker yet),
-    decided before the sync so a slow or failing shortcut never loses the welcome. Never for
-    an overridden config (a .lnk cannot carry the env, and test trays must not touch the
-    real Start menu). On its own thread with its own COM apartment: a hang or failure never
-    stops the tray, and nothing COM runs on the Tk thread."""
-    if os.environ.get(ENV_CONFIG):
-        return False
-    first_run = not (log_dir() / shortcut.MARKER).exists()
+def _start_shortcuts(sync: bool) -> tuple[bool, Future[bool]]:
+    """Sync the Start menu + Desktop shortcuts (when `sync`), then report whether the Start
+    menu link carries our toast identity: Windows shows our toasts only through it, and an
+    older link (a tray started from it never retargets it) would lose them (plan/025). True on the first
+    run (no marker yet), decided before the sync so a slow or failing shortcut never loses the
+    welcome. Never syncs for an overridden config (a .lnk cannot carry the env, and test trays
+    must not touch the real Start menu). On its own thread with its own COM apartment: a hang
+    or failure never stops the tray, and nothing COM runs on the Tk thread."""
+    sync = sync and not os.environ.get(ENV_CONFIG)
+    first_run = sync and not (log_dir() / shortcut.MARKER).exists()
+    link_ready: Future[bool] = Future()
 
     def work() -> None:
         ole32 = ctypes.windll.ole32
         ole32.CoInitializeEx(None, COINIT_APARTMENTTHREADED)
         try:
-            shortcut.sync_default(default_config_path().parent, log_dir(), __version__)
+            if sync:
+                shortcut.sync_default(default_config_path().parent, log_dir(), __version__)
         except Exception as exc:  # noqa: BLE001 - shortcuts are a convenience
             log_exception(type(exc), exc.__traceback__)
+        try:
+            link = shortcut.start_menu_link(toast.link_name())
+            carried = shortcut.read_toast_identity(link) if link.exists() else None
+            link_ready.set_result(carried == shortcut.toast_identity(toast.aumid()))
+        except Exception as exc:  # noqa: BLE001 - unreadable: the balloon
+            log.error("start menu link not read: %s", type(exc).__name__)
+            link_ready.set_result(False)
         finally:
             ole32.CoUninitialize()
 
     threading.Thread(target=work, daemon=True).start()
-    return first_run
+    return first_run, link_ready
 
 
 def _allowlist_empty(store: ConfigStore) -> bool:

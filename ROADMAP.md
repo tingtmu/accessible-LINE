@@ -5,11 +5,10 @@ the foreground, behind the input guard), scroll for older messages, settings tra
 auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `plan/` (not repeated here).
 
 ## Open
-- **Clicking a toast in the notification center does nothing.** A click while the toast is
-  on screen opens what the tray icon opens (plan/024), but pystray's legacy balloon sends no
-  callback once the notification sits in the notification center. Research first: WinRT
-  toasts with an AppUserModelID on the Start menu shortcut (research/windows-shortcut.md),
-  activation while the tray runs and while it does not, and the new dependency it needs.
+- **Clicking a toast while no tray runs does nothing.** WinRT toasts reach the tray from the
+  notification center (plan/025), but only while it runs. Starting the tray from such a click
+  needs a `LocalServer32` command, which would point into a uvx environment that moves
+  (research/winrt-toast.md).
 - **Send stickers** (spike done, research/stickers.md): the panel is a separate
   `StickerWindow` that takes the foreground, and owned-pack tabs are unnamed. Gate not met.
   One probe left (select a pack: do sticker cells carry names?); park it if not.

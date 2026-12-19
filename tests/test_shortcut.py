@@ -33,7 +33,8 @@ def test_first_run_creates_both_and_marker(dirs):
     assert shortcut.sync(links, data, "2.2.0", _target(), write) is True
     assert write.calls == [d / LINK_NAME for d in links]
     marker = json.loads((data / MARKER).read_text(encoding="utf-8"))
-    assert marker == {"version": "2.2.0", "target": _target().path, "icon": _target().icon}
+    assert marker == {"version": "2.2.0", "target": _target().path, "icon": _target().icon,
+                      "toast": ""}  # fmt: skip
 
 
 def test_unchanged_does_nothing(dirs):
@@ -42,6 +43,31 @@ def test_unchanged_does_nothing(dirs):
     write = Recorder()
     assert shortcut.sync(links, data, "2.2.0", _target(), write) is False
     assert write.calls == []
+
+
+def test_links_from_before_the_toast_identity_are_rewritten_once(dirs):
+    """plan/025: an older marker has no toast identity, so the links get it once."""
+    links, data = dirs
+    shortcut.sync(links, data, "2.2.0", _target(), Recorder())  # as before plan/025
+    write = Recorder()
+    assert shortcut.sync(links, data, "2.2.0", _target(), write, "App.Id {clsid}") is False
+    assert write.calls == [d / LINK_NAME for d in links]
+    write = Recorder()
+    shortcut.sync(links, data, "2.2.0", _target(), write, "App.Id {clsid}")
+    assert write.calls == []
+
+
+def test_a_failed_write_leaves_the_toast_identity_to_retry(dirs):
+    links, data = dirs
+
+    def flaky(path: Path, target: Target) -> None:
+        if path.parent == links[0]:
+            raise OSError("locked")
+        Recorder()(path, target)
+
+    shortcut.sync(links, data, "2.2.0", _target(), flaky, "App.Id {clsid}")
+    marker = json.loads((data / MARKER).read_text(encoding="utf-8"))
+    assert marker["toast"] == ""
 
 
 def test_a_moved_icon_retargets_the_existing_links(dirs):
@@ -128,9 +154,17 @@ def test_packaged_icon_has_all_sizes_and_matches_the_drawing(tmp_path):
         assert max(hi for _lo, hi in diff.getextrema()) <= 2  # tolerant of a Pillow bump
 
 
-def test_tray_never_syncs_for_an_overridden_config(monkeypatch):
-    from accessible_line.gui import tray
+def test_tray_never_syncs_for_an_overridden_config(monkeypatch, tmp_path):
+    from accessible_line.gui import toast, tray
 
+    synced = []
     monkeypatch.setenv("ACCESSIBLE_LINE_CONFIG", "x.json")
-    monkeypatch.setattr(shortcut, "sync_default", lambda *a: pytest.fail("must not sync"))
-    assert tray._sync_shortcuts() is False
+    monkeypatch.setattr(shortcut, "sync_default", lambda *a: synced.append(a))
+    monkeypatch.setattr(shortcut, "start_menu_link", lambda name: tmp_path / name)
+    monkeypatch.setattr(shortcut, "read_toast_identity", lambda _p: "Test.Id {x}")
+    monkeypatch.setattr(shortcut, "toast_identity", lambda aumid: "Test.Id {x}")
+    (tmp_path / toast.TEST_LINK_NAME).write_text("", encoding="utf-8")
+    first_run, link_ready = tray._start_shortcuts(sync=True)
+    assert first_run is False
+    assert link_ready.result(timeout=10) is True  # the test link carries the test ID
+    assert synced == []

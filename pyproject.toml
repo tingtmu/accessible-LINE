@@ -28,6 +28,7 @@ dependencies = [
     "pydantic>=2.11,<3",  # config and the typed tool results (also an mcp dependency)
     "pystray>=0.19.5,<0.20",
     "uiautomation>=2.0.29,<3",
+    "windows-toasts>=1.4,<1.5",  # tray toasts whose clicks reach the tray (plan/025)
 ]
 
 [project.urls]

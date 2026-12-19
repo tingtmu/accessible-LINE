@@ -9,8 +9,11 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 - Clicking the tray's toast (e.g. "scheduled, waiting for approval") now does what a left
   click on the tray icon does: it opens Scheduled messages while some wait for approval
-  (plan/024). A click on the same notification later in the notification center still does
-  nothing.
+  (plan/024). The tray now shows Windows (WinRT) toasts, so the same click also works later
+  from the notification center while the tray runs (plan/025). This needs the Start menu
+  shortcut: the tray adds its AppUserModelID and toast activator to the shortcuts once, and
+  without a Start menu shortcut it keeps the old tray balloon. New dependency:
+  `windows-toasts`.
 
 ### Changed
 - `scripts/privacy_check.py` (plan/023, development tooling) now fails locally when

@@ -204,8 +204,11 @@ notification. Delete a shortcut you do not want: it is not created again. The tr
 version in its menu and under the window title. With `uvx` the shortcut points into uv's
 cache: after `uv cache clean` it does nothing until the next agent session repairs it;
 `uv tool install accessible-line-mcp` gives a stable one. No shortcut is made when
-`ACCESSIBLE_LINE_CONFIG` is set (a shortcut cannot carry it). To remove everything, delete
-the two shortcuts and `%USERPROFILE%\.accessible-line`.
+`ACCESSIBLE_LINE_CONFIG` is set (a shortcut cannot carry it). The Start menu shortcut is
+also what lets Windows show the tray's notifications and bring a click on one (even from the
+notification center) back to the tray; without it the tray uses its old balloon. To remove
+everything, delete the two shortcuts, `%USERPROFILE%\.accessible-line` and the registry key
+`HKCU\Software\Classes\AppUserModelId\AccessibleLine.Tray`.
 
 - The app saves on top of exactly the file it showed you. If an agent changes `config.json`
   while the window is open, the window reloads and marks new review entries as new;

@@ -245,9 +245,9 @@ def test_every_toast_fits_the_256_char_balloon_limit() -> None:
 def test_a_failing_toast_never_raises() -> None:
     from types import SimpleNamespace
 
-    from accessible_line.gui.tray import notify
+    from accessible_line.gui.tray import balloon
 
     def boom(*_a: object) -> None:
         raise ValueError("too long")
 
-    notify(SimpleNamespace(notify=boom), "text")  # logged by type, not raised
+    balloon(SimpleNamespace(notify=boom), "text")  # logged by type, not raised
