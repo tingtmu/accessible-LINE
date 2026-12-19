@@ -5,28 +5,28 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-19)
-- **2.5.0 is released**: PyPI, tag `v2.5.0`, GitHub Release, and the MCP registry
-  (`io.github.tingtmu/accessible-line-mcp`). It includes Watch (plan/019), Redaction
-  (plan/016, read-only key this release), plan/018 (z-order restore, search box, main-window
-  scrolling, zh-TW read mark), plan/020 (defaults, idle gate before pop-outs, Watching
-  column), maintenance and docs (plan/015, plan/017).
-- `mcp-publisher` 1.8.38 is in `.tmp/mcp-publisher/`. The user's GitHub login token may
-  expire: they run `login github` again.
+- **2.5.1 is released**: PyPI, tag `v2.5.1`, GitHub Release, and the MCP registry
+  (`io.github.tingtmu/accessible-line-mcp`).
+  - 2.5.0 added Watch (plan/019), Redaction (plan/016) and plan/018: z-order restore, search
+    box, main-window scrolling, zh-TW read mark.
+  - 2.5.0 also added plan/020 (new defaults, idle gate before pop-outs, Watching column) and
+    maintenance and docs (plan/015, plan/017).
+  - 2.5.1 (plan/021) added the human-only redaction switch, with a confirm to turn it off,
+    and a 100-character chat-name cap at entry points.
+- `redact_messages` is still written only when it is off (`READ_ONLY_KEYS`), so 2.4.0
+  servers keep working while it is on. Writing it always (fixture bump) can wait until no
+  2.4.0 clients are expected.
+- `mcp-publisher` 1.8.38 is in `.tmp/mcp-publisher/`. Its login token expires within minutes
+  to hours: the user runs `login github` right before `publish`.
 - Ask the user before any tag, release or registry publish.
 
 ## Next
-1. The real uvx click-through update from a 2.4.0 tray to 2.5.0 is not verified yet: the
-   user's own tray runs the `.venv` code.
-2. Follow-up release (2.5.1/2.6.0):
-   - add `redact_messages` to `tests/fixtures/settings_keys_released.json`, let saves write
-     it, and add the GUI toggle (human-only);
-   - pyright ignores left in `config.py`, `line_ui.py` and several gui files;
-   - a cap on chat-name length;
-   - mention audit rotation in the README.
-3. Not done live: a positive Watch E2E. It needs a message from someone else; your own
+1. Not verified: the real uvx click-through update from a 2.4.0/2.5.0 tray (the user's own
+   tray runs the `.venv` code).
+2. Not done live: a positive Watch E2E. It needs a message from someone else; your own
    messages never raise the unread count. The negative check passed: no false fire.
-4. Stickers: one last probe (are sticker cells named?) or park it.
-5. Optional: AppUserModelID for pinned shortcut grouping (research/windows-shortcut.md).
+3. Stickers: one last probe (are sticker cells named?) or park it. Out of scope this round.
+4. Optional: AppUserModelID for pinned shortcut grouping (research/windows-shortcut.md).
 
 ## Known limits / not verified
 - Watch v1 pauses while the chat is open or popped out (`chat_open`): the agent asks the
