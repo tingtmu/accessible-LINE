@@ -21,6 +21,7 @@ from .errors import LineError
 from .line_ui import LineUi, live_windows
 from .results import SendResult, SendStatus, Source
 from .schedule import ScheduleStore
+from .watch import WatchStore
 from .worker import UiaWorker
 
 log = logging.getLogger("accessible_line")
@@ -45,11 +46,14 @@ class App:
         ui_call: Callable[[Callable[[LineUi], Any]], Any] | None = None,
         line_mutex: str | None = None,
         schedule: ScheduleStore | None = None,
+        watches: WatchStore | None = None,
         audit_external: bool = True,
     ) -> None:
         self.store = store or ConfigStore()
         self.audit = audit or AuditLog()
         self.schedule = schedule or ScheduleStore()
+        # Next to scheduled.json, so a test's temp schedule file gives a temp watch file too.
+        self.watches = watches or WatchStore(self.schedule.path.with_name("watches.json"))
         self._worker: UiaWorker | None = None
         self._ui_call = ui_call
         # The session-wide LINE mutex (winmutex.LINE_MUTEX in real processes; None in tests).
@@ -107,6 +111,13 @@ class App:
             if not ok:
                 raise LineError(busy_code)  # the other process is using LINE
             return call()
+
+    def unread(
+        self, names: list[str], groups: frozenset[str] = frozenset()
+    ) -> dict[str, int | str | None]:
+        """Unread counts of allowlisted chats from the chat list (a Watch poll, plan/019). A pure
+        UIA read: no LINE mutex, nothing is typed or opened."""
+        return self.ui(lambda ui: ui.unread_counts(names, groups))
 
     def settings(self) -> Settings:
         with self.config_lock:

@@ -6,6 +6,7 @@ import logging
 import os
 import sys
 import threading
+import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -16,7 +17,7 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from . import __version__, compat, policy, schedule, sending, winapi, winmutex
+from . import __version__, compat, policy, schedule, sending, watch, winapi, winmutex
 from .audit import now_iso
 from .config import UPDATABLE_KEYS, ChatRule, Settings, apply_updates, diff
 from .errors import LineError
@@ -41,6 +42,10 @@ from .results import (
     SendResult,
     SettingsChange,
     StatusResult,
+    WatchCancelled,
+    WatchCreated,
+    WatchList,
+    WatchView,
 )
 from .sending import App
 
@@ -500,6 +505,165 @@ def cancel_scheduled_message(id: str) -> CancelResult:
         return CancelResult(id=id, state="cancelled")
 
     return guarded(CancelResult, run)
+
+
+WATCH_DESCRIPTION = (
+    "Watch an allowlisted chat (read permission) for its NEXT incoming message: a one-shot wait "
+    "that costs no tokens until it fires. The accessible-LINE tray app polls LINE's chat list "
+    "about every 20 s and fires when the chat's unread count rises; it then shows the user a "
+    "notification (chat name only) and the watch becomes 'replied'. It reports THAT a new "
+    "message arrived, never its text or sender: call read_messages to read it (in a group any "
+    "member counts; others' messages start with '<sender>, '). Your own messages never fire "
+    "it. hours: 1-168, default 24, then the watch expires. At most 5 active watches, one per "
+    "chat. It never opens or switches a chat. Follow it with list_watches(wait_seconds=50). "
+    "Limits: LINE's main window must not be minimized (the watch pauses until it can read "
+    "again); a chat that is open in LINE (its own window, or shown in the main window) is marked "
+    "read at once, so its unread count cannot rise: the watch pauses with chat_open until the "
+    "user closes that window (a chat that is already open when you call watch_chat is created "
+    "paused, with the warning chat_open); a reply the user reads on their phone within one poll can "
+    "be missed; a chat scrolled out of the list pauses the watch. Nothing is watched while the "
+    "tray app is not running. " + UNTRUSTED_NOTE
+)
+# LINE is not running, minimized or hidden: a watch now would have no baseline at all.
+NO_WATCH_CODES = frozenset({"line_not_running", "line_minimized", "line_hidden"})
+WAIT_MAX = 50
+WAIT_STEP = 0.5
+
+
+def _watcher_running(app: App) -> bool:
+    """A tray's Watcher holds this mutex for its lifetime (gui/watcher.py)."""
+    return winmutex.exists(watch.watcher_mutex(app.watches.path))
+
+
+def _watch_view(w: watch.Watch) -> WatchView:
+    def local(t: datetime | None) -> str | None:
+        return t.astimezone().isoformat(timespec="seconds") if t else None
+
+    return WatchView(id=w.id, chat_name=w.chat, state=w.state, until=local(w.until) or "",
+                     paused=w.paused, last_checked=local(w.last_poll))  # fmt: skip
+
+
+def _load_watches(app: App) -> watch.Entries:
+    """The file only (never LINE); expires and prunes on the way, as the tray does."""
+    entries = app.watches.load().entries
+    now = datetime.now(UTC)
+    if watch.needs_housekeeping(entries, now):
+        try:
+            app.watches.update(lambda es: watch.housekeep(es, now))
+            entries = app.watches.load().entries
+        except LineError:
+            pass  # busy or read-only: show what is there
+    return entries
+
+
+@mcp.tool(
+    annotations=ToolAnnotations(
+        read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False
+    ),
+    description=WATCH_DESCRIPTION,
+)
+def watch_chat(chat_name: str, hours: int = watch.HOURS_DEFAULT) -> WatchCreated:
+
+    def run() -> WatchCreated:
+        app = get_app()
+        s = app.settings()
+        policy.require_read(s, chat_name)
+        n = int(hours)
+        watch.check_hours(n)
+        baseline: int | None = None
+        paused: str | None = None
+        try:  # the baseline now, so a reply during the next poll gap is not lost
+            count = app.unread([chat_name], frozenset(c.name for c in s.chats if c.group))[
+                chat_name
+            ]
+            if isinstance(count, str):
+                paused = count  # chat_open: the tray takes the baseline once it is closed
+            else:
+                baseline = count or 0  # None: LINE is readable, the row is not shown: no badge
+                paused = "not_visible" if count is None else None
+        except LineError as exc:
+            if exc.code in NO_WATCH_CODES:
+                raise  # LINE cannot be read at all: no watch, the agent tells the user
+            paused = exc.code  # the tray takes the baseline on its first read
+        now = datetime.now(UTC)
+        entry = app.watches.update(lambda es: watch.create(es, chat_name, n, now, baseline, paused))
+        app.audit.record("watch_created", actor="agent", chat=chat_name, id=entry.id,
+                         until=entry.until.isoformat())  # fmt: skip
+        running = _watcher_running(app)
+        if s.start_tray and not running:
+            start_tray()
+        warnings = [code for code, on in (
+            (paused or "", paused is not None),
+            ("tray_starting", s.start_tray and not running),
+            ("tray_not_running", not s.start_tray and not running),
+        ) if on]  # fmt: skip
+        return WatchCreated(**_watch_view(entry).model_dump(), warnings=warnings, **_local_time())
+
+    return guarded(WatchCreated, run)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def list_watches(wait_seconds: int = 0) -> WatchList:
+    """List watches: watching, and those that ended in the last 24 h (replied: a new message
+    arrived, call read_messages; expired; cancelled). Reads watches.json only, never LINE.
+    wait_seconds (0-50): if a watch is still watching, wait up to this long and return as soon
+    as any watch changes state, so a loop costs one call per ~50 s. watcher_running false
+    means the tray app is not polling (warning tray_not_running); other warnings are the
+    last pause codes of active watches (line_minimized, not_visible...)."""
+
+    def run() -> WatchList:
+        app = get_app()
+        entries = _load_watches(app)
+        first = watch.signature(entries)
+        deadline = time.monotonic() + max(0, min(int(wait_seconds), WAIT_MAX))
+        # Without a running Watcher nothing can change: answer at once (tray_not_running).
+        while (
+            any(e.state == "watching" for e in entries)
+            and _watcher_running(app)
+            and time.monotonic() < deadline
+        ):
+            time.sleep(min(WAIT_STEP, max(0.0, deadline - time.monotonic())))
+            try:
+                entries = _load_watches(app)
+            except LineError as exc:
+                if exc.code != "watch_busy":
+                    raise
+                continue  # transient: the next step retries
+            if watch.signature(entries) != first:
+                break
+        running = _watcher_running(app)
+        active = [e for e in entries if e.state == "watching"]
+        codes = sorted({e.paused for e in active if e.paused})
+        warnings = (["tray_not_running"] if active and not running else []) + codes
+        return WatchList(watches=[_watch_view(e) for e in entries], watcher_running=running,
+                         warnings=warnings, **_local_time())  # fmt: skip
+
+    return guarded(WatchList, run)
+
+
+@mcp.tool(
+    annotations=ToolAnnotations(
+        read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+    )
+)
+def cancel_watch(watch_id: str) -> WatchCancelled:
+    """Cancel a watch that is still watching. One that already ended is left as it is; the
+    result shows its state."""
+
+    def run() -> WatchCancelled:
+        app = get_app()
+        now = datetime.now(UTC)
+
+        def fn(es: watch.Entries) -> tuple[watch.Entries, tuple[list, watch.Watch]]:
+            new, changes = watch.cancel(es, watch_id, now)
+            return new, (changes, next(e for e in new if e.id == watch_id))
+
+        changes, w = app.watches.update(fn)
+        for c in changes:
+            app.audit.record("watch_cancelled", actor="agent", chat=w.chat, id=c.id)
+        return WatchCancelled(id=watch_id, state=w.state)
+
+    return guarded(WatchCancelled, run)
 
 
 _safe_chat = sending.safe_chat

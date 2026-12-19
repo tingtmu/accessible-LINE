@@ -315,6 +315,33 @@ class LineUi:
             )
         return out
 
+    def unread_counts(
+        self, names: list[str], groups: frozenset[str] = frozenset()
+    ) -> dict[str, int | str | None]:
+        """Unread count per name (0: no badge), from the main window's chat list only (plan/019).
+        None: the row is not shown, or two rows match. "chat_open" (a pause code): the chat is
+        popped out or shown in the main window, where LINE marks its messages read, so its
+        count cannot rise. Nothing is opened, so nothing is marked read. `names` must be
+        allowlisted; only these integers and codes leave this module."""
+        main, others = self._snapshot()
+        root = self._require_main_tree(main, others)
+        rows = [r.name for r in chat_rows(root)]
+        popped = [(w.root, _chat_panel(w.root)) for w in others if _is_popout(w)]
+        out: dict[str, int | str | None] = {}
+        for name in names:
+            group = name in groups
+            if shows_chat(root, _chat_panel(root), name, group) or any(
+                shows_chat(r, p, name, group) for r, p in popped
+            ):
+                out[name] = "chat_open"
+                continue
+            matches = [r for r in rows if parsing.row_matches(r, name)]
+            info = parsing.parse_row(matches[0], name) if len(matches) == 1 else None
+            # "<N>, <date>" with no preview is a numeric preview, not a badge: parse_row cannot
+            # tell them apart (a real badge always comes with a preview text).
+            out[name] = None if info is None else (info.unread or 0) if info.preview else 0
+        return out
+
     def pickable_chats(self) -> list[dict]:
         """Names of the chats a user can pick in the settings app: popped-out windows (exact
         titles) and the rows visible in the main window's chat list. Names only, never

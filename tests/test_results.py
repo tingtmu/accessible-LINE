@@ -25,6 +25,9 @@ TOOLS = {
     "schedule_message": results.ScheduleCreated,
     "list_scheduled_messages": results.ScheduledList,
     "cancel_scheduled_message": results.CancelResult,
+    "watch_chat": results.WatchCreated,
+    "list_watches": results.WatchList,
+    "cancel_watch": results.WatchCancelled,
     "update_settings": results.SettingsChange,
     "set_chat_permission": results.SettingsChange,
 }
@@ -114,6 +117,8 @@ def test_every_tool_returns_valid_structured_content(env):
             ("send_message", {"chat_name": "Keep Memo", "text": "hi"}),
             ("schedule_message", {"chat_name": "Keep Memo", "text": "later", "send_at": soon}),
             ("list_scheduled_messages", {}),
+            ("watch_chat", {"chat_name": "Family", "hours": 2}),
+            ("list_watches", {}),
             ("update_settings", {"changes": {"message_prefix": "[x] "}}),
             ("update_settings", {"changes": {"message_prefix": "[x] "}}),  # unchanged
             ("set_chat_permission", {"chat_name": "New Chat", "read": True}),
@@ -124,6 +129,8 @@ def test_every_tool_returns_valid_structured_content(env):
         out["cancel_scheduled_message"] = [
             await client.call_tool("cancel_scheduled_message", {"id": sched["id"]})
         ]
+        watch_id = out["watch_chat"][0].structured_content["id"]
+        out["cancel_watch"] = [await client.call_tool("cancel_watch", {"watch_id": watch_id})]
         return out
 
     out = run_client(calls)

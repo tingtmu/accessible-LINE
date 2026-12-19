@@ -201,6 +201,39 @@ class CancelResult(Result):
     state: Literal["cancelled"]
 
 
+# -- watches ----------------------------------------------------------------------------------
+
+
+class WatchView(Result):
+    """No message text and no sender, ever: a watch only says that something new arrived."""
+
+    id: str
+    chat_name: str
+    state: Literal["watching", "replied", "expired", "cancelled"]
+    until: str
+    paused: str | None = None  # the last code that kept the tray from reading the chat list
+    last_checked: str | None = None
+
+
+class WatchCreated(WatchView):
+    warnings: list[str]
+    local_time: str
+    utc_offset: str
+
+
+class WatchList(Result):
+    watches: list[WatchView]
+    watcher_running: bool
+    warnings: list[str]
+    local_time: str
+    utc_offset: str
+
+
+class WatchCancelled(Result):
+    id: str
+    state: Literal["watching", "replied", "expired", "cancelled"]
+
+
 # -- settings changes -----------------------------------------------------------------------
 
 

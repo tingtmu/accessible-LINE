@@ -37,12 +37,14 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
 
 ## Later
 - Find chats not visible in the chat list (via the search box, without taking focus).
-- **Monitor and notify new messages**: watch chats and report new messages (UIA events or polling with change detection, token-friendly); shape to be decided.
+- [x] **Monitor and notify new messages** (plan/019): `watch_chat` waits for the next incoming
+  message in a chat; the tray's Watcher polls the chat list's unread counts and toasts.
 - Wheel scrolling in the main window (only popped-out windows scroll today); confirm the
   zh-TW read-receipt shape (`已讀`).
 - Test and document more agents (Gemini CLI, Cursor, VS Code).
 - macOS support (Accessibility API), if there is demand.
-- **Track replies**: follow a message and report when someone replies to it.
+- [x] **Track replies** (plan/019): the same Watch (`watch_chat`, `list_watches`,
+  `cancel_watch`).
 - **Settings GUI design and UX**: improve layout, wording and flow of the settings tray app.
 
 ## Not planned

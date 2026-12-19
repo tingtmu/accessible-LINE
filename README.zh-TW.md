@@ -31,6 +31,7 @@
 | `send_message(chat_name, text, dry_run)` | 傳送一行訊息到允許傳送的聊天室 |
 | `schedule_message(chat_name, text, send_at, window_minutes)` | 排程稍後傳送的訊息；由系統匣 app 送出（預設需要你核准） |
 | `list_scheduled_messages` / `cancel_scheduled_message(id)` | 查看或取消排程訊息 |
+| `watch_chat(chat_name, hours)` / `list_watches(wait_seconds)` / `cancel_watch(watch_id)` | 聊天收到下一則訊息時由系統匣 app 通知；不顯示內容，請用 `read_messages` 讀取 |
 | `update_settings(changes)` | 變更設定（回傳差異；放寬權限的變更會標記起來等你審查） |
 | `set_chat_permission(chat_name, read, send, remove)` | 編輯允許清單 |
 
@@ -139,6 +140,22 @@ accessible-line-mcp accessible-line-settings`）。如果不想要它，可以�
   送出；如果預期會這樣，請用較長的 `window_minutes`。
 - 升級後也要重新啟動你的 agent：排程訊息功能之前的 MCP server 不會取得那個鎖，所以可能在
   系統匣傳送時打字進 LINE。
+
+## 監看聊天
+請 agent 在有人回覆時通知你（「幫我監看 Family，他們回了就告訴我」）。agent 呼叫 `watch_chat`
+（該聊天要有讀取權限）；**tray app** 大約每 20 秒讀一次 LINE 的聊天清單，當該聊天的未讀數增加時，
+顯示 Windows 通知並把監看標為 *replied*。agent 用 `list_watches`（可加 `wait_seconds`，最多 50，
+約每 50 秒一次呼叫）得知後，再用 `read_messages` 讀訊息。
+
+- **一次性：** 監看在第一則新訊息、`hours`（1-168，預設 24）到期或被取消（`cancel_watch`）時結束。
+  同時最多 5 個，每個聊天一個。
+- **不開啟聊天、不標已讀：** 只讀聊天清單上的未讀數。通知只寫聊天名稱，不含內容與寄件者；
+  通知可能出現在鎖定畫面，請留意。你自己的訊息不算；群組中任何成員都算。
+- **限制：** LINE 主視窗不能最小化（會暫停到能讀為止）；監看時請關閉該聊天的視窗（聊天開著時 LINE 會把訊息標為已讀，
+  未讀數不會增加：監看會以 `chat_open` 暫停，直到你關掉它）；你在手機上於一個輪詢間隔內讀掉的回覆可能被漏掉；
+  捲出清單（或被搜尋框藏起來）的聊天會讓監看暫停。tray app 沒在執行時不會監看（`list_watches` 會告知）。
+- 狀態存在 `%LOCALAPPDATA%\accessible-line\watches.json`（聊天名稱與數字，沒有訊息內容）；
+  結束的監看一天後消失。
 
 ## 安裝
 需求：Windows 10/11、執行中的 LINE 電腦版 26.6 以上（它的視窗可以在其他視窗後面，但不能

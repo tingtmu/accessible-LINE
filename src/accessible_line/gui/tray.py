@@ -23,7 +23,7 @@ from tkinter import messagebox
 
 import pystray
 
-from .. import __version__, schedule
+from .. import __version__, schedule, watch
 from ..audit import AuditLog
 from ..config import ENV_CONFIG, ConfigStore, default_config_path
 from . import icon, launch, model, shortcut, single_instance, theme, updater
@@ -31,6 +31,7 @@ from .dialogs import ask_choice, ask_yes_no
 from .scheduled_window import ScheduledWindow
 from .scheduler import Scheduler
 from .strings import t
+from .watcher import Watcher
 from .window import SettingsWindow
 
 POLL_MS = 2000
@@ -80,6 +81,9 @@ class TrayApp:
         self.audit = AuditLog()
         self.schedule = schedule.ScheduleStore()
         self.scheduler = Scheduler(store, self.schedule, self.audit)
+        self.watcher = Watcher(
+            store, watch.WatchStore(self.schedule.path.with_name("watches.json")), self.audit
+        )
         self.sched_window: ScheduledWindow | None = None
         self.sched_digest: str | None = "unset"
         self.pending = 0
@@ -144,6 +148,7 @@ class TrayApp:
         self.root.mainloop()
         self.icon.stop()
         self.scheduler.stop()  # let a running scheduled send finish
+        self.watcher.stop()
 
     def _wait_open(self, event: int) -> None:
         while single_instance.wait(event):
@@ -181,6 +186,7 @@ class TrayApp:
     def _poll(self) -> None:
         self.root.after(POLL_MS, self._poll)  # first: one error must not stop polling
         self.scheduler.tick()  # time-based: every poll, also before the icon shows
+        self.watcher.tick()
         if not self.icon.visible:
             return  # a notification before the icon exists is lost: wait for it
         if self.welcome:
@@ -189,6 +195,9 @@ class TrayApp:
         if self.updated:
             self.updated = False
             self.icon.notify(t("toast_updated", v=__version__), t("toast_title"))
+        replied = self.watcher.take_replied()
+        if replied:  # one toast per poll; a chat name only (toasts can show when locked)
+            self.icon.notify(watch_toast(replied), t("toast_title"))
         self._poll_schedule()
         digest = model.file_digest(self.store.path)
         if digest != self.digest:
@@ -341,6 +350,13 @@ class TrayApp:
 def opens_scheduled(pending: int) -> bool:
     """A left click on the icon opens Scheduled messages while some wait for approval."""
     return pending > 0
+
+
+def watch_toast(chats: list[str]) -> str:
+    """One toast for every Watch that fired in a poll: the chat name for one, a count for more."""
+    if len(chats) == 1:
+        return t("toast_watch_replied", chat=chats[0])
+    return t("toast_watch_replied_many", n=len(chats))
 
 
 def tooltip(total: int) -> str:

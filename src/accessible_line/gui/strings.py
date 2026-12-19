@@ -78,6 +78,8 @@ EN: dict[str, str] = {
     "menu_scheduled_pending": "Scheduled messages ({n} to approve)",
     "toast_scheduled": "The AI agent scheduled {n} message(s) that wait for your approval: "
     "click the accessible-LINE tray icon.",
+    "toast_watch_replied": "New message in {chat}.",
+    "toast_watch_replied_many": "New messages in {n} chats.",
     "sched_open": "Scheduled messages…",
     "sched_open_pending": "Scheduled messages ({n} to approve)…",
     "tooltip_waiting": "{n} waiting for you",
@@ -240,6 +242,8 @@ ZH: dict[str, str] = {
     "menu_scheduled": "排程訊息",
     "menu_scheduled_pending": "排程訊息（{n} 則待核准）",
     "toast_scheduled": "AI agent 排程了 {n} 則訊息，等你核准：請點 accessible-LINE 的 tray 圖示。",
+    "toast_watch_replied": "{chat} 有新訊息。",
+    "toast_watch_replied_many": "{n} 個聊天有新訊息。",
     "sched_open": "排程訊息…",
     "sched_open_pending": "排程訊息（{n} 則待核准）…",
     "tooltip_waiting": "{n} 項待處理",

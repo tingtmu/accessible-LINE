@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Watch** (plan/019): `watch_chat`, `list_watches(wait_seconds)` and `cancel_watch` wait for
+  the next incoming message in an allowlisted chat. The tray's Watcher reads the chat list's
+  unread counts every ~20 s (nothing is opened or marked read) and shows a toast with the chat
+  name only. State in `watches.json`; no new setting.
 - **Redaction** (plan/016): likely secrets in message text and chat-list previews (private
   keys, API keys and tokens, card numbers, Taiwan national IDs, the value after keywords such
   as `password`/`密碼`/`PIN`/`OTP`/`驗證碼`) are replaced by `[REDACTED:<kind>]` before they

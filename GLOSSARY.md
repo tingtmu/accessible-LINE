@@ -153,3 +153,18 @@ _zh-TW_: 送出時限
 The part of the settings tray app that sends due **Scheduled messages**; nothing is sent
 while the tray is not running.
 _Avoid_: sender (that is a **Message**'s writer)
+
+## Watching
+
+**Watch**:
+A one-shot wait of the **Agent** for the next incoming **Message** in one **Chat** with **Read
+permission**. States: watching, replied, expired, cancelled. It reports that something new
+arrived, never its text or **Sender**.
+_zh-TW_: 監看
+_Avoid_: subscription, monitor (as a noun)
+
+**Watcher**:
+The part of the settings tray app that reads the **Chat list**'s unread counts about every 20 s
+and fires a **Watch** when its **Chat**'s count rises; it shows a toast with the chat name only.
+Nothing is watched while the tray is not running.
+_Avoid_: poller, monitor

@@ -75,6 +75,16 @@ MESSAGES: dict[str, str] = {
     "accessible-LINE, so scheduled messages cannot be changed. Ask the user to check it.",
     "schedule_changed": "The scheduled message changed since it was shown; nothing was done.",
     "schedule_busy": "scheduled.json is locked by another process. Retry in a moment.",
+    "chat_open": "The chat is open in LINE (in its own window or in the main window), so LINE "
+    "marks its messages read at once and its unread count cannot rise. Ask the user to close "
+    "the chat's window (or show another chat) while it is watched.",
+    "too_many_watches": "At most 5 chats can be watched at once. Cancel one with cancel_watch "
+    "(list_watches shows them).",
+    "already_watching": "This chat is already being watched. Call list_watches to see it.",
+    "watch_not_found": "No watch with this id.",
+    "watch_invalid": "watches.json is invalid or was written by a newer version of "
+    "accessible-LINE, so watches cannot be changed. Ask the user to check it.",
+    "watch_busy": "watches.json is locked by another process. Retry in a moment.",
     "invalid_setting": "Invalid setting key or value.",
     "config_invalid": "config.json is invalid.",
     "config_changed_externally": "config.json was changed on disk since it was loaded. "

@@ -33,6 +33,7 @@ Read (M1) and send (M2). See [ROADMAP.md](ROADMAP.md).
 | `send_message(chat_name, text, dry_run)` | Send a one-line message to a chat allowed to send |
 | `schedule_message(chat_name, text, send_at, window_minutes)` | Schedule a message for later; the tray app sends it (needs your approval by default) |
 | `list_scheduled_messages` / `cancel_scheduled_message(id)` | See or cancel scheduled messages |
+| `watch_chat(chat_name, hours)` / `list_watches(wait_seconds)` / `cancel_watch(watch_id)` | Be told (by the tray app) when a chat gets its next message; no text is shown, read it with `read_messages` |
 | `update_settings(changes)` | Change settings (returns a diff; widening changes are flagged for your review) |
 | `set_chat_permission(chat_name, read, send, remove)` | Edit the allowlist |
 
@@ -161,6 +162,26 @@ calls `schedule_message`; the **tray app** sends it at that time, so it must be 
   expect that.
 - After upgrading, restart your agents too: an MCP server from before scheduled messages does
   not take the lock that keeps it from typing into LINE while the tray sends.
+
+## Watching a chat
+Ask your agent to tell you when someone answers ("watch Family and tell me when they reply").
+The agent calls `watch_chat` (the chat needs read permission); the **tray app** reads LINE's
+chat list about every 20 seconds and, when the chat's unread count rises, shows a Windows
+notification and marks the watch *replied*. The agent finds out through `list_watches` (with
+`wait_seconds`, up to 50, one call per ~50 s) and then reads the message with `read_messages`.
+
+- **One-shot:** a watch ends at the first new message, after `hours` (1-168, default 24) or
+  when cancelled (`cancel_watch`). At most 5 at once, one per chat.
+- **Nothing is opened or marked read:** it only reads the unread count in the chat list. The
+  notification names the chat, never the text or the sender; toasts can show on the lock
+  screen, so keep that in mind. Your own messages never count; in a group any member does.
+- **Limits:** LINE's main window must not be minimized (the watch pauses until it can read
+  again); close the chat's window while watching (LINE marks messages read while a chat is open, so
+  its count cannot rise: the watch pauses as `chat_open` until you close it); a reply you read on your phone within one poll
+  can be missed; a chat scrolled out of the list (or hidden by the search box) pauses the
+  watch. Nothing is watched while the tray app is not running (`list_watches` says so).
+- The state is kept in `%LOCALAPPDATA%\accessible-line\watches.json` (chat names and counts, no
+  message text); finished watches disappear after a day.
 
 ## Install
 Requirements: Windows 10/11, LINE Desktop 26.6+ running (its window may be behind others, but
