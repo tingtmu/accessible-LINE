@@ -50,6 +50,11 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
   invisible in the other. Decide: one shared path for all agents (resolve the real roaming
   folder, ignore the virtualised one), or an explicit per-agent profile. Also: `get_status`
   should show an expanded absolute `config_path`, and warn when a second config exists.
+- **README and agent setup doc (to discuss)**: move Install and "how to use" near the top of
+  `README.md` (and `README.zh-TW.md`). Add a doc written for AI agents (for example
+  `docs/AGENT-SETUP.md`: install, register in each client, allowlist, verify with
+  `get_status`, known limits) and one line in the README the user can paste to their
+  agent, such as "read docs/AGENT-SETUP.md, then set up accessible-line-mcp by following it".
 - **Photos and videos (to discuss)**: `read_messages` returns only text; an image or video
   shows as a placeholder such as "sent a photo" (Codex reported the same). Check what UIA
   exposes (alt text, file name, duration) and whether anything beyond a placeholder is
