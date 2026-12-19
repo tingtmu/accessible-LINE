@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-19
+
 ### Added
 - Settings app: a "Hide likely secrets in messages from the AI agent" checkbox in the General
   card (`redact_messages`, human-only). Turning it off asks for confirmation; Restore defaults
