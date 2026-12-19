@@ -79,3 +79,16 @@ Window AllInOneWindow
 
 ## Still unknown
 - Behaviour when minimized vs. hidden to the tray (the code relies on IsIconic / IsWindowVisible).
+
+## Media items (2026-12-19, English UI, LINE 26.6, plan/022)
+Message items stay flat `Text` nodes with only a Name; media add no child or ClassName.
+Synthetic examples of the Names (sender, file names and times invented):
+- own photo: `Photos, messageImage_1700000000000.jpg, 5:47 PM, Read 1`
+- someone else's photo: `Alice, Photos, 9:12 AM`
+- file (any type, also an .mp4 sent as a file): `Files, notes.md, 5:48 PM, Read 1`
+- someone else's video: `Alice, Video message, Video duration 12 seconds, 9:13 AM`
+- own sticker: `, 5:51 PM, Read 1` (empty body)
+No thumbnail, alt text or content is exposed; reading the media itself would need the
+clipboard or saving files (hard rules). `parsing.media_kind` maps these to `media`. zh-TW
+UI (checked the same day): own photo `照片, <file name>`, file `檔案, <file name>`,
+own sticker empty. The zh-TW video placeholder is not verified yet.

@@ -58,8 +58,8 @@ any agent can start. A guided step the user runs with everything closed cannot.
   only then quits through the normal path (scheduler stop, which lets a send finish). No
   mutex in time → stay, and show the manual command.
 - One update in flight per tray (flag); menu and window share it.
-- State outside `config.json`: `update.json` **next to `config.json`** (`%APPDATA%`, not
-  virtualized per packaged app): `check: bool = true`, `last_check`, `latest`. Atomic write;
+- State outside `config.json`: `update.json` **next to `config.json`** (since plan/022 in the
+  state root; `%APPDATA%` turned out to be virtualized per packaged app too): `check: bool = true`, `last_check`, `latest`. Atomic write;
   corrupt → defaults. Not reachable through MCP. Not in `config.json` because `Settings` is
   `extra="forbid"`.
 - No check at all when `ACCESSIBLE_LINE_CONFIG` is set (test/smoke/CI trays), same rule as

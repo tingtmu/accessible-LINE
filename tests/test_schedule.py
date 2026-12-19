@@ -196,14 +196,11 @@ def test_store_concurrent_updates_all_land(tmp_path):
     assert not errors and len(store.load().entries) == 8
 
 
-def test_default_path_is_local_not_roaming(monkeypatch, tmp_path):
+def test_default_path_is_in_the_state_root(monkeypatch, _fake_profile):
     monkeypatch.delenv("ACCESSIBLE_LINE_CONFIG", raising=False)
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
-    monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
-    assert (
-        schedule.default_schedule_path()
-        == tmp_path / "local" / "accessible-line" / "scheduled.json"
-    )
+    monkeypatch.setenv("LOCALAPPDATA", "ignored")
+    expected = _fake_profile / ".accessible-line" / "state" / "scheduled.json"
+    assert schedule.default_schedule_path() == expected
 
 
 # -- mutexes -----------------------------------------------------------------------------

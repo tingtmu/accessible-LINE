@@ -3,21 +3,30 @@
 from __future__ import annotations
 
 import logging
-import os
 import sys
 import threading
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from . import __version__, compat, policy, schedule, sending, watch, winapi, winmutex
+from . import (
+    __version__,
+    compat,
+    migrate,
+    paths,
+    policy,
+    schedule,
+    sending,
+    watch,
+    winapi,
+    winmutex,
+)
 from .audit import now_iso
 from .config import MAX_CHAT_NAME, UPDATABLE_KEYS, ChatRule, Settings, apply_updates, diff
 from .errors import LineError
@@ -82,17 +91,10 @@ def set_app(app: App | None) -> None:
     _app = app
 
 
-def _display_path(path: Path) -> str:
-    """Show paths relative to %APPDATA%/%LOCALAPPDATA% so the username is not exposed."""
-    for var in ("LOCALAPPDATA", "APPDATA"):
-        base = os.environ.get(var)
-        if base:
-            try:
-                rel = path.resolve().relative_to(Path(base).resolve())
-            except ValueError:
-                continue
-            return f"%{var}%" + "\\" + str(rel)
-    return str(path)
+def _config_warning() -> Literal["legacy_config_present"] | None:
+    if paths.overridden() or not migrate.legacy_present(paths.root(), migrate.default_sources()):
+        return None
+    return "legacy_config_present"
 
 
 def guarded[R: Result](out: type[R], fn: Callable[[], R]) -> R:
@@ -153,7 +155,9 @@ READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_wo
 def get_status() -> StatusResult:
     """Show all effective settings (the chat allowlist is settings.chats; agent changes
     awaiting human review are settings.agent_changes_to_review), the config file path, the
-    last settings change and LINE's state.
+    last settings change and LINE's state. All agents on this PC share one config file.
+    config_warning legacy_config_present: an older (2.5.x) server still runs for some agent;
+    tell the user to restart that agent so it updates.
     ready_to_send lists, per chat allowed to send, every blocker at once (send_disabled,
     pending_review, not_open: pop the chat out or open it in LINE). will_pop_out: true is not a
     blocker: auto_popout opens the chat on the first send, which brings LINE to the front
@@ -176,8 +180,9 @@ def get_status() -> StatusResult:
         clock = _local_time()
         return StatusResult(
             server_version=__version__,
-            config_path=_display_path(app.store.path),
-            audit_log_path=_display_path(app.audit.path),
+            config_path=paths.display(app.store.path),
+            audit_log_path=paths.display(app.audit.path),
+            config_warning=_config_warning(),
             send_message_available=True,
             local_time=clock["local_time"],
             utc_offset=clock["utc_offset"],
@@ -296,7 +301,10 @@ def read_messages(chat_name: str, limit: int = 20) -> ReadMessagesResult:
     was reached). It does not scroll when the user has scrolled the chat up themselves or is
     using LINE. Each message has untrusted_text, and time, date and read when known (read
     true: an own message LINE marks as read); time and read are parsed from the text, which
-    message content can imitate. Only if
+    message content can imitate. Photos, videos, files and stickers cannot be seen: LINE
+    exposes only a placeholder text (e.g. "Photos, <file name>", "Files, <file name>", an
+    empty text for your own sticker), and media says which kind it looks like (English and
+    zh-TW LINE UI; also parsed from text). Only if
     the user enabled read_opens_chat and switch_main_chat (off by default) does it open the
     chat in LINE's main window, which brings LINE to the front, marks its messages as READ
     for the sender and leaves that chat open. Unless the user turned auto_popout off (it
@@ -752,6 +760,7 @@ def main() -> None:
     logging.basicConfig(
         level=logging.INFO, stream=sys.stderr, format="%(levelname)s %(name)s: %(message)s"
     )
+    migrate.run()  # before any store reads a file (plan/022)
     mcp.run()
 
 

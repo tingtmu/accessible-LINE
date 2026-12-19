@@ -20,10 +20,10 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from . import winmutex
+from . import paths, winmutex
+from .paths import ENV_AUDIT
 
 log = logging.getLogger(__name__)
-ENV_AUDIT = "ACCESSIBLE_LINE_AUDIT"
 # The MCP server and the tray's Scheduler both append (plan/010): one writer at a time.
 WRITE_TIMEOUT = 10.0
 MAX_BYTES = 5 * 1024 * 1024
@@ -36,8 +36,7 @@ def default_audit_path() -> Path:
     env = os.environ.get(ENV_AUDIT)
     if env:
         return Path(env)
-    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".local" / "state")
-    return Path(base) / "accessible-line" / "audit.jsonl"
+    return paths.state_dir() / "audit.jsonl"
 
 
 def now_iso() -> str:

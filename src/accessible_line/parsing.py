@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Literal
 
 # Kept verbatim by the redacting inspector: they reveal format, not content.
 SHAPE_KEEP_TOKENS: tuple[str, ...] = tuple(
@@ -136,12 +137,39 @@ def parse_row(row_name: str, chat_name: str) -> RowInfo:
     return RowInfo(unread=unread, preview=preview)
 
 
+MediaKind = Literal["photo", "video", "file", "other"]
+# What LINE's UIA exposes for media (plan/022, research/line-uia-tree.md): a placeholder text,
+# never the content. Own items are "<kind>[, <file name>]", others' "<sender>, <kind>...".
+# English and zh-TW UI verified (zh-TW video not yet); the text can be imitated by a message,
+# like time and read.
+_MEDIA = (
+    ("photo", re.compile(r"(?:^|, )(?:Photos|照片)(?:, .+)?$")),
+    ("video", re.compile(r"(?:^|, )Video message(?:, Video .*)?$")),
+    ("file", re.compile(r"(?:^|, )(?:Files|檔案), .+$")),
+)
+
+
+def media_kind(text: str) -> MediaKind | None:
+    """The media placeholder a message body shows, if any. An empty body is an own sticker
+    or another item without text ("other"); others' stickers are not verified."""
+    if not text.strip():
+        return "other"
+    for kind, pattern in _MEDIA:
+        if pattern.search(text):
+            return kind  # type: ignore[return-value]
+    return None
+
+
 @dataclass(frozen=True)
 class Message:
     text: str
     time: str | None
     date: str | None
     read: bool | None = None  # True: an own message LINE marks as read
+
+    @property
+    def media(self) -> MediaKind | None:
+        return media_kind(self.text)
 
 
 def parse_messages(items: list[str]) -> list[Message]:

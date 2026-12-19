@@ -23,7 +23,7 @@ from typing import Literal, TypeVar
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
-from . import winmutex
+from . import paths, winmutex
 from .config import ENV_CONFIG, atomic_write, default_config_path
 from .errors import LineError
 
@@ -89,12 +89,11 @@ Entries = tuple[ScheduledMessage, ...]
 
 
 def default_schedule_path() -> Path:
-    """Next to the audit log in LocalAppData (not Roaming: it holds message text), or next to
-    config.json when ACCESSIBLE_LINE_CONFIG points elsewhere (tests, smoke)."""
+    """In the state folder next to the audit log, or next to config.json when
+    ACCESSIBLE_LINE_CONFIG points elsewhere (tests, smoke)."""
     if os.environ.get(ENV_CONFIG):
         return default_config_path().parent / "scheduled.json"
-    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".local" / "state")
-    return Path(base) / "accessible-line" / "scheduled.json"
+    return paths.state_dir() / "scheduled.json"
 
 
 def scheduler_mutex(path: Path) -> str:

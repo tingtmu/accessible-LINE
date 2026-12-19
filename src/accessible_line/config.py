@@ -17,9 +17,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from . import paths
 from .errors import LineError
+from .paths import ENV_CONFIG
 
-ENV_CONFIG = "ACCESSIBLE_LINE_CONFIG"
 # Longest chat name accepted when the user or an agent ADDS a chat (LINE caps group names at
 # 50). Not enforced by `ChatRule`: a longer name already in a config must still load (plan/021).
 MAX_CHAT_NAME = 100
@@ -120,8 +121,7 @@ def default_config_path() -> Path:
     env = os.environ.get(ENV_CONFIG)
     if env:
         return Path(env)
-    base = os.environ.get("APPDATA") or str(Path.home() / ".config")
-    return Path(base) / "accessible-line" / "config.json"
+    return paths.root() / "config.json"
 
 
 def _hash(data: bytes) -> str:

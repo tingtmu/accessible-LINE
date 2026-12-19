@@ -54,6 +54,7 @@ class Message(Result):
     time: str | None = None
     date: str | None = None
     read: bool | None = None  # True: an own message LINE marks as read
+    media: Literal["photo", "video", "file", "other"] | None = None  # a placeholder, no content
 
 
 class MessagesRead(Result):
@@ -166,6 +167,8 @@ class StatusResult(Result):
     sends_last_hour: int
     line: LineState
     ready_to_send: dict[str, ReadyToSend] | None = None
+    # A 2.5.x config is back in %APPDATA% (an older server still runs somewhere, plan/022).
+    config_warning: Literal["legacy_config_present"] | None = None
 
 
 # -- scheduled messages ------------------------------------------------------------------

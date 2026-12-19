@@ -112,6 +112,19 @@ _Avoid_: masking, censoring, scrubbing
 The local record of every read, send and **Settings** change, with no message text.
 _Avoid_: history, log (alone)
 
+## Files
+
+**State root**:
+`%USERPROFILE%\.accessible-line\`: `config.json` and `state/` (audit log, **Scheduled
+messages**, **Watches**, tray log). The same for every **Agent** on the PC (plan/022).
+_Avoid_: AppData folder, config dir
+
+**Legacy config**:
+A 2.5.x file under `%APPDATA%` or `%LOCALAPPDATA%`, or a virtualized copy of one under the
+Claude desktop app's package folder. Moved or deleted once at the first 2.6 start; one that
+reappears makes `get_status` warn.
+_Avoid_: old config, stray copy
+
 ## Background operation
 
 **Background**:

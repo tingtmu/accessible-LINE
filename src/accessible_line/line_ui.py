@@ -1095,7 +1095,8 @@ def _messages(panel: Node, chat_name: str, limit: int, source: Source) -> Messag
         source=source,
         count=len(picked),
         messages=[
-            Message(untrusted_text=m.text, time=m.time, date=m.date, read=m.read) for m in picked
+            Message(untrusted_text=m.text, time=m.time, date=m.date, read=m.read, media=m.media)
+            for m in picked
         ],
     )
 

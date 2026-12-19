@@ -6,6 +6,42 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-19
+
+### Changed
+- **One shared state root** (plan/022): all state moved to `%USERPROFILE%\.accessible-line\`
+  (`config.json` and `update.json` at the root; `state\` holds `audit.jsonl`,
+  `scheduled.json`, `watches.json`, `tray.log`, `shortcuts.json`). The Claude desktop app is an
+  MSIX package, so a server it started had `%APPDATA%` and `%LOCALAPPDATA%` virtualized and kept
+  private copies; agents saw different allowlists, audit logs and rate limits. Now every agent
+  on the PC shares one config, audit log (one rate limit), scheduled messages and watches.
+  `ACCESSIBLE_LINE_CONFIG` and `ACCESSIBLE_LINE_AUDIT` still override.
+- `get_status` shows `config_path` and `audit_log_path` as `%USERPROFILE%\.accessible-line\...`
+  (or `<custom>\<name>` for overrides).
+
+### Added
+- **Migration:** the first 2.6 start moves the real 2.5.x files from `%APPDATA%\accessible-line`
+  and `%LOCALAPPDATA%\accessible-line` once (marker `migrated.json`). The Claude desktop app's
+  virtualized copies are deleted (its `config.json` is used only if there is no real one), so
+  the rate limit forgets sends recorded in a deleted audit log once (at most one hour). One
+  audit event, `state_migrated`, records counts.
+- `get_status` `config_warning: "legacy_config_present"` when a 2.5.x config reappears (an
+  older server still runs for some agent).
+- `read_messages` messages carry an optional `media` field (`photo`, `video`, `file`, `other`
+  for an empty-text message, e.g. your own sticker). LINE exposes only placeholder text, so the
+  content cannot be read. English and zh-TW LINE UI verified (zh-TW video not yet); parsed from text, so a message can imitate it.
+
+### Upgrade notes
+- **Restart every agent after updating** so all run 2.6.0.
+- uvx environments are per host (the Claude desktop app's uv cache is virtualized too), so the
+  tray's one-click update updates only the environment of the host that started it.
+
+### Docs
+- README and README.zh-TW: Install and Connect your agent moved to the top, with a line to paste
+  to an agent; new paths; notes on the shared config and on photos, videos and stickers.
+- New `docs/AGENT-SETUP.md`, written for AI agents.
+- ROADMAP: the three "to discuss" items are done.
+
 ## [2.5.1] - 2026-12-19
 
 ### Added

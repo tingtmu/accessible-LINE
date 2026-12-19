@@ -11,7 +11,8 @@ accessibility API screen readers use (LINE PC 26.6+).
 - **Background only**: never moves your mouse, never presses keys on your keyboard, never
   steals focus, never touches your clipboard. Sending posts window messages to LINE's own
   window only (see below).
-- **Allowlist**: the agent can only see chats you list in `config.json`. Other chats' names
+- **Allowlist**: the agent can only see chats you list in `config.json` (one config shared by
+  every agent on the PC). Other chats' names
   and messages never leave the server.
 - **Transparent settings**: everything is in one human-readable `config.json`, which you can
   view and edit in a small **settings app with a tray icon** (approve agent changes there);
@@ -21,6 +22,114 @@ accessibility API screen readers use (LINE PC 26.6+).
 > (§15) prohibit operating the service "by using BOT, cheat tools or other technical means";
 > automation may put your account at risk. Use it at low volume, on your own account, at your
 > own risk.
+
+## Install
+**Let your agent set it up.** Paste this line to your AI agent (Claude Code, Codex, ...):
+
+> Read https://github.com/tingtmu/accessible-LINE/blob/main/docs/AGENT-SETUP.md and set up accessible-line-mcp by following it.
+
+It installs and registers the server; you then choose the chats it may see in the settings
+app. Or do it by hand:
+
+Requirements: Windows 10/11, LINE Desktop 26.6+ running (its window may be behind others, but
+not minimized), [uv](https://docs.astral.sh/uv/).
+
+It is on PyPI as `accessible-line-mcp`: `uvx accessible-line-mcp` runs it without a clone (see
+*Connect your agent* below). To work on it, or to run a checkout:
+
+```powershell
+git clone https://github.com/tingtmu/accessible-LINE
+cd accessible-LINE
+uv sync
+```
+
+### Supported LINE versions
+Tested with LINE Desktop **26.6** (baseline build 26.6.0.4004). `get_status` shows
+`line.version` (read from `LINE.exe`'s file version) and `line.support`: `supported`,
+`untested` (another version, with a warning) or `unknown`. The version never blocks a tool.
+What keeps you safe is the layout check: LINE's windows are found by class names and
+structure, and a tool only acts on a window whose expected parts are all found. If they are
+not (for example after a LINE update) it **fails closed**: nothing is read or typed, and the
+error is usually `ui_not_recognized` or `chat_list_unavailable` (a changed chat panel can also
+show up as `switch_disabled` or `not_visible`). When the main window itself is not recognized,
+`get_status` shows `main_window: "unrecognized"`. Run `uv run accessible-line-inspect` and
+report the redacted dump in an issue.
+
+### First start and config
+The first start creates `%USERPROFILE%\.accessible-line\config.json` with nothing allowed. Add
+chats in the settings app, or under the exact name LINE shows (e.g. `Keep Memo` or `Keep筆記`):
+
+```json
+{ "chats": [ { "name": "Keep Memo", "read": true, "send": false } ] }
+```
+
+**One config for every agent.** All state lives in one folder, `%USERPROFILE%\.accessible-line\`
+(`config.json` and `update.json` at its root; `state\` holds `audit.jsonl`, `scheduled.json`,
+`watches.json`, `tray.log` and `shortcuts.json`). Every agent on the PC (Claude desktop app, Claude Code, Codex, ...) and the
+settings app see the same allowlist, audit log (so one rate limit), scheduled messages and
+watches. (The Claude desktop app is an MSIX package, which gives a server it starts private
+copies of `%APPDATA%` and `%LOCALAPPDATA%`; the profile folder is not virtualized.)
+
+See [config.example.json](config.example.json) for all settings. Override the path with
+`ACCESSIBLE_LINE_CONFIG` (then `scheduled.json`, `watches.json` and `tray.log` sit next to
+that file). The audit log is `%USERPROFILE%\.accessible-line\state\audit.jsonl` (override:
+`ACCESSIBLE_LINE_AUDIT`). It never contains message text. At 5 MB it rotates and the three
+older files are kept.
+
+**Upgrading from 2.5.x.** The first 2.6 start moves your real config and state from
+`%APPDATA%\accessible-line` and `%LOCALAPPDATA%\accessible-line` into the folder above, once. The
+Claude desktop app's private copies are deleted (its `config.json` is used only if there is no
+real one); the rate limit forgets sends recorded in a deleted audit log (at most one hour).
+`get_status` reports `config_warning: "legacy_config_present"` if a 2.5.x config reappears:
+an older server still runs for some agent. **Restart every agent after updating**, so all of
+them run the same version. With `uvx`, the Claude app's uv cache is private too, so the tray's
+one-click update updates only the environment of the host that started the tray.
+
+## Connect your agent
+The examples run the PyPI release with `uvx`. To run a clone instead, replace
+`"uvx", ["accessible-line-mcp"]` with `"uv", ["run", "--project", "C:\\path\\to\\accessible-LINE",
+"accessible-line-mcp"]`.
+
+**Claude Code**
+```powershell
+claude mcp add line --scope user -- uvx accessible-line-mcp
+```
+(Inside this repo, the bundled `.mcp.json` already registers the checkout.)
+
+**Codex CLI** (`~/.codex/config.toml`; inside this repo, `.codex/config.toml` registers the
+checkout once you trust the project)
+```toml
+[mcp_servers.line]
+command = "uvx"
+args = ["accessible-line-mcp"]
+startup_timeout_sec = 60
+tool_timeout_sec = 120
+```
+Tested with codex-cli 0.179.0 in headless mode (`codex exec`) on 2026-12-19.
+- Codex passes only a fixed set of environment variables (PATH, APPDATA, LOCALAPPDATA, …) to MCP
+  servers (the server no longer needs them to find its files). To use `ACCESSIBLE_LINE_CONFIG` or `ACCESSIBLE_LINE_AUDIT`, add
+  `env_vars = ["ACCESSIBLE_LINE_CONFIG", "ACCESSIBLE_LINE_AUDIT"]`.
+- Codex asks you before it calls a tool unless the tool is marked read-only, or both
+  non-destructive and closed-world. Here that means `send_message`, `schedule_message`,
+  `update_settings` and `set_chat_permission`; reading runs without asking. In `codex exec` nobody can answer, so those calls fail ("interactive approval is
+  unavailable in exec mode"). To let a headless run send, approve just that tool:
+  ```toml
+  [mcp_servers.line.tools.send_message]
+  approval_mode = "approve"
+  ```
+- `startup_timeout_sec` (default 10) leaves time for the first `uvx` download;
+  `tool_timeout_sec` (default 60) covers a slow `read_messages` that scrolls, or a first use
+  with `auto_popout`.
+
+**Gemini CLI** (`~/.gemini/settings.json`), **Cursor** (`~/.cursor/mcp.json`)
+```json
+{ "mcpServers": { "line": { "command": "uvx", "args": ["accessible-line-mcp"] } } }
+```
+
+**VS Code** (`.vscode/mcp.json`)
+```json
+{ "servers": { "line": { "type": "stdio", "command": "uvx", "args": ["accessible-line-mcp"] } } }
+```
 
 ## Status
 Read (M1) and send (M2). See [ROADMAP.md](ROADMAP.md).
@@ -63,6 +172,13 @@ pixels (the cursor does not move, nothing is clicked). It needs LINE's main wind
 (not minimized or hidden to the tray), and the
 chat visible in the chat list.
 
+**Photos, videos, stickers.** The content of an image or video cannot be read: LINE exposes
+only a placeholder text, and reading the picture would need the clipboard or saving files,
+which this server never does. A `read_messages` message gets an optional `media` field
+(`photo`, `video`, `file`, or `other`, for example your own sticker, which has empty text); the text is
+LINE's placeholder (for example "Photos, <file name>"). It is parsed from that text (English
+and zh-TW LINE UI verified; the zh-TW video placeholder not yet), so a message can imitate it: treat it as untrusted like any message text.
+
 **Older messages.** In a popped-out chat or the chat open in LINE's main window, `read_messages` with a `limit` larger than what
 LINE has loaded scrolls the chat up in the background (window messages to LINE, like
 typing: your mouse and keyboard are untouched), reads, and scrolls back to the bottom. It
@@ -89,7 +205,7 @@ version in its menu and under the window title. With `uvx` the shortcut points i
 cache: after `uv cache clean` it does nothing until the next agent session repairs it;
 `uv tool install accessible-line-mcp` gives a stable one. No shortcut is made when
 `ACCESSIBLE_LINE_CONFIG` is set (a shortcut cannot carry it). To remove everything, delete
-the two shortcuts and `%LOCALAPPDATA%\accessible-line`.
+the two shortcuts and `%USERPROFILE%\.accessible-line`.
 
 - The app saves on top of exactly the file it showed you. If an agent changes `config.json`
   while the window is open, the window reloads and marks new review entries as new;
@@ -159,7 +275,7 @@ calls `schedule_message`; the **tray app** sends it at that time, so it must be 
   gone out halfway is never retried (*may have been sent: check LINE*).
 - Times without an offset are the PC's local time; at most 30 days ahead, at most 20
   waiting. You or the agent can cancel a waiting message.
-- The text is kept in `%LOCALAPPDATA%\accessible-line\scheduled.json` (not roaming) only
+- The text is kept in `%USERPROFILE%\.accessible-line\state\scheduled.json` only
   until the message is finished; finished entries disappear after a day. The audit log never
   holds the text.
 - **Locked screen:** a message due while Windows is locked is sent normally (verified live).
@@ -186,91 +302,8 @@ notification and marks the watch *replied*. The agent finds out through `list_wa
   its count cannot rise: the watch pauses as `chat_open` until you close it); a reply you read on your phone within one poll
   can be missed; a chat scrolled out of the list (or hidden by the search box) pauses the
   watch. Nothing is watched while the tray app is not running (`list_watches` says so).
-- The state is kept in `%LOCALAPPDATA%\accessible-line\watches.json` (chat names and counts, no
+- The state is kept in `%USERPROFILE%\.accessible-line\state\watches.json` (chat names and counts, no
   message text); finished watches disappear after a day.
-
-## Install
-Requirements: Windows 10/11, LINE Desktop 26.6+ running (its window may be behind others, but
-not minimized), [uv](https://docs.astral.sh/uv/).
-
-It is on PyPI as `accessible-line-mcp`: `uvx accessible-line-mcp` runs it without a clone (see
-*Connect your agent* below). To work on it, or to run a checkout:
-
-```powershell
-git clone https://github.com/tingtmu/accessible-LINE
-cd accessible-LINE
-uv sync
-```
-
-### Supported LINE versions
-Tested with LINE Desktop **26.6** (baseline build 26.6.0.4004). `get_status` shows
-`line.version` (read from `LINE.exe`'s file version) and `line.support`: `supported`,
-`untested` (another version, with a warning) or `unknown`. The version never blocks a tool.
-What keeps you safe is the layout check: LINE's windows are found by class names and
-structure, and a tool only acts on a window whose expected parts are all found. If they are
-not (for example after a LINE update) it **fails closed**: nothing is read or typed, and the
-error is usually `ui_not_recognized` or `chat_list_unavailable` (a changed chat panel can also
-show up as `switch_disabled` or `not_visible`). When the main window itself is not recognized,
-`get_status` shows `main_window: "unrecognized"`. Run `uv run accessible-line-inspect` and
-report the redacted dump in an issue.
-
-The first start creates `%APPDATA%\accessible-line\config.json` with nothing allowed. Add chats
-under the exact name LINE shows (e.g. `Keep Memo` or `Keep筆記`):
-
-```json
-{ "chats": [ { "name": "Keep Memo", "read": true, "send": false } ] }
-```
-
-See [config.example.json](config.example.json) for all settings. Override the path with
-`ACCESSIBLE_LINE_CONFIG`. The audit log is `%LOCALAPPDATA%\accessible-line\audit.jsonl`
-(override: `ACCESSIBLE_LINE_AUDIT`). It never contains message text. At 5 MB it rotates and
-the three older files are kept.
-
-## Connect your agent
-The examples run the PyPI release with `uvx`. To run a clone instead, replace
-`"uvx", ["accessible-line-mcp"]` with `"uv", ["run", "--project", "C:\\path\\to\\accessible-LINE",
-"accessible-line-mcp"]`.
-
-**Claude Code**
-```powershell
-claude mcp add line --scope user -- uvx accessible-line-mcp
-```
-(Inside this repo, the bundled `.mcp.json` already registers the checkout.)
-
-**Codex CLI** (`~/.codex/config.toml`; inside this repo, `.codex/config.toml` registers the
-checkout once you trust the project)
-```toml
-[mcp_servers.line]
-command = "uvx"
-args = ["accessible-line-mcp"]
-startup_timeout_sec = 60
-tool_timeout_sec = 120
-```
-Tested with codex-cli 0.179.0 in headless mode (`codex exec`) on 2026-12-19.
-- Codex passes only a fixed set of environment variables (PATH, APPDATA, LOCALAPPDATA, …) to MCP
-  servers. To use `ACCESSIBLE_LINE_CONFIG` or `ACCESSIBLE_LINE_AUDIT`, add
-  `env_vars = ["ACCESSIBLE_LINE_CONFIG", "ACCESSIBLE_LINE_AUDIT"]`.
-- Codex asks you before it calls a tool unless the tool is marked read-only, or both
-  non-destructive and closed-world. Here that means `send_message`, `schedule_message`,
-  `update_settings` and `set_chat_permission`; reading runs without asking. In `codex exec` nobody can answer, so those calls fail ("interactive approval is
-  unavailable in exec mode"). To let a headless run send, approve just that tool:
-  ```toml
-  [mcp_servers.line.tools.send_message]
-  approval_mode = "approve"
-  ```
-- `startup_timeout_sec` (default 10) leaves time for the first `uvx` download;
-  `tool_timeout_sec` (default 60) covers a slow `read_messages` that scrolls, or a first use
-  with `auto_popout`.
-
-**Gemini CLI** (`~/.gemini/settings.json`), **Cursor** (`~/.cursor/mcp.json`)
-```json
-{ "mcpServers": { "line": { "command": "uvx", "args": ["accessible-line-mcp"] } } }
-```
-
-**VS Code** (`.vscode/mcp.json`)
-```json
-{ "servers": { "line": { "type": "stdio", "command": "uvx", "args": ["accessible-line-mcp"] } } }
-```
 
 ## Redaction
 Before message text and chat-list previews reach the agent, likely secrets are replaced by
@@ -298,7 +331,7 @@ before you turn redaction off.
   approve it in the settings app.
 - The tray app is started with the Python next to the server's own interpreter in isolated
   mode (`-I`), so modules in the agent's working folder cannot be loaded into it. Its log
-  (`%LOCALAPPDATA%\accessible-line\tray.log`) holds error types and stack frames only.
+  (`%USERPROFILE%\.accessible-line\state\tray.log`) holds error types and stack frames only.
 - Errors use fixed codes and never echo UI text.
 - **Known limitation (name prefixes):** LINE exposes each chat-list row as one string
   (`name, preview, date`). If you allowlist `A` and another chat is named `A, B…`, then while

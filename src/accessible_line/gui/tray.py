@@ -23,7 +23,7 @@ from tkinter import messagebox
 
 import pystray
 
-from .. import __version__, schedule, watch
+from .. import __version__, migrate, paths, schedule, watch
 from ..audit import AuditLog
 from ..config import ENV_CONFIG, ConfigStore, default_config_path
 from . import icon, launch, model, shortcut, single_instance, theme, updater
@@ -42,8 +42,10 @@ log = logging.getLogger("accessible_line.tray")
 
 
 def log_dir() -> Path:
-    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".local")
-    return Path(base) / "accessible-line"
+    """tray.log and the shortcut marker: the state folder, or next to an overridden config."""
+    if os.environ.get(ENV_CONFIG):
+        return default_config_path().parent
+    return paths.state_dir()
 
 
 def _setup_logging() -> None:
@@ -404,7 +406,11 @@ def _dpi_aware() -> None:
 
 
 def main() -> None:
+    migrated = migrate.run()  # before any store reads a file, tray.log included (plan/022)
     _setup_logging()
+    if migrated is not None:
+        log.info("migrated: moved %d, deleted %d, kept %d",
+                 migrated.moved, migrated.deleted, migrated.kept)  # fmt: skip
     sys.excepthook = lambda et, _e, tb: log_exception(et, tb)
     threading.excepthook = lambda a: log_exception(a.exc_type, a.exc_traceback)
     store = ConfigStore()

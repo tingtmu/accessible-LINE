@@ -10,7 +10,7 @@
 
 - **只在背景運作**：絕不移動你的滑鼠、絕不按你鍵盤上的鍵、絕不搶走焦點、絕不碰你的剪貼簿。
   傳送訊息時，只會把視窗訊息（window message）送到 LINE 自己的視窗（詳見下文）。
-- **允許清單（allowlist）**：agent 只看得到你列在 `config.json` 裡的聊天室。其他聊天室的
+- **允許清單（allowlist）**：agent 只看得到你列在 `config.json` 裡的聊天室（這台電腦上所有 agent 共用同一份）。其他聊天室的
   名稱和訊息絕不會離開這個 server。
 - **設定一目了然**：所有設定都在一個人看得懂的 `config.json` 裡，你可以在一個小小的
   **設定 app（系統匣圖示）** 中檢視與修改（也在那裡核准 agent 的變更）；`get_status` 會列出
@@ -19,6 +19,108 @@
 > ⚠️ **免責聲明。** 這是非官方工具，與 LINE 無關。LINE 的使用條款（第 15 條）禁止
 > 「使用 BOT、作弊工具或其他技術手段」操作服務；自動化可能讓你的帳號面臨風險。請少量使用、
 > 只用在你自己的帳號上，並自負風險。
+
+## 安裝
+**讓你的 agent 幫你設定。** 把下面這行貼給你的 AI agent（Claude Code、Codex……）：
+
+> Read https://github.com/tingtmu/accessible-LINE/blob/main/docs/AGENT-SETUP.md and set up accessible-line-mcp by following it.
+
+它會安裝並註冊 server；之後你在設定 app 中選擇它可以看到哪些聊天室。你也可以手動來：
+
+需求：Windows 10/11、執行中的 LINE 電腦版 26.6 以上（它的視窗可以在其他視窗後面，但不能
+最小化）、[uv](https://docs.astral.sh/uv/)。
+
+它已在 PyPI 上，名稱是 `accessible-line-mcp`：`uvx accessible-line-mcp` 不需要 clone 就能
+執行（見下方〈連接 agent〉）。若要開發它，或執行一份 checkout：
+
+```powershell
+git clone https://github.com/tingtmu/accessible-LINE
+cd accessible-LINE
+uv sync
+```
+
+### 支援的 LINE 版本
+已用 LINE 電腦版 **26.6**（基準 build 26.6.0.4004）測試。`get_status` 會顯示
+`line.version`（從 `LINE.exe` 的檔案版本讀取）和 `line.support`：`supported`、`untested`
+（其他版本，附警告）或 `unknown`。版本絕不會擋住任何工具。真正保護你的是版面檢查：LINE 的
+視窗是靠 class name 和結構找到的，工具只會對預期部件全部找到的視窗動作。如果找不到（例如
+LINE 更新之後），它會**安全地失敗（fail closed）**：什麼都不讀、什麼都不打，錯誤通常是
+`ui_not_recognized` 或 `chat_list_unavailable`（聊天面板改變也可能顯示為 `switch_disabled`
+或 `not_visible`）。主視窗本身無法辨識時，`get_status` 會顯示
+`main_window: "unrecognized"`。請執行 `uv run accessible-line-inspect`，並在 issue 中回報
+已遮蔽的輸出。
+
+### 第一次啟動與設定檔
+第一次啟動會建立 `%USERPROFILE%\.accessible-line\config.json`，其中沒有允許任何聊天室。請在設定
+app 中加入聊天室，或用 LINE 顯示的確切名稱寫進去（例如 `Keep Memo` 或 `Keep筆記`）：
+
+```json
+{ "chats": [ { "name": "Keep Memo", "read": true, "send": false } ] }
+```
+
+**所有 agent 共用一份設定。** 所有狀態都在同一個資料夾 `%USERPROFILE%\.accessible-line\`
+（根目錄放 `config.json` 和 `update.json`；`state\` 放 `audit.jsonl`、`scheduled.json`、
+`watches.json`、`tray.log` 和 `shortcuts.json`）。這台電腦上的每個 agent（Claude 桌面版、Claude Code、
+Codex……）和設定 app 看到的是同一份允許清單、稽核紀錄（所以只有一個速率限制）、排程訊息和
+監看。（Claude 桌面版是 MSIX 套件，它啟動的 server 會拿到 `%APPDATA%` 和 `%LOCALAPPDATA%`
+的私有副本；使用者設定檔資料夾則不會被虛擬化。）
+
+所有設定請見 [config.example.json](config.example.json)。可用 `ACCESSIBLE_LINE_CONFIG`
+覆寫路徑（此時 `scheduled.json`、`watches.json` 和 `tray.log` 會放在那個檔案旁邊）。稽核紀錄在
+`%USERPROFILE%\.accessible-line\state\audit.jsonl`（覆寫：`ACCESSIBLE_LINE_AUDIT`）。它絕不包含
+訊息文字。超過 5 MB 就會輪替，並保留最近三個舊檔。
+
+**從 2.5.x 升級。** 2.6 第一次啟動時，會把你真正的設定和狀態從 `%APPDATA%\accessible-line` 與
+`%LOCALAPPDATA%\accessible-line` 一次性搬進上面的資料夾。Claude 桌面版的私有副本會被刪除（只有在
+沒有真正的設定時才使用它的 `config.json`）；速率限制會忘記已刪除稽核紀錄中的傳送（最多一小時）。
+如果 2.5.x 的設定又出現，`get_status` 會回報 `config_warning: "legacy_config_present"`：代表某個
+agent 還在跑舊版 server。**更新後請重新啟動每一個 agent**，讓它們都跑同一個版本。使用 `uvx` 時，
+Claude 桌面版的 uv 快取也是私有的，所以系統匣的一鍵更新只會更新啟動該系統匣的那個 host 的環境。
+
+## 連接 agent
+以下範例用 `uvx` 執行 PyPI 版本。若要改為執行 clone，請把 `"uvx", ["accessible-line-mcp"]`
+換成 `"uv", ["run", "--project", "C:\\path\\to\\accessible-LINE", "accessible-line-mcp"]`。
+
+**Claude Code**
+```powershell
+claude mcp add line --scope user -- uvx accessible-line-mcp
+```
+（在這個 repo 裡，附帶的 `.mcp.json` 已經註冊了這份 checkout。）
+
+**Codex CLI**（`~/.codex/config.toml`；在這個 repo 裡，信任（trust）這個專案後，
+`.codex/config.toml` 就會註冊這份 checkout）
+```toml
+[mcp_servers.line]
+command = "uvx"
+args = ["accessible-line-mcp"]
+startup_timeout_sec = 60
+tool_timeout_sec = 120
+```
+已於 2026-12-19 用 codex-cli 0.179.0 的無頭模式（`codex exec`）測試。
+- Codex 只會把一組固定的環境變數（PATH、APPDATA、LOCALAPPDATA……）傳給 MCP server（server 找檔案已不再需要它們）。要使用
+  `ACCESSIBLE_LINE_CONFIG` 或 `ACCESSIBLE_LINE_AUDIT`，請加上
+  `env_vars = ["ACCESSIBLE_LINE_CONFIG", "ACCESSIBLE_LINE_AUDIT"]`。
+- 除非工具標為唯讀，或同時標為非 destructive 且不對外（closed-world），Codex 呼叫工具前
+  都會先問你。在這裡就是 `send_message`、`schedule_message`、`update_settings` 和
+  `set_chat_permission`；讀取不必詢問。在 `codex exec` 中沒有人能
+  回答，所以這些呼叫會失敗（「interactive approval is unavailable in exec mode」）。若要讓無頭
+  執行能傳送，請只核准這一個工具：
+  ```toml
+  [mcp_servers.line.tools.send_message]
+  approval_mode = "approve"
+  ```
+- `startup_timeout_sec`（預設 10）留時間給第一次 `uvx` 下載；`tool_timeout_sec`（預設 60）是給需要捲動的較慢 `read_messages`，或第一次使用
+  `auto_popout` 的情況。
+
+**Gemini CLI**（`~/.gemini/settings.json`）、**Cursor**（`~/.cursor/mcp.json`）
+```json
+{ "mcpServers": { "line": { "command": "uvx", "args": ["accessible-line-mcp"] } } }
+```
+
+**VS Code**（`.vscode/mcp.json`）
+```json
+{ "servers": { "line": { "type": "stdio", "command": "uvx", "args": ["accessible-line-mcp"] } } }
+```
 
 ## 狀態
 讀取（M1）與傳送（M2）。請見 [ROADMAP.md](ROADMAP.md)。
@@ -53,6 +155,12 @@ separate window* 按鈕）。這會**讓 LINE 每個聊天室跳到前景一次*
 之後才允許這麼做，所以 server 會做一次零像素的滑鼠「移動」（游標不會動，也不會點擊任何
 東西）。它需要 LINE 主視窗開著（不能最小化或縮到系統匣），而且該聊天室要出現在聊天列表中。
 
+**照片、影片、貼圖。** 圖片和影片的內容無法讀取：LINE 只提供佔位文字，而讀圖需要用到剪貼簿或
+儲存檔案，這個 server 絕不這麼做。`read_messages` 的訊息會有一個選用的 `media` 欄位（`photo`、
+`video`、`file`，或 `other`，例如你自己傳的貼圖，文字為空）；文字是 LINE 的佔位文字（例如
+"照片, <檔名>"）。它是從該文字解析出來的（已驗證英文與繁體中文 LINE 介面；中文版的影片佔位文字尚未驗證），所以訊息可以假冒：
+和任何訊息文字一樣，視為不可信。
+
 **較舊的訊息。** 在彈出的聊天室或 LINE 主視窗開著的聊天室中，如果 `read_messages` 的 `limit` 比 LINE 已載入的訊息多，
 它會在背景把聊天室往上捲（像打字一樣送視窗訊息給 LINE：你的滑鼠和鍵盤都不受影響）、讀取，
 再捲回最底部。如果你自己把聊天室往上捲了，或正在使用 LINE，它就不會動那個聊天室。在主視窗中，它還會確認聊天室仍是原本那個，你點到別的聊天室就會停止。
@@ -73,7 +181,7 @@ accessible-line-mcp accessible-line-settings`）。如果不想要它，可以�
 使用 `uvx` 時，捷徑指向 uv 的快取：`uv cache clean` 之後它會失效，直到下一次 agent 工作階段
 修復它；`uv tool install accessible-line-mcp` 會給你一個穩定的捷徑。設定了
 `ACCESSIBLE_LINE_CONFIG` 時不會建立捷徑（捷徑無法帶著這個變數）。要移除所有東西，請刪除
-這兩個捷徑和 `%LOCALAPPDATA%\accessible-line`。
+這兩個捷徑和 `%USERPROFILE%\.accessible-line`。
 
 - app 會儲存到它顯示給你的那份檔案上。如果視窗開著時 agent 變更了 `config.json`，視窗會
   重新載入，並把新的審查項目標為新的；*全部核准* 會先列出完整清單請你確認。
@@ -132,7 +240,7 @@ accessible-line-mcp accessible-line-settings`）。如果不想要它，可以�
   超過就標為 *錯過*。可能已經送出一半的傳送絕不重試（*可能已送出：請檢查 LINE*）。
 - 沒有時區偏移的時間以電腦的本地時間為準；最多 30 天後，最多 20 則等待中。你或 agent 都可以
   取消等待中的訊息。
-- 文字只會保存在 `%LOCALAPPDATA%\accessible-line\scheduled.json`（不漫遊）直到該訊息結束；
+- 文字只會保存在 `%USERPROFILE%\.accessible-line\state\scheduled.json`直到該訊息結束；
   已結束的項目一天後消失。稽核紀錄絕不保存文字。
 - **鎖定畫面：** Windows 鎖定時到期的訊息會正常送出（已實測）。
 - **睡眠：** 電腦睡眠時什麼都不會送出。如果醒來時已超過送出時限，該訊息會標為 *錯過*，不會
@@ -153,88 +261,8 @@ accessible-line-mcp accessible-line-settings`）。如果不想要它，可以�
 - **限制：** LINE 主視窗不能最小化（會暫停到能讀為止）；監看時請關閉該聊天的視窗（聊天開著時 LINE 會把訊息標為已讀，
   未讀數不會增加：監看會以 `chat_open` 暫停，直到你關掉它）；你在手機上於一個輪詢間隔內讀掉的回覆可能被漏掉；
   捲出清單（或被搜尋框藏起來）的聊天會讓監看暫停。tray app 沒在執行時不會監看（`list_watches` 會告知）。
-- 狀態存在 `%LOCALAPPDATA%\accessible-line\watches.json`（聊天名稱與數字，沒有訊息內容）；
+- 狀態存在 `%USERPROFILE%\.accessible-line\state\watches.json`（聊天名稱與數字，沒有訊息內容）；
   結束的監看一天後消失。
-
-## 安裝
-需求：Windows 10/11、執行中的 LINE 電腦版 26.6 以上（它的視窗可以在其他視窗後面，但不能
-最小化）、[uv](https://docs.astral.sh/uv/)。
-
-它已在 PyPI 上，名稱是 `accessible-line-mcp`：`uvx accessible-line-mcp` 不需要 clone 就能
-執行（見下方〈連接 agent〉）。若要開發它，或執行一份 checkout：
-
-```powershell
-git clone https://github.com/tingtmu/accessible-LINE
-cd accessible-LINE
-uv sync
-```
-
-### 支援的 LINE 版本
-已用 LINE 電腦版 **26.6**（基準 build 26.6.0.4004）測試。`get_status` 會顯示
-`line.version`（從 `LINE.exe` 的檔案版本讀取）和 `line.support`：`supported`、`untested`
-（其他版本，附警告）或 `unknown`。版本絕不會擋住任何工具。真正保護你的是版面檢查：LINE 的
-視窗是靠 class name 和結構找到的，工具只會對預期部件全部找到的視窗動作。如果找不到（例如
-LINE 更新之後），它會**安全地失敗（fail closed）**：什麼都不讀、什麼都不打，錯誤通常是
-`ui_not_recognized` 或 `chat_list_unavailable`（聊天面板改變也可能顯示為 `switch_disabled`
-或 `not_visible`）。主視窗本身無法辨識時，`get_status` 會顯示
-`main_window: "unrecognized"`。請執行 `uv run accessible-line-inspect`，並在 issue 中回報
-已遮蔽的輸出。
-
-第一次啟動會建立 `%APPDATA%\accessible-line\config.json`，其中沒有允許任何聊天室。請用 LINE
-顯示的確切名稱加入聊天室（例如 `Keep Memo` 或 `Keep筆記`）：
-
-```json
-{ "chats": [ { "name": "Keep Memo", "read": true, "send": false } ] }
-```
-
-所有設定請見 [config.example.json](config.example.json)。可用 `ACCESSIBLE_LINE_CONFIG`
-覆寫路徑。稽核紀錄在 `%LOCALAPPDATA%\accessible-line\audit.jsonl`（覆寫：
-`ACCESSIBLE_LINE_AUDIT`）。它絕不包含訊息文字。超過 5 MB 就會輪替，並保留最近三個舊檔。
-
-## 連接 agent
-以下範例用 `uvx` 執行 PyPI 版本。若要改為執行 clone，請把 `"uvx", ["accessible-line-mcp"]`
-換成 `"uv", ["run", "--project", "C:\\path\\to\\accessible-LINE", "accessible-line-mcp"]`。
-
-**Claude Code**
-```powershell
-claude mcp add line --scope user -- uvx accessible-line-mcp
-```
-（在這個 repo 裡，附帶的 `.mcp.json` 已經註冊了這份 checkout。）
-
-**Codex CLI**（`~/.codex/config.toml`；在這個 repo 裡，信任（trust）這個專案後，
-`.codex/config.toml` 就會註冊這份 checkout）
-```toml
-[mcp_servers.line]
-command = "uvx"
-args = ["accessible-line-mcp"]
-startup_timeout_sec = 60
-tool_timeout_sec = 120
-```
-已於 2026-12-19 用 codex-cli 0.179.0 的無頭模式（`codex exec`）測試。
-- Codex 只會把一組固定的環境變數（PATH、APPDATA、LOCALAPPDATA……）傳給 MCP server。要使用
-  `ACCESSIBLE_LINE_CONFIG` 或 `ACCESSIBLE_LINE_AUDIT`，請加上
-  `env_vars = ["ACCESSIBLE_LINE_CONFIG", "ACCESSIBLE_LINE_AUDIT"]`。
-- 除非工具標為唯讀，或同時標為非 destructive 且不對外（closed-world），Codex 呼叫工具前
-  都會先問你。在這裡就是 `send_message`、`schedule_message`、`update_settings` 和
-  `set_chat_permission`；讀取不必詢問。在 `codex exec` 中沒有人能
-  回答，所以這些呼叫會失敗（「interactive approval is unavailable in exec mode」）。若要讓無頭
-  執行能傳送，請只核准這一個工具：
-  ```toml
-  [mcp_servers.line.tools.send_message]
-  approval_mode = "approve"
-  ```
-- `startup_timeout_sec`（預設 10）留時間給第一次 `uvx` 下載；`tool_timeout_sec`（預設 60）是給需要捲動的較慢 `read_messages`，或第一次使用
-  `auto_popout` 的情況。
-
-**Gemini CLI**（`~/.gemini/settings.json`）、**Cursor**（`~/.cursor/mcp.json`）
-```json
-{ "mcpServers": { "line": { "command": "uvx", "args": ["accessible-line-mcp"] } } }
-```
-
-**VS Code**（`.vscode/mcp.json`）
-```json
-{ "servers": { "line": { "type": "stdio", "command": "uvx", "args": ["accessible-line-mcp"] } } }
-```
 
 ## 遮蔽敏感資訊（Redaction）
 訊息內容與聊天列表預覽在交給 agent 之前，看起來像機密的部分會被換成 `[REDACTED:<kind>]`：
@@ -257,7 +285,7 @@ app 看到這個 key 就會拒絕讀取 `config.json`，所以關閉遮蔽前請
 - 設定類工具被標為 destructive，所以 client 執行前會先問你。任何放寬權限的變更都會加進
   `config.json` 的 `agent_changes_to_review`，直到你在設定 app 中核准。
 - 系統匣 app 是用 server 自己的直譯器旁邊的 Python，以隔離模式（`-I`）啟動的，所以 agent
-  工作資料夾裡的模組無法被載入。它的紀錄檔（`%LOCALAPPDATA%\accessible-line\tray.log`）只含
+  工作資料夾裡的模組無法被載入。它的紀錄檔（`%USERPROFILE%\.accessible-line\state\tray.log`）只含
   錯誤類型和堆疊框架。
 - 錯誤使用固定代碼，絕不回顯 UI 文字。
 - **已知限制（名稱前綴）：** LINE 把每一列聊天列表顯示成一個字串（`名稱, 預覽, 日期`）。如果你

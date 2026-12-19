@@ -117,3 +117,25 @@ def test_zh_tw_own_read_message_shape() -> None:
     assert msgs == [
         parsing.Message(text="測試訊息, 好的", time="下午 6:13", date="2026年12月17日", read=True)
     ]
+
+
+@pytest.mark.parametrize(
+    ("text", "kind"),
+    [
+        ("Photos, messageImage_1.jpg", "photo"),  # own photo
+        ("Alice, Photos", "photo"),  # someone else's photo
+        ("Files, notes.md", "file"),
+        ("照片, messageImage_1.jpg", "photo"),  # zh-TW UI
+        ("小明, 照片", "photo"),
+        ("檔案, 報告.docx", "file"),
+        ("我等一下傳照片, 好嗎", None),
+        ("Bob, Files, report.docx", "file"),
+        ("Alice, Video message, Video duration 12 seconds", "video"),
+        ("", "other"),  # a sticker has no text
+        ("I sent you the Photos, later", None),
+        ("hello", None),
+    ],
+)
+def test_media_kind(text, kind):
+    assert parsing.media_kind(text) == kind
+    assert parsing.Message(text=text, time=None, date=None).media == kind

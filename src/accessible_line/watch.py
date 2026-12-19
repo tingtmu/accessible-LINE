@@ -57,7 +57,7 @@ Entries = tuple[Watch, ...]
 
 
 def default_watch_path() -> Path:
-    """Next to `scheduled.json` (LocalAppData, or next to config.json when overridden)."""
+    """Next to `scheduled.json` (the state folder, or next to config.json when overridden)."""
     return default_schedule_path().with_name("watches.json")
 
 

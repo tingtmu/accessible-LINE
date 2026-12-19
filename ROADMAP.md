@@ -5,25 +5,6 @@ the foreground, behind the input guard), scroll for older messages, settings tra
 auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `plan/` (not repeated here).
 
 ## Open
-- **Agent-shared settings (to discuss)**: two agents on one PC can read different
-  `config.json` files, so the allowlist differs per agent. Seen 2026-12-19: Claude Desktop is an
-  MSIX app, so its `%APPDATA%` is virtualised
-  (`%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\accessible-line\config.json`) while Codex and the
-  settings app use the real `%APPDATA%\accessible-line\config.json`; a chat allowed in one was
-  invisible in the other. Decide: one shared path for all agents (resolve the real roaming
-  folder, ignore the virtualised one), or an explicit per-agent profile. Also: `get_status`
-  should show an expanded absolute `config_path`, and warn when a second config exists.
-- **README and agent setup doc (to discuss)**: move Install and "how to use" near the top of
-  `README.md` (and `README.zh-TW.md`). Add a doc written for AI agents (for example
-  `docs/AGENT-SETUP.md`: install, register in each client, allowlist, verify with
-  `get_status`, known limits) and one line in the README the user can paste to their
-  agent, such as "read docs/AGENT-SETUP.md, then set up accessible-line-mcp by following it".
-- **Photos and videos (to discuss)**: `read_messages` returns only text; an image or video
-  shows as a placeholder such as "sent a photo" (Codex reported the same). Check what UIA
-  exposes (alt text, file name, duration) and whether anything beyond a placeholder is
-  possible without the clipboard or saving files (hard rules); redaction and the
-  untrusted-input rule would apply to any new field. Document the limit in the tool
-  descriptions and README meanwhile.
 - **Send stickers** (spike done, research/stickers.md): the panel is a separate
   `StickerWindow` that takes the foreground, and owned-pack tabs are unnamed. Gate not met.
   One probe left (select a pack: do sticker cells carry names?); park it if not.

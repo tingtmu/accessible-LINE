@@ -29,7 +29,6 @@ import sys
 import time
 import tomllib
 import urllib.request
-import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from importlib import metadata
@@ -37,7 +36,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from .. import __version__
+from .. import __version__, paths
 from ..config import atomic_write
 from .shortcut import version_key
 
@@ -59,7 +58,6 @@ ENV_KEEP = (
     "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
     "http_proxy", "https_proxy", "all_proxy", "no_proxy",
 )  # fmt: skip
-FOLDERID_PROFILE = "{5E6C858F-0E22-4760-9AFE-EA3317B67173}"
 # Printed by the new environment's own python: its prefix and the version its tray uses in
 # its single-instance mutex (`accessible_line.__version__`, not the dist metadata).
 _PROBE = "import sys,json,accessible_line as a;print(json.dumps([sys.prefix, a.__version__]))"
@@ -192,23 +190,7 @@ def _pinned(receipt: Path) -> bool:
 
 def _profile() -> Path | None:
     """The user's profile folder from Windows itself (USERPROFILE is agent-influenced env)."""
-    if os.name != "nt":
-        return None
-    import ctypes
-
-    guid = (ctypes.c_byte * 16).from_buffer_copy(uuid.UUID(FOLDERID_PROFILE).bytes_le)
-    out = ctypes.c_wchar_p()
-    shell32 = ctypes.windll.shell32
-    shell32.SHGetKnownFolderPath.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p,
-                                             ctypes.POINTER(ctypes.c_wchar_p)]  # fmt: skip
-    shell32.SHGetKnownFolderPath.restype = ctypes.HRESULT
-    try:
-        shell32.SHGetKnownFolderPath(ctypes.byref(guid), 0, None, ctypes.byref(out))
-        return Path(out.value) if out.value else None
-    except OSError:
-        return None
-    finally:
-        ctypes.windll.ole32.CoTaskMemFree(out)
+    return paths.known_folder(paths.FOLDERID_PROFILE)
 
 
 def find_uv(profile: Path | None = None) -> Path | None:
