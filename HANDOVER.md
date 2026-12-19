@@ -15,6 +15,11 @@ and keep it under 100 lines.
 - `redact_messages` is still written only when it is off (`READ_ONLY_KEYS`).
 - `mcp-publisher` 1.8.38 is in `.tmp/mcp-publisher/`; the user runs `login github` right
   before `publish`. Ask the user before any tag, release or registry publish.
+- `privacy_check.py` reinforced (plan/023, unreleased dev tooling, in CHANGELOG Unreleased):
+  fails locally without `.tmp/private-terms.txt`; that file now exists on the dev PC with the
+  real group name only (user's choice: the test group name is already in public history and
+  is not private; no contact names). gitleaks not adopted (GitHub secret scanning + push
+  protection are on; research/gitleaks.md).
 
 ## Next
 1. Check `get_status` from Claude Desktop and Codex (after a restart) shows the same
@@ -66,6 +71,8 @@ and keep it under 100 lines.
   - Posted keys go to Qt's focus widget: click and probe one char first.
   - The search field takes a posted click plus characters in the background (never
     SetValue).
+- Private terms come from the LINE allowlist (`get_status`, names only) and the user, not
+  from memory. The check never prints matched text; on a hit, ask the user before acting.
 - Never print real chat names or messages; the audit log and `scheduled.json` hold real
   data. Keep the test group, bot and real group names (in Claude's memory) out of repo files.
   The real group is read-only for masked shape probes.
