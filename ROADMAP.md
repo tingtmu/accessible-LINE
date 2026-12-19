@@ -5,6 +5,11 @@ the foreground, behind the input guard), scroll for older messages, settings tra
 auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `plan/` (not repeated here).
 
 ## Open
+- **Reinforce `scripts/privacy_check.py`**: it only matches terms in the gitignored
+  `.tmp/private-terms.txt`; without that file (and in CI) it passes on structural checks
+  alone ("0 terms"), so a real chat name would not be caught. Make it fail loudly or warn when
+  the file is missing locally, and add generic regexes (emails other than noreply/`example`,
+  `C:\Users\<name>`, token formats, phone numbers). Optionally add gitleaks to pre-commit/CI.
 - **Send stickers** (spike done, research/stickers.md): the panel is a separate
   `StickerWindow` that takes the foreground, and owned-pack tabs are unnamed. Gate not met.
   One probe left (select a pack: do sticker cells carry names?); park it if not.
