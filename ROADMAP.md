@@ -42,6 +42,20 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
   message in a chat; the tray's Watcher polls the chat list's unread counts and toasts.
 - [x] **Wheel scrolling in the main window** and the zh-TW read mark `已讀` (plan/018).
 - Test and document more agents (Gemini CLI, Cursor, VS Code).
+- **Agent-shared settings (to discuss)**: two agents on one PC can read different
+  `config.json` files, so the allowlist differs per agent. Seen 2026-12-19: Claude Desktop is an
+  MSIX app, so its `%APPDATA%` is virtualised
+  (`%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\accessible-line\config.json`) while Codex and the
+  settings app use the real `%APPDATA%\accessible-line\config.json`; a chat allowed in one was
+  invisible in the other. Decide: one shared path for all agents (resolve the real roaming
+  folder, ignore the virtualised one), or an explicit per-agent profile. Also: `get_status`
+  should show an expanded absolute `config_path`, and warn when a second config exists.
+- **Photos and videos (to discuss)**: `read_messages` returns only text; an image or video
+  shows as a placeholder such as "sent a photo" (Codex reported the same). Check what UIA
+  exposes (alt text, file name, duration) and whether anything beyond a placeholder is
+  possible without the clipboard or saving files (hard rules); redaction and the
+  untrusted-input rule would apply to any new field. Document the limit in the tool
+  descriptions and README meanwhile.
 - macOS support (Accessibility API), if there is demand.
 - [x] **Track replies** (plan/019): the same Watch (`watch_chat`, `list_watches`,
   `cancel_watch`).
