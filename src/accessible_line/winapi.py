@@ -1,7 +1,8 @@
-"""Minimal Win32 helpers (ctypes). Read-only, except `LiveDesktop.set_foreground`: the
-`hand_back_focus` hand-back after an auto_popout jump (AGENTS.md, research/foreground.md),
-which may use the one zero-distance mouse move in `focusback.py`. No cursor or window
-changes."""
+"""Minimal Win32 helpers (ctypes). Read-only, except two `hand_back_focus` steps after an
+auto_popout jump (AGENTS.md, research/foreground.md): `LiveDesktop.set_foreground`, which may
+use the one zero-distance mouse move in `focusback.py`, and `LiveDesktop.place_below`, which
+puts LINE's own windows that just jumped back below the window that was above them
+(`SetWindowPos` with SWP_NOACTIVATE, plan/018). No cursor moves, no other window changes."""
 
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ LINE_EXE = "line.exe"
 _user32 = ctypes.WinDLL("user32", use_last_error=True) if os.name == "nt" else None
 _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True) if os.name == "nt" else None
 _version_dll = ctypes.WinDLL("version", use_last_error=True) if os.name == "nt" else None
+_dwmapi = ctypes.WinDLL("dwmapi") if os.name == "nt" else None
 
 if _user32 is not None:
     _user32.GetForegroundWindow.restype = wintypes.HWND
@@ -29,6 +31,16 @@ if _user32 is not None:
     _user32.IsWindow.argtypes = [wintypes.HWND]
     _user32.IsWindowVisible.argtypes = [wintypes.HWND]
     _user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    _user32.GetWindow.argtypes = [wintypes.HWND, wintypes.UINT]
+    _user32.GetWindow.restype = wintypes.HWND
+    _user32.IsIconic.argtypes = [wintypes.HWND]
+    _user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+    _user32.GetWindowLongW.restype = ctypes.c_long
+    _user32.SetWindowPos.argtypes = [
+        wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        wintypes.UINT,
+    ]  # fmt: skip
+    _user32.SetWindowPos.restype = wintypes.BOOL
 if _kernel32 is not None:
     _kernel32.GetTickCount.restype = wintypes.DWORD
 if _kernel32 is not None:  # 64-bit safe: a HANDLE must not go through the default c_int
@@ -209,6 +221,48 @@ def window_pid(hwnd: int) -> int:
     return int(pid.value)
 
 
+GW_HWNDPREV = 3
+GWL_EXSTYLE = -20
+WS_EX_TOPMOST = 0x00000008
+DWMWA_CLOAKED = 14
+# No move, no size, no activation, owner order untouched, and asynchronous: a hung LINE
+# thread must not block the worker while it holds the LINE mutex.
+_PLACE_FLAGS = 0x0001 | 0x0002 | 0x0010 | 0x0200 | 0x4000
+_ABOVE_LIMIT = 200  # top-level windows walked above one window
+
+
+@dataclass(frozen=True)
+class ZWindow:
+    """A top-level window in the z-order. `usable`: visible, not minimized, not cloaked."""
+
+    hwnd: int
+    pid: int
+    topmost: bool
+    usable: bool
+
+
+def _cloaked(hwnd: int) -> bool:
+    if _dwmapi is None:
+        return False
+    value = wintypes.DWORD()
+    hr = _dwmapi.DwmGetWindowAttribute(
+        wintypes.HWND(hwnd), DWMWA_CLOAKED, ctypes.byref(value), ctypes.sizeof(value)
+    )
+    return hr == 0 and value.value != 0
+
+
+def zwindow(hwnd: int) -> ZWindow | None:
+    if not hwnd or _user32 is None or not _user32.IsWindow(hwnd):
+        return None
+    usable = bool(_user32.IsWindowVisible(hwnd)) and not _user32.IsIconic(hwnd)
+    return ZWindow(
+        hwnd=hwnd,
+        pid=window_pid(hwnd),
+        topmost=bool(_user32.GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST),
+        usable=usable and not _cloaked(hwnd),
+    )
+
+
 class _LastInputInfo(ctypes.Structure):
     _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
 
@@ -263,3 +317,21 @@ class LiveDesktop:
         from .focusback import zero_mouse_move
 
         return zero_mouse_move() and bool(_user32.SetForegroundWindow(hwnd))
+
+    def zwindow(self, hwnd: int) -> ZWindow | None:
+        return zwindow(hwnd)
+
+    def windows_above(self, hwnd: int) -> list[ZWindow]:
+        """Top-level windows above `hwnd`, nearest first."""
+        out: list[ZWindow] = []
+        h = _user32.GetWindow(hwnd, GW_HWNDPREV) if hwnd else None
+        while h and len(out) < _ABOVE_LIMIT:
+            z = zwindow(int(h))
+            if z is not None:
+                out.append(z)
+            h = _user32.GetWindow(h, GW_HWNDPREV)
+        return out
+
+    def place_below(self, hwnd: int, after: int) -> bool:
+        """Put LINE's `hwnd` right below `after` (`hand_back_focus` only, plan/018)."""
+        return bool(_user32.SetWindowPos(hwnd, after, 0, 0, 0, 0, _PLACE_FLAGS))

@@ -47,7 +47,9 @@ coordinates. See `research/line-uia-tree.md`.
   while the user is idle: `SetForegroundWindow`, and if Windows refuses (a console-less MCP
   server always is), one zero-distance relative mouse move via `SendInput` (`focusback.py`,
   the only `SendInput`: no cursor move, no button, no key) and one more try
-  (`research/foreground.md`).
+  (`research/foreground.md`). After a successful hand-back it may put the LINE windows that
+  just jumped back below the window that was above LINE before (`SetWindowPos` with
+  `SWP_NOACTIVATE`, never on a topmost window, never raising one; plan/018).
 - Data for non-allowlisted chats never leaves `line_ui.py`. Errors use fixed codes from
   `errors.py`; never put UI-derived text into errors, logs or the audit log.
   Single exception: the settings app's "Pick from LINE" (`LineUi.pickable_chats`) shows chat

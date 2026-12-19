@@ -42,3 +42,17 @@
   LINE's own time suffix, which a message body cannot reach. zh-TW form (`已讀`) not seen yet.
 
 [qtbase uiautomation]: https://github.com/qt/qtbase/tree/dev/src/plugins/platforms/windows/uiautomation
+
+# Search box and message shapes (probed 2026-12-19, LINE 26.6, English UI)
+
+- **Search box** (`MainChatPanel` › `Edit LcTextField`): UIA `ValuePattern.SetValue` filters
+  the chat list but **brings LINE to the foreground**. Unusable. A **posted click** on the field
+  plus **posted `WM_CHAR`** to the main HWND filters with LINE in the background and the
+  foreground unchanged. Posted Backspaces clear it. Results come as `Button` rows in the same
+  `LcListView`, and a chat result has the normal row shape. A row Invoke on a result still
+  brings LINE forward, like any row. Used by `_popout` under `auto_popout` (plan/018).
+- **Own vs other messages**: every message item spans the full list width, so rects give no
+  alignment cue. AutomationId, HelpText, ItemStatus and ItemType are empty. Own messages are
+  marked only once read. An own unread message is `<body>, <time>`. **Others' messages carry
+  the sender's display name first: `<sender>, <body>, <time>`** (group, masked probe). A body
+  can imitate that prefix. System line: `<name>, <name> joined the group., <time>`.

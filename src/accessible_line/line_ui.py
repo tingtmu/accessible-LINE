@@ -19,7 +19,7 @@ from .nodes import Node, find_first
 from .policy import mention_trigger
 from .postinput import Poster, utf16_units
 from .results import ChatState, LineState, Message, MessagesRead, SendStatus, Source
-from .winapi import LiveDesktop, TopWindow
+from .winapi import LiveDesktop, TopWindow, ZWindow
 
 MAIN_CLASS = "AllInOneWindow"
 TYPE_CHUNK = 250  # code points per posted batch (<= 500 UTF-16 units)
@@ -55,6 +55,12 @@ class Desktop(Protocol):
     def window_shown(self, hwnd: int) -> bool: ...
 
     def set_foreground(self, hwnd: int) -> bool: ...
+
+    def zwindow(self, hwnd: int) -> ZWindow | None: ...
+
+    def windows_above(self, hwnd: int) -> list[ZWindow]: ...  # nearest first
+
+    def place_below(self, hwnd: int, after: int) -> bool: ...
 
 
 class InputGuard:
@@ -110,6 +116,22 @@ WindowsProvider = Callable[[], list[Window]]
 
 def _chat_panel(root: Node) -> Node | None:
     return find_first(root, class_name="ChatMessagePanel")
+
+
+# Text `_search` typed into a main window's search box that is not cleared yet, by main HWND.
+# Module-level: a LineUi lives for one call, and the next call must finish the clear.
+_search_left: dict[int, str] = {}
+
+
+def _main_draft(root: Node) -> str | None:
+    """Text in the main window's chat input (None: no chat open there)."""
+    panel = _chat_panel(root)
+    return None if panel is None else input_edit(panel).value()
+
+
+def _search_field(root: Node) -> Node | None:
+    panel = find_first(root, class_name="MainChatPanel")
+    return panel and find_first(panel, control_type="Edit", class_name="LcTextField")
 
 
 def _is_popout(window: Window) -> bool:
@@ -386,8 +408,26 @@ class LineUi:
         prev = self._desktop.foreground_window()
         main, others = self._snapshot()
         root = self._require_main_tree(main, others)
+        anchor = self._z_anchor(main.info.hwnd, prev)  # type: ignore[union-attr]
+        hwnd = main.info.hwnd  # type: ignore[union-attr]
+        if hwnd in _search_left:
+            self._clear_search(root, hwnd)
+        try:
+            return self._switch_and_pop(main, root, name, group, strict, prev, anchor)  # type: ignore[arg-type]
+        finally:  # after the hand-back: LINE is behind, the main window shows no chat
+            if hwnd in _search_left:
+                self._clear_search(root, hwnd)
+
+    def _switch_and_pop(
+        self, main: Window, root: Node, name: str, group: bool, strict: bool, prev: int,
+        anchor: int,
+    ) -> tuple[Window, Node]:  # fmt: skip
+        hwnd = main.info.hwnd
         if not self._shows_in_main(root, name, group):
             matches = [r for r in chat_rows(root) if parsing.row_matches(r.name, name)]
+            if not matches:
+                self._search(root, hwnd, name)
+                matches = [r for r in chat_rows(root) if parsing.row_matches(r.name, name)]
             if not matches:
                 raise LineError("not_visible")
             if len(matches) > 1:
@@ -419,15 +459,143 @@ class LineUi:
                 raise LineError("ambiguous")
             return found[0]
         finally:  # also when the window did not come
-            self._hand_back(prev, found[0][0].info.hwnd if found else 0)
+            new_hwnd = found[0][0].info.hwnd if found else 0
+            if self._hand_back(prev, new_hwnd) and anchor:
+                self._restack(prev, anchor, [hwnd, new_hwnd])
 
-    def _hand_back(self, prev: int, new_hwnd: int) -> None:
+    def _search(self, root: Node, hwnd: int, name: str) -> None:
+        """Type `name` into the chat list's search box (posted click + chars, plan/018) so a
+        chat that is not in the shown list can be popped out. Only an empty box is used (never
+        the user's own search). One character goes first and must show up in the box; if it
+        went elsewhere (a chat input in the main window), it is taken out again and nothing
+        more is typed. Returns quietly when the box cannot be used: the caller reports
+        `not_visible`. What is typed is cleared by `_clear_search`."""
+        field = _search_field(root)
+        try:
+            if field is None or not name or field.value():
+                return
+            draft = _main_draft(root)
+            guard = InputGuard(self._desktop, self._line_in_foreground)
+            guard.begin()
+            left, top, right, bottom = field.rect()
+            self._poster.click(hwnd, (left + right) // 2, (top + bottom) // 2)
+            guard.check()
+            _search_left[hwnd] = name
+            self._poster.chars(hwnd, name[0])
+            if not _wait_until(lambda: field.value() == name[0], self._switch_timeout, 0.05):
+                _search_left.pop(hwnd, None)
+                self._undo_stray(root, hwnd, draft, name[0])
+                return
+            guard.check()
+            self._poster.chars(hwnd, name[1:])
+
+            def filtered() -> bool:
+                return field.value() == name and any(
+                    parsing.row_matches(r.name, name) for r in chat_rows(root)
+                )
+
+            _wait_until(filtered, self._switch_timeout, 0.15)
+        except LineError as exc:
+            if exc.code == "line_in_use":
+                raise
+            log.warning("search: %s", exc.code)
+        except OSError as exc:
+            log.warning("search error: %s", type(exc).__name__)
+
+    def _undo_stray(self, root: Node, hwnd: int, draft: str | None, char: str) -> None:
+        """The probe character missed the search box. If it landed at the end of the main
+        window's chat input (the only other text box there), take it out; anything else is
+        left alone and logged (never delete what may be the user's)."""
+        panel = _chat_panel(root)
+        if draft is None or panel is None:
+            return
+        edit = input_edit(panel)
+        if edit.value() != draft + char:
+            log.warning("search probe went astray")
+            return
+        self._poster.end(hwnd)
+        self._poster.backspace(hwnd, 1)
+        if not _wait_until(lambda: edit.value() == draft, self._switch_timeout, 0.05):
+            log.warning("search probe not undone")
+
+    def _clear_search(self, root: Node, hwnd: int) -> None:
+        """Clear what `_search` typed: click the box, End, Backspace. Only while the box holds
+        exactly our text and the main window shows no chat (after the pop-out the chat has
+        left it), so no chat input can catch the keys; behind the input guard. Otherwise left
+        for the next call. Never raises."""
+        query = _search_left.get(hwnd)
+        try:
+            field = _search_field(root)
+            if field is None or not query or field.value() != query:
+                # gone, already cleared, or the user typed in it: not ours to wipe
+                _search_left.pop(hwnd, None)
+                return
+            if _chat_panel(root) is not None:
+                return
+            guard = InputGuard(self._desktop, self._line_in_foreground)
+            guard.begin(wait=1.0)
+            left, top, right, bottom = field.rect()
+            self._poster.click(hwnd, (left + right) // 2, (top + bottom) // 2)
+            self._poster.end(hwnd)
+            if not guard.ok() or field.value() != query:
+                return
+            self._poster.backspace(hwnd, len(query) + 2)
+            if _wait_until(lambda: field.value() == "", self._switch_timeout, 0.1):
+                _search_left.pop(hwnd, None)
+        except Exception as exc:  # noqa: BLE001 - retried on the next call
+            log.warning("search clear error: %s", type(exc).__name__)
+
+    def _z_anchor(self, main_hwnd: int, prev: int) -> int:
+        """The window right above LINE's main window before a pop-out (0: nothing to restore).
+
+        Only an ordinary window qualifies: the first usable (shown, not minimized, not cloaked)
+        non-LINE window above. A topmost one means LINE was already at the top of the normal
+        band; `prev` itself is restored by the hand-back alone. plan/018, research/foreground.md.
+        """
+        if not self._hand_back_focus or not prev:
+            return 0
+        try:
+            line_pids = {w.info.pid for w in self._windows()}
+            for z in self._desktop.windows_above(main_hwnd):
+                if z.pid in line_pids or not z.usable:
+                    continue
+                return 0 if z.topmost or z.hwnd == prev else z.hwnd
+        except Exception as exc:  # noqa: BLE001 - a convenience, never fails the call
+            log.warning("z anchor error: %s", type(exc).__name__)
+        return 0
+
+    def _restack(self, prev: int, anchor: int, jumped: list[int]) -> None:
+        """After a successful hand-back, put the LINE windows that jumped (main window, then
+        the new chat window) back right below `anchor`, keeping their order. Never raises a
+        window, never touches a topmost (pinned) LINE window, and stops as soon as LINE is in
+        front again or the user's window is no longer in front. Best effort."""
+        d = self._desktop
+        try:
+            line_pids = {w.info.pid for w in self._windows()}
+            a = d.zwindow(anchor)
+            if a is None or not a.usable or a.topmost or a.pid in line_pids:
+                return
+            moved = 0
+            for hwnd in jumped:
+                if d.foreground_window() != prev or d.foreground_pid() in line_pids:
+                    break
+                z = d.zwindow(hwnd)
+                if z is None or not z.usable or z.topmost or z.pid not in line_pids:
+                    continue
+                if hwnd not in {w.hwnd for w in d.windows_above(anchor)}:
+                    continue  # not seen above the anchor: never raise a window
+                moved += bool(d.place_below(hwnd, anchor))
+            log.info("restack: %d requested", moved)
+        except Exception as exc:  # noqa: BLE001 - cosmetic, never fails the call
+            log.warning("restack error: %s", type(exc).__name__)
+
+    def _hand_back(self, prev: int, new_hwnd: int) -> bool:
         """`hand_back_focus` (human-only, default on): give the foreground back to `prev`, the window that was in
         front before the pop-out, once, if the user is not using the keyboard or mouse right
         now. Failure is ignored (best effort, research/foreground.md)."""
         d = self._desktop
         if not self._hand_back_focus or not prev:
-            return
+            return False
         try:
             line_pids = {w.info.pid for w in self._windows()}
             # LINE jumps twice (live, 2026-12-17): the row Invoke brings the main window
@@ -447,8 +615,10 @@ class LineUi:
             }
             done = all(checks.values()) and d.set_foreground(prev)
             log.info("hand back: %s, handed back: %s", checks, done)  # booleans only
+            return bool(done)
         except Exception as exc:  # noqa: BLE001 - a convenience, never fails the call
             log.warning("hand back error: %s", type(exc).__name__)
+            return False
 
     @staticmethod
     def _shows_in_main(root: Node, name: str, group: bool) -> bool:

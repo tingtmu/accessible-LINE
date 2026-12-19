@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from accessible_line.line_ui import MAIN_CLASS, LineUi, Window
 from accessible_line.nodes import DictNode
-from accessible_line.winapi import TopWindow
+from accessible_line.winapi import TopWindow, ZWindow
 
 SECRET_CHAT = "Secret Neighbour Group"  # must never appear in any tool output
 POPOUT_CLASS = "ChatWindow"  # root UIA class of a popped-out chat window (live dump, 2026-12-10)
@@ -14,6 +14,8 @@ LINE_PID = 100
 POPOUT_BUTTON = "Open in separate window"
 MAIN_HWND = 1
 EDIT_RECT = (400, 700, 900, 740)
+SEARCH_RECT = (10, 40, 300, 60)  # the chat list's search field (main window)
+SEARCH = "<search>"  # FakeLine.focus value: the search field has Qt focus
 LIST_RECT = (400, 100, 900, 200)  # shows 10 message items of ITEM_H
 ITEM_H = 10
 LOAD_PAGE = 5  # older items LINE loads per scroll at the top
@@ -143,6 +145,12 @@ class FakePoster:
         self.log.append("click")
         left, top, right, bottom = EDIT_RECT
         inside = left <= screen_x < right and top <= screen_y < bottom
+        sl, st, sr, sb = SEARCH_RECT
+        if hwnd == MAIN_HWND and sl <= screen_x < sr and st <= screen_y < sb:
+            if self.fake.search_works:  # else focus stays where it was
+                self.fake.focus = SEARCH
+                self.caret = len(self.fake.search) // 2  # a click mid-field: caret mid-text
+            return
         if self.fake.click_focuses and inside:
             self.fake.focus = self._chat_for(hwnd)
             self.caret = min(1, len(self.fake.inputs.get(self.fake.focus or "", "")))
@@ -154,6 +162,11 @@ class FakePoster:
                 raise OSError("PostMessage failed")
             self.fail_chars_after -= 1
         chat = self.fake.focus
+        if chat == SEARCH and hwnd == MAIN_HWND:
+            f = self.fake
+            f.search = f.search[: self.caret] + text + f.search[self.caret :]
+            self.caret += len(text)
+            return
         if chat is None or self._chat_for(hwnd) != chat:
             self.fake.stray += text
             return
@@ -201,12 +214,18 @@ class FakePoster:
 
     def end(self, hwnd: int) -> None:
         self.log.append("end")
-        self.caret = len(self.fake.inputs.get(self.fake.focus or "", ""))
+        f = self.fake
+        self.caret = len(f.search) if f.focus == SEARCH else len(f.inputs.get(f.focus or "", ""))
 
     def backspace(self, hwnd: int, count: int) -> None:
         self.log.append("backspace")
         self.backspaces.append(count)
         chat = self.fake.focus
+        if chat == SEARCH and hwnd == MAIN_HWND:
+            cut = max(0, self.caret - count)
+            self.fake.search = self.fake.search[:cut] + self.fake.search[self.caret :]
+            self.caret = cut
+            return
         if chat is not None:
             value = self.fake.inputs.get(chat, "")
             cut = max(0, self.caret - count)
@@ -229,6 +248,9 @@ class FakeLine:
             f"{SECRET_CHAT}, 12, secret plans, December 8, 2026",
         ]
         self.groups: dict[str, str] = {}  # chat -> member token its header shows ("4 people")
+        self.search = ""  # the chat list's search field
+        self.search_works = True
+        self.offlist: list[str] = []  # rows not in the shown list, found by the search box
         self.open_chat: str | None = None
         self.popped: list[str] = []
         self.iconic = False
@@ -262,15 +284,29 @@ class FakeLine:
         self.calls = 0  # "Start a call" presses: must stay 0
         self.popout_works = True
         self.invoke_brings_front = False
+        # z-order, top first (only windows the tests care about) and per-window flags
+        self.z: list[int] = [PREV_HWND, MAIN_HWND]
+        self.topmost: set[int] = set()
+        self.unusable: set[int] = set()  # hidden, minimized or cloaked
+        self.placed: list[tuple[int, int]] = []
+
+    def raise_(self, hwnd: int) -> None:
+        """Bring `hwnd` to the top of the normal band (below topmost windows)."""
+        if hwnd in self.z:
+            self.z.remove(hwnd)
+        top = sum(1 for h in self.z if h in self.topmost)
+        self.z.insert(top, hwnd)
 
     def pop_out(self, title: str) -> None:
         """The header's "open in separate window": like LINE, the chat leaves the main window
         and its new window comes to the front."""
         self.fg_pid = LINE_PID
+        self.raise_(MAIN_HWND)
         if self.popout_works and title not in self.popped:
             self.popped.append(title)
             if self.open_chat == title:
                 self.open_chat = None
+            self.raise_(10 + len(self.popped) - 1)
 
     def call_started(self) -> None:
         self.calls += 1
@@ -283,17 +319,24 @@ class FakeLine:
             self.invoked.append(row_name)
             if self.invoke_brings_front:  # live: a row Invoke brings LINE to the front
                 self.fg_pid = LINE_PID
+                self.raise_(MAIN_HWND)
             if self.switch_works and chat:
                 self.open_chat = chat
+                self.focus = chat  # live: the opened chat's input takes Qt focus
 
         node.on_invoke = on_invoke
         return node
 
     def main_root(self) -> DictNode:
-        rows = DictNode("List", "LcListView", kids=[self._row(r) for r in self.rows])
-        main_panel = DictNode(
-            "Group", "MainChatPanel", kids=[DictNode("Edit", "LcTextField"), rows]
+        shown = (
+            [r for r in self.rows + self.offlist if self.search.lower() in r.lower()]
+            if self.search
+            else self.rows
         )
+        rows = DictNode("List", "LcListView", kids=[self._row(r) for r in shown])
+        search = LiveNode("Edit", "LcTextField", value_fn=lambda: self.search)
+        search.bounds = SEARCH_RECT
+        main_panel = DictNode("Group", "MainChatPanel", kids=[search, rows])
         right = DictNode("Group", "AllInOneChatPanel")
         if self.open_chat:
             right.kids.append(chat_panel(self, self.open_chat))
@@ -347,7 +390,7 @@ class FakeDesktop:
         return self.f.fg_pid
 
     def window_pid(self, hwnd: int) -> int:
-        return 999 if hwnd == PREV_HWND else LINE_PID
+        return LINE_PID if hwnd == MAIN_HWND or 10 <= hwnd < 100 else 999
 
     def last_input(self) -> int:
         if self.f.on_input_poll:
@@ -370,4 +413,24 @@ class FakeDesktop:
         self.f.handed_back.append(hwnd)
         if self.f.hand_back_works:
             self.f.fg_pid = 999
+            self.f.raise_(hwnd)
         return self.f.hand_back_works
+
+    def zwindow(self, hwnd: int) -> ZWindow | None:
+        if hwnd not in self.f.z:
+            return None
+        return ZWindow(
+            hwnd, self.window_pid(hwnd), hwnd in self.f.topmost, hwnd not in self.f.unusable
+        )
+
+    def windows_above(self, hwnd: int) -> list[ZWindow]:
+        if hwnd not in self.f.z:
+            return []
+        above = self.f.z[: self.f.z.index(hwnd)]
+        return [z for h in reversed(above) if (z := self.zwindow(h)) is not None]
+
+    def place_below(self, hwnd: int, after: int) -> bool:
+        self.f.placed.append((hwnd, after))
+        self.f.z.remove(hwnd)
+        self.f.z.insert(self.f.z.index(after) + 1, hwnd)
+        return True

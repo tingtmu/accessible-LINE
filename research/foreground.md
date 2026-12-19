@@ -43,11 +43,18 @@ focus) only, not the **z-order**. LINE's jump raised its main window and the new
 above every other window; afterwards the user's window is on top again, but both LINE windows
 stay above everything else. Not a keyboard/mouse conflict (typing goes to the user's window,
 the cursor never moves); it is visible where the user's window does not cover LINE (another
-monitor, a non-maximized window). A possible fix, not done (cosmetic, would widen the hard
-rules): record what was above LINE's main window before the pop-out and, after a successful
-hand-back, put both LINE windows back with `SetWindowPos(hwndInsertAfter,
-SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE)`. Safe only once LINE is no longer active (the
-`HWND_BOTTOM` row above is harmful because LINE stays active).
+monitor, a non-maximized window).
+
+Fix (plan/018, 2026-12-19): before the pop-out, record the first shown, non-minimized,
+non-cloaked, non-LINE window above LINE's main window (none if it is topmost or is the
+window in front). After a successful hand-back, each LINE window that jumped (main window,
+then the new chat window) goes right below it with `SetWindowPos(anchor, SWP_NOSIZE |
+SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS)`. It skips a topmost
+(pinned) LINE window and a window already below the anchor, and stops if LINE is in front
+again. Live probe: the calls succeeded and the foreground stayed on the user's window. Rules
+kept: a window placed above a topmost one becomes topmost, and a topmost one placed below a
+normal one loses topmost, so neither is ever done. `HWND_BOTTOM` is still never used. The
+async flag means a hung LINE thread cannot block the worker.
 
 ## Sending while LINE is in front
 - Qt reads modifiers with `GetKeyState` on LINE's thread ([qwindowskeymapper.cpp]); with LINE
