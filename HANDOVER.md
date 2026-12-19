@@ -21,8 +21,10 @@ and keep it under 100 lines.
 - Ask the user before any tag, release or registry publish.
 
 ## Next
-1. Not verified: the real uvx click-through update from a 2.4.0/2.5.0 tray (the user's own
-   tray runs the `.venv` code).
+1. The uvx one-click update was verified live (2026-12-19). A 2.5.0 uvx tray (scratch
+   APPDATA, LOCALAPPDATA and uv cache) showed "Update to 2.5.1". After the user clicked it,
+   the new tray started with `--updated`, the old one exited, and tray.log said "updated to
+   2.5.1". Not tested: shortcut retargeting after an update.
 2. Not done live: a positive Watch E2E. It needs a message from someone else; your own
    messages never raise the unread count. The negative check passed: no false fire.
 3. Stickers: one last probe (are sticker cells named?) or park it. Out of scope this round.
