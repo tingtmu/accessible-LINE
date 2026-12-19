@@ -4,29 +4,35 @@ Session relay for the next session: only what is needed to pick up the work.
 Rewrite it whole at the end of each session (never append), drop anything done or stale,
 and keep it under 100 lines.
 
-## State (2026-12-19)
-- **2.6.0 is released**: PyPI, tag `v2.6.0`, GitHub Release, MCP registry (plan/022).
-  - One state root `%USERPROFILE%\.accessible-line\` for all agents (`paths.py`), one-time
-    migration from 2.5.x paths incl. deleting the Claude desktop app's virtualized copies
-    (`migrate.py`, research/msix-appdata.md), `get_status.config_warning`, `media` on
-    messages (en + zh-TW), README restructure + `docs/AGENT-SETUP.md`.
-  - The dev PC is migrated (real config won). Old 2.5.1 servers recreate a default config in
-    the old paths until their agents restart (no warning: default content is ignored).
+## State (2026-12-19, end of day)
+- **2.6.0 is released** (PyPI, tag `v2.6.0`, GitHub Release, MCP registry; plan/022). One
+  state root `%USERPROFILE%\.accessible-line\` (`paths.py`, `migrate.py`).
+- **On `main`, unreleased (CHANGELOG Unreleased), CI green:**
+  - plan/023: `privacy_check.py` reinforced (dev tooling).
+  - plan/024: a click on a tray toast does what a left click on the icon does.
+  - plan/025: WinRT toasts (`gui/toast.py`, new dependency `windows-toasts>=1.4,<1.5`): a
+    click also works from the notification center while the tray runs. Windows shows them
+    only if the **Start menu** link carries `System.AppUserModel.ID` = `AccessibleLine.Tray`
+    and `ToastActivatorCLSID`; `shortcut.write_link` writes both, the marker key `"toast"`
+    makes existing installs rewrite once. Without such a link the tray keeps the balloon.
+    Verified live with a test tray (on screen, notification center, tray stopped).
 - `redact_messages` is still written only when it is off (`READ_ONLY_KEYS`).
 - `mcp-publisher` 1.8.38 is in `.tmp/mcp-publisher/`; the user runs `login github` right
   before `publish`. Ask the user before any tag, release or registry publish.
-- `privacy_check.py` reinforced (plan/023, unreleased dev tooling, in CHANGELOG Unreleased):
-  fails locally without `.tmp/private-terms.txt`; that file now exists on the dev PC with the
-  real group name only (user's choice: the test group name is already in public history and
-  is not private; no contact names). gitleaks not adopted (GitHub secret scanning + push
-  protection are on; research/gitleaks.md).
+- `.tmp/private-terms.txt` exists on the dev PC (real group name only, user's choice).
 
-## Next
-1. Check `get_status` from Claude Desktop and Codex (after a restart) shows the same
-   config and allowlist; `uvx` users get 2.6.0 via the tray's update.
-2. Unverified: someone else's sticker shape (media `other`?) and the zh-TW video
-   placeholder (need a message from someone else); a positive Watch E2E.
-3. Stickers send probe or park; optional AppUserModelID (research/windows-shortcut.md).
+## Next: release 2.7.0 (the user plans to publish 2026-12-20)
+Minor bump: new dependency and toast behaviour. Follow `docs/RELEASING.md`, plus:
+1. Before tagging, check plan/025 on the real tray: Quit the user's tray, let the MCP server
+   start it (`--background`, so it syncs): `accessible-LINE.lnk` in the Start menu should
+   then carry the ID (`shortcut.read_toast_identity`), and a real toast should show as
+   "accessible-LINE". Not yet checked live: the first-run welcome toast right after the link
+   is created (accepted risk, plan/025).
+2. Wheel check in a clean venv: `windows-toasts` and its 6 `winrt-*` deps install (Windows
+   wheels only; CI and the build job are fine).
+3. Bump `pyproject.toml` and `server.json` (two `version` fields), `uv lock`, CHANGELOG.
+Later: a Start from a toast click while no tray runs (ROADMAP Open item); someone else's
+sticker shape and zh-TW video placeholder; a positive Watch E2E; stickers send probe or park.
 
 ## Known limits / not verified
 - Watch v1 pauses while the chat is open or popped out (`chat_open`): the agent asks the
@@ -54,6 +60,11 @@ and keep it under 100 lines.
   - Test servers: use a config with `"start_tray": false`.
   - Test trays: `.tmp` config via `ACCESSIBLE_LINE_CONFIG` + `LOCALAPPDATA`
     (`.tmp/run011.ps1`).
+  - Toast live tests: a test tray uses `AccessibleLine.Tray.Test` and needs a hand-made
+    Start menu link `accessible-LINE Test.lnk` written by `shortcut.write_link(...,
+    toast.TEST_AUMID)`; remove it and `unregister_hkey(toast.TEST_AUMID)` afterwards.
+    `.tmp/t024/scheduled.json` holds one synthetic entry: reset its state to
+    `pending_approval` if it was approved, or no toast is sent.
   - `uvx accessible-line-mcp --help` runs the stdio server and hangs: pipe an MCP
     `initialize` instead.
 - Live tests need LINE in the background and the user idle.
