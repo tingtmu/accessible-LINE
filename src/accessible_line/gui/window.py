@@ -14,7 +14,7 @@ from tkinter import simpledialog, ttk
 from PIL import ImageTk
 
 from .. import __version__, watch
-from ..config import ConfigStore, Settings
+from ..config import MAX_CHAT_NAME, ConfigStore, Settings
 from ..errors import LineError
 from . import changes, icon, model, rounded, theme
 from .chats_table import watch_cells
@@ -23,7 +23,13 @@ from .picker import PickerDialog
 from .rounded import RoundButton, RoundCard
 from .strings import t
 
-_BOOL_KEYS = ("send_enabled", "dry_run_default", "approve_scheduled", "start_tray")
+_BOOL_KEYS = (
+    "send_enabled",
+    "dry_run_default",
+    "approve_scheduled",
+    "start_tray",
+    "redact_messages",
+)
 # Everything that brings LINE to the front, grouped in one card (plan/020).
 _ADVANCED_KEYS = ("auto_popout", "hand_back_focus", "read_opens_chat", "switch_main_chat")
 _TEXT_KEYS = ("message_prefix", "max_length", "min_interval", "per_hour")
@@ -70,10 +76,13 @@ class SettingsWindow:
         self._build()
         self.reload()
         for key, var in self.vars.items():
+            if key == "redact_messages":
+                continue  # its own handler: turning it off asks first
             instant = isinstance(var, tk.BooleanVar) or key == "font_size"
             delay = 0 if instant else TEXT_SAVE_DELAY_MS
             var.trace_add("write", lambda *_a, d=delay: self._schedule(d))
         self.vars["font_size"].trace_add("write", lambda *_a: self._apply_size(self._level()))
+        self.vars["redact_messages"].trace_add("write", lambda *_a: self._redact_changed())
 
     # -- layout -------------------------------------------------------------
     def _build(self) -> None:
@@ -325,6 +334,43 @@ class SettingsWindow:
             "chats": chats,
         }  # fmt: skip
 
+    def _redact_changed(self) -> None:
+        """Turning redaction off is confirmed (it sends real message text to the agent); turning
+        it on is not. Declining puts the box back without saving (plan/021)."""
+        if self._loading or self.snapshot is None:
+            return
+        if not self.vars["redact_messages"].get() and self.snapshot.settings.redact_messages:
+            self._confirm_redaction_off()
+            return
+        self._schedule(0)
+
+    def _set_redact_box(self, value: bool) -> None:
+        self._loading = True
+        try:
+            self.vars["redact_messages"].set(value)
+        finally:
+            self._loading = False
+
+    def _confirm_redaction_off(self) -> None:
+        """The dialog runs Tk's event loop, so a pending or file-change autosave can fire while
+        it is open: keep the box on (what is saved) until the user says yes, and save any
+        pending edit first, with redaction still on."""
+        self._set_redact_box(True)
+        if self._pending is not None:
+            self.top.after_cancel(self._pending)
+            self._autosave()
+        if self.snapshot is None:
+            return
+        shown = self.snapshot
+        if not ask_yes_no(self.top, t("app_title"), t("redact_off_confirm"),
+                          t("redact_off_yes"), t("cancel")):  # fmt: skip
+            return
+        if self.snapshot is not shown:  # the window reloaded while the dialog was open
+            self._set_status(t("stale"), "error")
+            return
+        self._set_redact_box(False)
+        self._schedule(0)
+
     def _schedule(self, delay: int) -> None:
         if self._loading or self.snapshot is None:
             return
@@ -473,6 +519,9 @@ class SettingsWindow:
         name = simpledialog.askstring(t("app_title"), t("add_prompt"), parent=self.top)
         name = (name or "").strip()
         if not name:
+            return
+        if len(name) > MAX_CHAT_NAME:
+            self._set_status(t("name_too_long", n=MAX_CHAT_NAME), "error")
             return
         if name in self._names():
             self._set_status(t("duplicate"), "error")

@@ -114,9 +114,9 @@ def test_config_stays_readable_by_the_last_release() -> None:
     assert set(written["chats"][0]) <= set(released["nested"]["chats"])
 
 
-def test_redact_messages_is_read_only_this_release(tmp_path) -> None:
-    """plan/016: a saved default config has no redact_messages key (2.4.0 servers forbid it);
-    a hand-edited false is honoured and kept on save."""
+def test_redact_messages_is_saved_only_while_off(tmp_path) -> None:
+    """plan/016, plan/021: a saved default config has no redact_messages key (older servers
+    forbid it); a false is honoured and kept on save."""
     import json
 
     from accessible_line.config import ConfigStore, Settings

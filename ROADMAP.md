@@ -31,7 +31,7 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
   (basic) and coverage in CI.
 - [x] **Redact sensitive info in LINE messages** (plan/016): likely secrets in message text
   and previews become `[REDACTED:<kind>]`; human-only `redact_messages`, on by default. The
-  settings-app toggle follows in the next release.
+  settings-app toggle added (plan/021).
 - [x] **z-order after hand-back** (plan/018): LINE's windows that jumped go back below the
   window that was above them (`SetWindowPos`, no activation).
 

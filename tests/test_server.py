@@ -10,7 +10,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from accessible_line import server
 from accessible_line.audit import AuditLog
-from accessible_line.config import ConfigStore
+from accessible_line.config import ChatRule, ConfigStore
 from accessible_line.results import ChatPermissions
 from accessible_line.schedule import ScheduleStore
 from tests.fakes import SECRET_CHAT, FakeLine
@@ -150,6 +150,37 @@ def test_agent_cannot_edit_review_list(env):
     with pytest.raises(ToolError) as e:
         server.update_settings({"agent_changes_to_review": []})
     assert str(e.value).startswith("invalid_setting")
+
+
+def test_set_chat_permission_name_cap(env):
+    from accessible_line.config import MAX_CHAT_NAME
+
+    server.set_chat_permission("x" * MAX_CHAT_NAME)  # at the cap: accepted
+    with pytest.raises(ToolError) as e:
+        server.set_chat_permission("x" * (MAX_CHAT_NAME + 1))
+    assert "invalid_setting" in str(e.value)
+
+
+def test_long_named_chat_can_still_be_narrowed_or_removed(env):
+    from accessible_line.config import MAX_CHAT_NAME
+
+    _fake, app = env
+    long = "x" * (MAX_CHAT_NAME + 20)
+    s, digest, _ = app.store.load()
+    app.store.save(
+        s.model_copy(update={"chats": [*s.chats, ChatRule(name=long, send=True)]}), digest
+    )
+    server.set_chat_permission(long, read=True, send=False)
+    assert server.get_app().store.load()[0].rule(long).send is False
+    server.set_chat_permission(long, remove=True)
+    assert server.get_app().store.load()[0].rule(long) is None
+
+
+def test_update_settings_refuses_redact_messages(env):
+    with pytest.raises(ToolError) as e:
+        server.update_settings({"redact_messages": False})
+    assert "invalid_setting" in str(e.value)
+    assert server.get_app().store.load()[0].redact_messages is True
 
 
 def test_set_chat_permission_add_and_remove(env):

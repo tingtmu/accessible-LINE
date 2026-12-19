@@ -14,6 +14,7 @@ import tkinter as tk
 from collections.abc import Callable
 from tkinter import ttk
 
+from ..config import MAX_CHAT_NAME
 from ..errors import LineError
 from . import theme
 from .dialogs import ask_choice
@@ -42,6 +43,11 @@ def selectable(chats: list[dict], query: str, existing: set[str]) -> list[str]:
     return [c["name"] for c in visible(chats, query) if c["name"] not in existing]
 
 
+def addable(chats: list[dict]) -> list[dict]:
+    """Chats whose name is short enough to add (plan/021)."""
+    return [c for c in chats if len(c["name"]) <= MAX_CHAT_NAME]
+
+
 def read_line_chats() -> list[dict]:
     """[{name, group, members, popped_out}] from LINE, or LineError. Blocking (call off the Tk thread)."""
     from ..line_ui import LineUi, live_windows
@@ -49,7 +55,8 @@ def read_line_chats() -> list[dict]:
 
     worker = UiaWorker()
     try:
-        return worker.call(lambda: LineUi(live_windows).pickable_chats(), timeout=READ_TIMEOUT)
+        chats = worker.call(lambda: LineUi(live_windows).pickable_chats(), timeout=READ_TIMEOUT)
+        return addable(chats)
     finally:
         worker.close()
 

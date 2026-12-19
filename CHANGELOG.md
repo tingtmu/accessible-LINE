@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Settings app: a "Hide likely secrets in messages from the AI agent" checkbox in the General
+  card (`redact_messages`, human-only). Turning it off asks for confirmation; Restore defaults
+  turns it back on. Turning redaction off writes `redact_messages: false`, and servers older
+  than 2.5.0 then report `config_invalid`: update them. While it is on, the key is not written.
+
+### Changed
+- Chat names longer than 100 characters are refused when added (`set_chat_permission`, the
+  settings app's Add) and skipped by "Pick from LINE". Names already in a config still load.
+
+### Docs
+- README: the audit log rotates at 5 MB and keeps three older files.
+
 ## [2.5.0] - 2026-12-19
 
 ### Added

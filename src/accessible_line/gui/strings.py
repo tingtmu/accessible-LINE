@@ -36,6 +36,11 @@ EN: dict[str, str] = {
     "auto_popout": "Auto pop out chats (LINE comes to the front once per chat)",
     "hand_back_focus": "After a pop out, give the screen back to the window you were using",
     "start_tray": "Start this tray icon with the MCP server",
+    "redact_messages": "Hide likely secrets in messages from the AI agent (recommended)",
+    "redact_off_confirm": "Turn off hiding of likely secrets?\n\nThe AI agent will then see "
+    "message text and previews exactly as LINE shows them, including passwords, card numbers "
+    "and keys that people post in your chats.",
+    "redact_off_yes": "Turn off",
     "message_prefix": "Message prefix",
     "max_length": "Max message length",
     "min_interval": "Min seconds between sends",
@@ -119,8 +124,8 @@ EN: dict[str, str] = {
     "reset": "Restore defaults",
     "reset_confirm": "Put every setting back to its default?\n\nYour chat list stays as it is, "
     "and so do “Allow sending messages” and auto pop out (a reset never turns them on). "
-    "Dry run, the message prefix, the limits, the tray icon, the text size and the "
-    "Advanced switches go back to their defaults: check them afterwards.",
+    "Dry run, hiding likely secrets (back on), the message prefix, the limits, the tray icon, "
+    "the text size and the Advanced switches go back to their defaults: check them afterwards.",
     "reset_yes": "Restore defaults",
     "reset_done": "Settings restored to defaults. Your chat list was kept.",
     "reloaded": "config.json was changed elsewhere (maybe by an agent) and was reloaded.",
@@ -129,6 +134,7 @@ EN: dict[str, str] = {
     "invalid": "Some values are not valid: {keys}",
     "config_invalid": "config.json is not valid. Fix or delete it; this window reloads it.",
     "duplicate": "That chat is already in the list.",
+    "name_too_long": "That chat name is too long (at most {n} characters).",
     "error": "Something went wrong. Details are in tray.log.",
     "new_mark": "NEW  ",
     "text_size": "Text size",
@@ -210,6 +216,10 @@ ZH: dict[str, str] = {
     "auto_popout": "自動以個別視窗開啟聊天（每個聊天會讓 LINE 跳到前景一次）",
     "hand_back_focus": "開啟聊天視窗後，把畫面還給你原本在用的視窗",
     "start_tray": "MCP server 啟動時一併啟動此 tray 圖示",
+    "redact_messages": "對 AI agent 隱藏訊息中疑似機密的內容（建議開啟）",
+    "redact_off_confirm": "要關閉「隱藏疑似機密」嗎？\n\n關閉後，AI agent 會看到 LINE 顯示的原始訊息與預覽，"
+    "包括別人在聊天中貼出的密碼、信用卡號和金鑰。",
+    "redact_off_yes": "關閉",
     "message_prefix": "訊息前綴",
     "max_length": "訊息長度上限",
     "min_interval": "兩次傳送最少間隔（秒）",
@@ -291,7 +301,7 @@ ZH: dict[str, str] = {
     "reset": "恢復預設值",
     "reset_confirm": "要把所有設定恢復成預設值嗎？\n\n聊天清單會保留不變。"
     "「允許傳送訊息」和自動以個別視窗開啟聊天維持目前的狀態（恢復預設值不會把它們打開）。"
-    "「預設只檢查、不實際傳送」、訊息前綴、各項上限、tray 圖示、文字大小和進階選項會恢復預設值：之後請檢查一下。",
+    "「預設只檢查、不實際傳送」、隱藏疑似機密（會重新打開）、訊息前綴、各項上限、tray 圖示、文字大小和進階選項會恢復預設值：之後請檢查一下。",
     "reset_yes": "恢復預設值",
     "reset_done": "設定已恢復成預設值，聊天清單已保留。",
     "reloaded": "config.json 在別處被修改（可能是 agent），已重新載入。",
@@ -299,6 +309,7 @@ ZH: dict[str, str] = {
     "invalid": "有些值不正確：{keys}",
     "config_invalid": "config.json 格式錯誤，請修正或刪除；此視窗會自動重新載入。",
     "duplicate": "這個聊天已在清單中。",
+    "name_too_long": "聊天名稱太長（最多 {n} 個字元）。",
     "error": "發生錯誤，詳細資訊在 tray.log。",
     "new_mark": "新  ",
     "text_size": "文字大小",

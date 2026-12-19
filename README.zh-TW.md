@@ -189,7 +189,7 @@ LINE 更新之後），它會**安全地失敗（fail closed）**：什麼都不
 
 所有設定請見 [config.example.json](config.example.json)。可用 `ACCESSIBLE_LINE_CONFIG`
 覆寫路徑。稽核紀錄在 `%LOCALAPPDATA%\accessible-line\audit.jsonl`（覆寫：
-`ACCESSIBLE_LINE_AUDIT`）。它絕不包含訊息文字。
+`ACCESSIBLE_LINE_AUDIT`）。它絕不包含訊息文字。超過 5 MB 就會輪替，並保留最近三個舊檔。
 
 ## 連接 agent
 以下範例用 `uvx` 執行 PyPI 版本。若要改為執行 clone，請把 `"uvx", ["accessible-line-mcp"]`
@@ -246,10 +246,10 @@ tool_timeout_sec = 120
 `482913 is your code`），或在聊天列表預覽中被截斷的機密，仍可能漏出；偶爾也會有看起來像卡號
 的一般長數字被換掉。
 
-遮蔽預設開啟，只有你能關閉：在 `config.json` 加上 `"redact_messages": false`（agent 無法
-更改它，*恢復預設值* 會把它重新打開）。2.5.0 以前的 server 和設定 app 只要看到這個 key 就會
-拒絕讀取 `config.json`，所以更新後請先重新啟動你的 agent 和設定 app 再加上它，也不要寫成
-`true`（那是預設值）。
+遮蔽預設開啟，只有你能關閉：在設定 app 取消勾選「對 AI agent 隱藏訊息中疑似機密的內容」
+（會要求你確認），或在 `config.json` 設定 `"redact_messages": false`。agent 無法更改它，
+*恢復預設值* 會把它重新打開。開啟時 `config.json` 不會有這個 key。2.5.0 以前的 server 和設定
+app 看到這個 key 就會拒絕讀取 `config.json`，所以關閉遮蔽前請先更新並重新啟動所有用戶端。
 
 ## 安全性說明
 - 訊息是別人寫的。工具會把它們標為 `untrusted_text`，工具說明也告訴 agent 絕不要照訊息裡的

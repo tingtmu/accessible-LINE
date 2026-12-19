@@ -20,6 +20,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from .errors import LineError
 
 ENV_CONFIG = "ACCESSIBLE_LINE_CONFIG"
+# Longest chat name accepted when the user or an agent ADDS a chat (LINE caps group names at
+# 50). Not enforced by `ChatRule`: a longer name already in a config must still load (plan/021).
+MAX_CHAT_NAME = 100
 
 
 class RateLimit(BaseModel):
@@ -65,7 +68,7 @@ class Settings(BaseModel):
     # Human-only (not in UPDATABLE_KEYS): text size of the settings app.
     font_size: Literal["small", "medium", "large", "xlarge"] = "medium"
     # Human-only (not in UPDATABLE_KEYS): redact likely secrets in message text and previews
-    # before they reach the agent (plan/016). Read-only key this release (READ_ONLY_KEYS).
+    # before they reach the agent (plan/016). Saved only while off (READ_ONLY_KEYS, plan/021).
     redact_messages: bool = True
     chats: list[ChatRule] = Field(default_factory=list)
     # Filled by the server when an agent widens permissions; a human deletes
@@ -98,9 +101,9 @@ UPDATABLE_KEYS: tuple[str, ...] = (
 )
 
 
-# Keys this release reads but does not write while they are at their default: the last
-# release's Settings (extra="forbid") would reject them (AGENTS.md "Mixed versions", plan/014).
-# Next release: add the key to tests/fixtures/settings_keys_released.json and drop it here.
+# Keys written only while they differ from their default: the file stays readable by servers
+# whose Settings (extra="forbid") predate the key (AGENTS.md "Mixed versions", plan/014).
+# Servers older than the key's release report `config_invalid` once it is written.
 READ_ONLY_KEYS: tuple[str, ...] = ("redact_messages",)
 
 

@@ -19,7 +19,7 @@ from mcp.types import ToolAnnotations
 
 from . import __version__, compat, policy, schedule, sending, watch, winapi, winmutex
 from .audit import now_iso
-from .config import UPDATABLE_KEYS, ChatRule, Settings, apply_updates, diff
+from .config import MAX_CHAT_NAME, UPDATABLE_KEYS, ChatRule, Settings, apply_updates, diff
 from .errors import LineError
 from .gui.launch import spawn_tray
 from .line_ui import LineUi
@@ -738,6 +738,8 @@ def set_chat_permission(
         if not name:
             raise LineError("invalid_setting", "chat_name must not be empty")
         old = next((c for c in s.chats if c.name == name), None)
+        if old is None and not remove and len(name) > MAX_CHAT_NAME:  # adding only (plan/021)
+            raise LineError("invalid_setting", f"chat_name is longer than {MAX_CHAT_NAME}")
         chats = [c for c in s.chats if c.name != name]
         if not remove:
             chats.append(ChatRule(name=name, read=read, send=send, group=bool(old and old.group)))

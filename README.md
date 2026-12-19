@@ -223,7 +223,8 @@ under the exact name LINE shows (e.g. `Keep Memo` or `Keep筆記`):
 
 See [config.example.json](config.example.json) for all settings. Override the path with
 `ACCESSIBLE_LINE_CONFIG`. The audit log is `%LOCALAPPDATA%\accessible-line\audit.jsonl`
-(override: `ACCESSIBLE_LINE_AUDIT`). It never contains message text.
+(override: `ACCESSIBLE_LINE_AUDIT`). It never contains message text. At 5 MB it rotates and
+the three older files are kept.
 
 ## Connect your agent
 The examples run the PyPI release with `uvx`. To run a clone instead, replace
@@ -282,11 +283,12 @@ keyword. It is best effort: a secret written in an unusual way (a code before it
 `482913 is your code`) or cut off in a chat-list preview can get through, and now and then
 an ordinary long number that looks like a card number is replaced.
 
-Redaction is on by default and only you can turn it off: add `"redact_messages": false` to
-`config.json` (the agent cannot change it, and *Restore defaults* turns it back on). Servers
-and settings apps older than 2.5.0 refuse a `config.json` that contains this key at all, so
-after updating restart your agents and the settings app before you add it, and never add it
-as `true` (that is the default).
+Redaction is on by default and only you can turn it off: untick "Hide likely secrets in
+messages from the AI agent" in the settings app (it asks you to confirm), or set
+`"redact_messages": false` in `config.json`. The agent cannot change it, and *Restore defaults*
+turns it back on. While it is on, `config.json` does not contain the key. Servers and settings
+apps older than 2.5.0 refuse a `config.json` that has it, so update and restart every client
+before you turn redaction off.
 
 ## Security notes
 - Messages are written by other people. Tools label them `untrusted_text`, and tool
