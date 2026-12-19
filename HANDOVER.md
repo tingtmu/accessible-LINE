@@ -5,27 +5,23 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-19)
-- **2.5.1 is released** (PyPI, tag, GitHub Release, MCP registry).
-- **2.6.0 is implemented, not committed or released** (plan/022): one state root
-  `%USERPROFILE%\.accessible-line\` for all agents (`paths.py`), one-time migration from
-  2.5.x paths incl. deleting the Claude desktop app's virtualized copies (`migrate.py`,
-  research/msix-appdata.md), `get_status.config_warning`, `media` on messages, README
-  restructure + `docs/AGENT-SETUP.md`, CHANGELOG `[2.6.0] - unreleased`.
-  - Checks green: 636 tests, ruff, pyright, privacy check, smoke (Keep Memo). The live
-    migration ran on the dev PC from a virtualized shell (real config won).
-  - Running 2.5.1 servers recreate a default config in the old paths until their agents
-    restart (no warning: default content is ignored).
+- **2.6.0 is released**: PyPI, tag `v2.6.0`, GitHub Release, MCP registry (plan/022).
+  - One state root `%USERPROFILE%\.accessible-line\` for all agents (`paths.py`), one-time
+    migration from 2.5.x paths incl. deleting the Claude desktop app's virtualized copies
+    (`migrate.py`, research/msix-appdata.md), `get_status.config_warning`, `media` on
+    messages (en + zh-TW), README restructure + `docs/AGENT-SETUP.md`.
+  - The dev PC is migrated (real config won). Old 2.5.1 servers recreate a default config in
+    the old paths until their agents restart (no warning: default content is ignored).
 - `redact_messages` is still written only when it is off (`READ_ONLY_KEYS`).
 - `mcp-publisher` 1.8.38 is in `.tmp/mcp-publisher/`; the user runs `login github` right
   before `publish`. Ask the user before any tag, release or registry publish.
 
 ## Next
-1. Commit plan/022 (user's go-ahead), then restart every agent's server and check
-   `get_status` from Claude Desktop and Codex shows the same config and allowlist.
-2. Release 2.6.0 (version bump, RELEASING.md) when the user asks.
-3. Not done live: a positive Watch E2E (needs a message from someone else); someone
-   else's sticker shape (media `other`?) and the zh-TW video placeholder are unverified.
-4. Stickers send probe or park; optional AppUserModelID (research/windows-shortcut.md).
+1. Check `get_status` from Claude Desktop and Codex (after a restart) shows the same
+   config and allowlist; `uvx` users get 2.6.0 via the tray's update.
+2. Unverified: someone else's sticker shape (media `other`?) and the zh-TW video
+   placeholder (need a message from someone else); a positive Watch E2E.
+3. Stickers send probe or park; optional AppUserModelID (research/windows-shortcut.md).
 
 ## Known limits / not verified
 - Watch v1 pauses while the chat is open or popped out (`chat_open`): the agent asks the
