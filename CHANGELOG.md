@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Clicking the tray's toast (e.g. "scheduled, waiting for approval") now does what a left
+  click on the tray icon does: it opens Scheduled messages while some wait for approval
+  (plan/024). A click on the same notification later in the notification center still does
+  nothing.
+
 ### Changed
 - `scripts/privacy_check.py` (plan/023, development tooling) now fails locally when
   `.tmp/private-terms.txt` is missing or empty (GitHub Actions only prints a notice), and scans

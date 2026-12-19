@@ -38,6 +38,7 @@ POLL_MS = 2000
 NEW_TRAY_WAIT_S = 120  # then a toast; the old tray still quits once the new one runs
 COINIT_APARTMENTTHREADED = 0x2
 LSFW_LOCK, LSFW_UNLOCK = 1, 2
+NIN_BALLOONUSERCLICK = 0x405  # WM_USER + 5: legacy (pre-version-4) callback lParam
 log = logging.getLogger("accessible_line.tray")
 
 
@@ -62,6 +63,19 @@ def log_exception(exc_type: type[BaseException], tb: object) -> None:
     """Type and stack frames only: an exception message may quote config or UI text."""
     frames = "".join(traceback.format_tb(tb))  # type: ignore[arg-type]
     log.error("%s\n%s", exc_type.__name__, frames)
+
+
+class TrayIcon(pystray.Icon):
+    """pystray's win32 icon, plus: a click on its toast does what a left click on the icon
+    does (plan/024). pystray registers the icon without NOTIFYICON_VERSION_4, so the
+    callback's lParam is the event, and its own handler drops NIN_BALLOONUSERCLICK. Runs on
+    pystray's thread; the default menu item only queues a command for Tk."""
+
+    def _on_notify(self, wparam: int, lparam: int) -> object:
+        if lparam == NIN_BALLOONUSERCLICK:
+            self()
+            return 0
+        return super()._on_notify(wparam, lparam)
 
 
 class TrayApp:
@@ -91,7 +105,7 @@ class TrayApp:
         self.pending = 0
         self.badge = 0
         self.welcome = False  # first-run toast, sent once the icon is visible
-        self.icon = pystray.Icon(
+        self.icon = TrayIcon(
             "accessible-line",
             icon.image(64),
             t("app_title"),
