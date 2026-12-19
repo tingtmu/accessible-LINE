@@ -3,7 +3,7 @@
   "name": "io.github.tingtmu/accessible-line-mcp",
   "title": "accessible-LINE",
   "description": "Read and send LINE Desktop messages on Windows via UI Automation, limited to an allowlist.",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "websiteUrl": "https://github.com/tingtmu/accessible-LINE",
   "repository": {
     "url": "https://github.com/tingtmu/accessible-LINE",
@@ -14,7 +14,7 @@
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "accessible-line-mcp",
-      "version": "2.4.0",
+      "version": "2.5.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

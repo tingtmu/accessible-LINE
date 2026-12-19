@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-19
+
 ### Added
 - **Watch** (plan/019): `watch_chat`, `list_watches(wait_seconds)` and `cancel_watch` wait for
   the next incoming message in an allowlisted chat. The tray's Watcher reads the chat list's
