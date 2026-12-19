@@ -27,7 +27,8 @@ the sdist and wheel, then publishes to PyPI with trusted publishing (no API toke
 4. In `CHANGELOG.md`, rename `Unreleased` to `[X.Y.Z] - YYYY-MM-DD` and start a new empty
    `Unreleased` section.
 5. Run locally: `uv sync --locked`, `uv run ruff check .`, `uv run ruff format --check .`,
-   `uv run pytest`, `uv run python scripts/privacy_check.py`.
+   `uv run pytest`, `uv run python scripts/privacy_check.py` (needs your local
+   `.tmp/private-terms.txt`; CI cannot check the private terms, so this local run is the real gate).
 6. With LINE in the background, run the live smoke: `uv run python scripts/smoke.py --send`.
 7. `uv build --no-sources`, then check the wheel twice: (a) install it into a clean venv and
    start its `accessible-line-mcp` entry point; (b) run

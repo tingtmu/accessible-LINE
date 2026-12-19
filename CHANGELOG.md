@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- `scripts/privacy_check.py` (plan/023, development tooling) now fails locally when
+  `.tmp/private-terms.txt` is missing or empty (GitHub Actions only prints a notice), and scans
+  current files for emails, `C:\Users\<name>` paths, Taiwan mobile numbers and token formats.
+  Output shows `path:line kind`, never the matched text.
+
 ## [2.6.0] - 2026-12-19
 
 ### Changed

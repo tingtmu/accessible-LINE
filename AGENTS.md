@@ -13,7 +13,9 @@ do not over engineering. focus on long term maintainability and scalability and 
 - `uv run accessible-line-inspect` - redacted dump of LINE's UIA tree (`--show-names` writes to `.tmp/` only)
 - `uv run python scripts/smoke.py` - live E2E over MCP stdio against Keep Memo; asserts background operation
 - `uv run python scripts/codex_e2e.py [--send]` - the same tools through headless Codex (`codex exec`)
-- `uv run python scripts/privacy_check.py` - run before every commit
+- `uv run python scripts/privacy_check.py` - run before every commit; needs `.tmp/private-terms.txt`
+  (real chat names, one per line; fails without it locally) and scans for emails, `C:\Users\<name>`,
+  phones and tokens (`privacy-check: allow` on a line skips the pattern rules)
 
 ## Architecture (src/accessible_line/)
 `server.py` (MCP tools, thin) → `sending.py` (`App`, the one send path) → `config.py` (pydantic
