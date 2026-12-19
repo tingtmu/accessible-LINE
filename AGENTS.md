@@ -12,6 +12,7 @@ do not over engineering. focus on long term maintainability and scalability and 
 - `uv run ruff check . && uv run ruff format --check .` - lint/format
 - `uv run accessible-line-inspect` - redacted dump of LINE's UIA tree (`--show-names` writes to `.tmp/` only)
 - `uv run python scripts/smoke.py` - live E2E over MCP stdio against Keep Memo; asserts background operation
+- `uv run python scripts/codex_e2e.py [--send]` - the same tools through headless Codex (`codex exec`)
 - `uv run python scripts/privacy_check.py` - run before every commit
 
 ## Architecture (src/accessible_line/)

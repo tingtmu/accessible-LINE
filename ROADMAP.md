@@ -23,7 +23,10 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
   the command to run for other installs.
 - [x] **Structured MCP output** (plan/013): typed result models, so every tool publishes an
   `outputSchema` and returns `structuredContent`.
-- **Docs**: `README.zh-TW.md`; verify Codex and at least one more agent.
+- [x] **Docs**: `README.zh-TW.md`; Codex verified headless (`codex exec`, plan/017,
+  `scripts/codex_e2e.py`).
+- [x] **MCP registry**: `server.json` and the `mcp-name` line are ready (plan/017); publish
+  after the 2.5.0 release (`docs/RELEASING.md` step 12).
 - **Maintenance**: audit-log rotation; pyright and coverage in CI.
 - **Redact sensitive info in LINE messages**: mask passwords and similar user data in message output, using basic pattern detection (e.g. gitleaks-style rules).
 - Hand-back restores the foreground but not the z-order (LINE stays above other windows;
@@ -34,7 +37,7 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
 - **Monitor and notify new messages**: watch chats and report new messages (UIA events or polling with change detection, token-friendly); shape to be decided.
 - Wheel scrolling in the main window (only popped-out windows scroll today); confirm the
   zh-TW read-receipt shape (`已讀`).
-- Test and document more agents (Gemini CLI, Cursor, VS Code); MCP registry listing.
+- Test and document more agents (Gemini CLI, Cursor, VS Code).
 - macOS support (Accessibility API), if there is demand.
 - **Track replies**: follow a message and report when someone replies to it.
 - **Settings GUI design and UX**: improve layout, wording and flow of the settings tray app.

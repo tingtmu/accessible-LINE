@@ -1,0 +1,247 @@
+# accessible-LINE
+
+[English](README.md) | 繁體中文
+
+本文譯自英文版 [README.md](README.md)；兩者內容不一致時，以英文版為準。
+
+一個本機 **MCP server**，讓 AI agent（Claude Code、Codex、Gemini CLI、Cursor、VS Code……）
+在 Windows 上讀取並傳送 **LINE 電腦版**的訊息。它透過 **Windows UI Automation**（螢幕報讀
+軟體使用的同一套無障礙 API）運作（LINE PC 26.6 以上）。
+
+- **只在背景運作**：絕不移動你的滑鼠、絕不按你鍵盤上的鍵、絕不搶走焦點、絕不碰你的剪貼簿。
+  傳送訊息時，只會把視窗訊息（window message）送到 LINE 自己的視窗（詳見下文）。
+- **允許清單（allowlist）**：agent 只看得到你列在 `config.json` 裡的聊天室。其他聊天室的
+  名稱和訊息絕不會離開這個 server。
+- **設定一目了然**：所有設定都在一個人看得懂的 `config.json` 裡，你可以在一個小小的
+  **設定 app（系統匣圖示）** 中檢視與修改（也在那裡核准 agent 的變更）；`get_status` 會列出
+  全部設定；每一次變更（不論是你或 agent 做的）都會記入稽核紀錄。
+
+> ⚠️ **免責聲明。** 這是非官方工具，與 LINE 無關。LINE 的使用條款（第 15 條）禁止
+> 「使用 BOT、作弊工具或其他技術手段」操作服務；自動化可能讓你的帳號面臨風險。請少量使用、
+> 只用在你自己的帳號上，並自負風險。
+
+## 狀態
+讀取（M1）與傳送（M2）。請見 [ROADMAP.md](ROADMAP.md)。
+
+| 工具 | 功能 |
+|---|---|
+| `get_status` | 設定（含允許清單和等待你審查的 agent 變更）、config／稽核紀錄路徑、LINE 狀態、什麼擋住了傳送 |
+| `list_allowed_chats` | 聊天列表中看得到的允許清單聊天室（未讀數、預覽）。**不會**把任何訊息標為已讀 |
+| `read_messages(chat_name, limit)` | 允許清單中某個聊天室的最新訊息（最多 300 則；彈出的聊天室會捲動以讀取較舊的訊息） |
+| `send_message(chat_name, text, dry_run)` | 傳送一行訊息到允許傳送的聊天室 |
+| `schedule_message(chat_name, text, send_at, window_minutes)` | 排程稍後傳送的訊息；由系統匣 app 送出（預設需要你核准） |
+| `list_scheduled_messages` / `cancel_scheduled_message(id)` | 查看或取消排程訊息 |
+| `update_settings(changes)` | 變更設定（回傳差異；放寬權限的變更會標記起來等你審查） |
+| `set_chat_permission(chat_name, read, send, remove)` | 編輯允許清單 |
+
+每個工具都回傳結構化輸出：client 會拿到每個工具的 `outputSchema` 和 `structuredContent`
+結果，只讀文字的 client 也會拿到同一份 JSON 文字。未知或不適用的欄位會省略。
+
+**把你要用的聊天室彈出來。** `read_messages` 和 `send_message` 只能用在已彈出成獨立視窗的
+聊天室（把它從 LINE 拖出來，或把 LINE 的聊天室顯示選項設為「個別視窗」），或已經開在 LINE
+主視窗中的聊天室。在背景把 LINE 切換到另一個聊天室是做不到的：那會把 LINE 帶到前景。所以
+切換功能預設關閉。如果你把 `read_opens_chat` 和 `switch_main_chat` 都設為 `true`，
+`read_messages` 會在主視窗開啟該聊天室，這會把 LINE 帶到前景、**把其中的訊息標為已讀**
+（對方會看到「已讀」），並讓那個聊天室保持開啟。傳送絕不切換聊天室。
+
+**或讓它幫你彈出聊天室（`auto_popout`，預設關閉）。** 開啟後，沒有開著的聊天室會用你自己
+動手的方式彈出（在聊天列表中選取它，再按聊天室標題列的 *以個別視窗開啟* / *Open in
+separate window* 按鈕）。這會**讓 LINE 每個聊天室跳到前景一次**，並把其中的訊息標為已讀；
+同一個呼叫接著讀取或傳送。搭配 `hand_back_focus`（預設開啟；只能在設定 app 中變更），彈出
+後會立刻把畫面還給你原本在用的視窗，前提是你當下沒有在用鍵盤或滑鼠。Windows 只在有輸入
+之後才允許這麼做，所以 server 會做一次零像素的滑鼠「移動」（游標不會動，也不會點擊任何
+東西）。它需要 LINE 主視窗開著（不能最小化或縮到系統匣），而且該聊天室要出現在聊天列表中。
+請在設定 app 中開啟。
+
+**較舊的訊息。** 在彈出的聊天室中，如果 `read_messages` 的 `limit` 比 LINE 已載入的訊息多，
+它會在背景把聊天室往上捲（像打字一樣送視窗訊息給 LINE：你的滑鼠和鍵盤都不受影響）、讀取，
+再捲回最底部。如果你自己把聊天室往上捲了，或正在使用 LINE，它就不會動那個聊天室。
+
+## 設定 app（系統匣圖示）
+MCP server 第一次執行時會啟動一個小小的系統匣圖示（`accessible-line-settings`）。點它就能
+查看並變更每一項設定和聊天室允許清單，並**核准 agent 的變更**（*全部核准* / *Approve
+all*）。變更會自動儲存。要加入聊天室，請用 *從 LINE 挑選… / Pick from LINE…*：它會列出
+LINE 目前顯示的聊天室（聊天列表和已彈出的視窗；只有名稱，絕不含訊息），附搜尋框，並標出
+群組。當 agent 放寬自己的權限時，Windows 通知會告訴你有幾項變更等待審查（絕不顯示聊天室
+名稱）。你也可以自己啟動它：`uv run accessible-line-settings`（或 `uvx --from
+accessible-line-mcp accessible-line-settings`）。如果不想要它，可以在 app 中關閉 `start_tray`。
+
+**開始功能表和桌面捷徑。** MCP server 第一次啟動系統匣時，會在開始功能表和桌面加上
+`accessible-LINE` 捷徑，讓你在結束系統匣後還能再打開設定（在開始功能表搜尋
+「accessible-LINE」）。如果還沒有允許任何聊天室，設定視窗也會開啟一次（不搶焦點），並附一則
+簡短通知。不想要的捷徑直接刪掉即可：不會再被建立。系統匣在選單和視窗標題下方顯示版本。
+使用 `uvx` 時，捷徑指向 uv 的快取：`uv cache clean` 之後它會失效，直到下一次 agent 工作階段
+修復它；`uv tool install accessible-line-mcp` 會給你一個穩定的捷徑。設定了
+`ACCESSIBLE_LINE_CONFIG` 時不會建立捷徑（捷徑無法帶著這個變數）。要移除所有東西，請刪除
+這兩個捷徑和 `%LOCALAPPDATA%\accessible-line`。
+
+- app 會儲存到它顯示給你的那份檔案上。如果視窗開著時 agent 變更了 `config.json`，視窗會
+  重新載入，並把新的審查項目標為新的；*全部核准* 會先列出完整清單請你確認。
+- **更新：** 系統匣每天啟動時會向 PyPI 查詢一次最新版本（一個 HTTPS 請求；不會送出任何關於
+  你或你的聊天室的資料）。可在設定視窗中關閉 *每天檢查一次更新*。有新版本時，系統匣選單和
+  設定視窗會提供 *更新到 X.Y.Z…*。使用 `uvx` 時，點一下就會讓 uv 在新資料夾建置新版本（不動
+  正在使用的版本），並以新版本重新啟動系統匣；你的 agent 會繼續用舊版本，直到你重新啟動它們。
+  其他安裝方式（`uv tool install`、clone、pip）會顯示要在關閉 agent 並結束系統匣後執行的指令：
+  在 Windows 上，趁它們執行時就地升級可能會弄壞安裝。固定版本的 client 指令，例如
+  `uvx accessible-line-mcp@2.2.0`，會停留在那個版本（而且每次 agent 啟動都會帶回那個版本的
+  系統匣）：拿掉版本號才能跟著更新。一鍵更新需要 uv 的獨立安裝版
+  （`%USERPROFILE%\.local\bin\uv.exe`）；否則系統匣會告訴你該怎麼做。
+- **手動升級：** 結束系統匣（按右鍵 > *結束* / *Quit*）、更新，然後重新啟動你的 agent。
+  1.0.x 的 server 讀不了 1.1 的 `config.json`（有新的鍵），會回報 `config_invalid`。
+
+## 傳送
+你傳送的訊息是**真的**：聊天室裡每個人都看得到。傳送預設關閉。要允許傳送，請在
+`config.json` 中設定 `"send_enabled": true`，並在該聊天室上設定 `"send": true`。
+
+- **運作方式：** server 以視窗訊息（`PostMessage`）送到 LINE 自己的視窗：先在 LINE 的訊息框
+  上點一下，再送出字元和 Return。你的滑鼠、鍵盤和剪貼簿都不會被碰到，前景視窗也不會（只有
+  `auto_popout` 會把 LINE 帶到前面，`hand_back_focus` 再把它還回去）。每一步之前它都會讀回
+  訊息框的內容，只有在訊息框剛好是這則訊息時才按 Return。
+- **需求：** LINE 的傳送鍵必須是 **Enter**（LINE 設定 > 聊天）。如果 LINE 是作用中的視窗，
+  傳送會等到你 1.5 秒沒碰鍵盤或滑鼠（而且沒有按住 Shift/Ctrl/Alt/Win 鍵或滑鼠按鍵），你一動
+  就停止；接著它會刪掉自己打的字並回傳 `line_in_use`，所以不會和你打的字混在一起。聊天室的
+  訊息框必須是空的：草稿絕不會被動到（`input_not_empty`）。聊天室必須已經開在 LINE 主視窗中
+  或已彈出：傳送絕不切換聊天室。只能一行：任何換行（即使在結尾）都會被拒絕
+  （`multiline_text`），而且什麼都不會打，因為送出的 Return 就會傳送。
+- **限制：** `max_length`、`rate_limit`（從稽核紀錄計算：每一次進行到打字的傳送都算，包括
+  失敗的；在打字前就被拒絕的不算），以及 `message_prefix`（加在每則訊息前面，例如
+  `"[bot] "`）。`dry_run_default: true` 會讓每次傳送都是試跑，除非 agent 傳入
+  `dry_run: false`。
+- **審查關卡：** 只要 `agent_changes_to_review` 不是空的，每次傳送都會被拒絕
+  （`pending_review`）。所以替自己加上傳送權限的 agent，在你於設定 app 中核准這些項目（或在
+  `config.json` 中刪掉它們）之前都不能傳送。這只防得了不能直接編輯 `config.json` 的 agent；
+  有檔案存取權的 coding agent 可以直接改，有螢幕控制（computer-use / UI Automation）工具的
+  agent 也可以按下 *全部核准*。
+- **結果：** `sent`（在聊天室中看到了）或 `unconfirmed`（LINE 收下了，但還沒看到）。遇到
+  `send_unknown`、`send_failed` 或 `input_changed` 時，請先檢查 LINE 再重試。如果你在傳送
+  進行的同一瞬間在同一個聊天室打字，兩者仍可能混在一起。
+- 稽核紀錄會記下每次嘗試（聊天室、長度、結果），絕不記錄文字。
+
+## 排程訊息
+請你的 agent 稍後再傳某則訊息（「明天 9:00 把這個傳到 Keep Memo」）。agent 會呼叫
+`schedule_message`；由**系統匣 app** 在那個時間送出，所以它必須在執行中（它沒在執行時什麼都
+不會送出；MCP client 可以來來去去）。
+
+- **先經你核准（預設）：** 開啟 *AI agent 排程的訊息需要我核准* 時，新的排程訊息會在系統匣
+  app 的 *排程訊息* 視窗中等你核准；Windows 通知會告訴你有幾則在等（絕不顯示名稱或文字）。
+  視窗會完全照實顯示將要打出的文字。只有你能關閉這個選項。
+- **在傳送時檢查：** 傳送權限、`send_enabled`、審查關卡、速率限制和前綴，都以送出當下的
+  設定為準，而不是排程當時的設定。
+- **盡力而為：** 如果傳送被擋住（你正在用 LINE、聊天室沒開、速率限制……），會重試（1、2、4、
+  8 分鐘，之後每 15 分鐘一次），直到預定時間後 `window_minutes`（預設 30，最多 240）分鐘；
+  超過就標為 *錯過*。可能已經送出一半的傳送絕不重試（*可能已送出：請檢查 LINE*）。
+- 沒有時區偏移的時間以電腦的本地時間為準；最多 30 天後，最多 20 則等待中。你或 agent 都可以
+  取消等待中的訊息。
+- 文字只會保存在 `%LOCALAPPDATA%\accessible-line\scheduled.json`（不漫遊）直到該訊息結束；
+  已結束的項目一天後消失。稽核紀錄絕不保存文字。
+- **鎖定畫面：** Windows 鎖定時到期的訊息會正常送出（已實測）。
+- **睡眠：** 電腦睡眠時什麼都不會送出。如果醒來時已超過送出時限，該訊息會標為 *錯過*，不會
+  送出；如果預期會這樣，請用較長的 `window_minutes`。
+- 升級後也要重新啟動你的 agent：排程訊息功能之前的 MCP server 不會取得那個鎖，所以可能在
+  系統匣傳送時打字進 LINE。
+
+## 安裝
+需求：Windows 10/11、執行中的 LINE 電腦版 26.6 以上（它的視窗可以在其他視窗後面，但不能
+最小化）、[uv](https://docs.astral.sh/uv/)。
+
+它已在 PyPI 上，名稱是 `accessible-line-mcp`：`uvx accessible-line-mcp` 不需要 clone 就能
+執行（見[連接 agent](#連接-agent)）。若要開發它，或執行一份 checkout：
+
+```powershell
+git clone https://github.com/tingtmu/accessible-LINE
+cd accessible-LINE
+uv sync
+```
+
+### 支援的 LINE 版本
+已用 LINE 電腦版 **26.6**（基準 build 26.6.0.4004）測試。`get_status` 會顯示
+`line.version`（從 `LINE.exe` 的檔案版本讀取）和 `line.support`：`supported`、`untested`
+（其他版本，附警告）或 `unknown`。版本絕不會擋住任何工具。真正保護你的是版面檢查：LINE 的
+視窗是靠 class name 和結構找到的，工具只會對預期部件全部找到的視窗動作。如果找不到（例如
+LINE 更新之後），它會**安全地失敗（fail closed）**：什麼都不讀、什麼都不打，錯誤通常是
+`ui_not_recognized` 或 `chat_list_unavailable`（聊天面板改變也可能顯示為 `switch_disabled`
+或 `not_visible`）。主視窗本身無法辨識時，`get_status` 會顯示
+`main_window: "unrecognized"`。請執行 `uv run accessible-line-inspect`，並在 issue 中回報
+已遮蔽的輸出。
+
+第一次啟動會建立 `%APPDATA%\accessible-line\config.json`，其中沒有允許任何聊天室。請用 LINE
+顯示的確切名稱加入聊天室（例如 `Keep Memo` 或 `Keep筆記`）：
+
+```json
+{ "chats": [ { "name": "Keep Memo", "read": true, "send": false } ] }
+```
+
+所有設定請見 [config.example.json](config.example.json)。可用 `ACCESSIBLE_LINE_CONFIG`
+覆寫路徑。稽核紀錄在 `%LOCALAPPDATA%\accessible-line\audit.jsonl`（覆寫：
+`ACCESSIBLE_LINE_AUDIT`）。它絕不包含訊息文字。
+
+## 連接 agent
+以下範例用 `uvx` 執行 PyPI 版本。若要改為執行 clone，請把 `"uvx", ["accessible-line-mcp"]`
+換成 `"uv", ["run", "--project", "C:\\path\\to\\accessible-LINE", "accessible-line-mcp"]`。
+
+**Claude Code**
+```powershell
+claude mcp add line --scope user -- uvx accessible-line-mcp
+```
+（在這個 repo 裡，附帶的 `.mcp.json` 已經註冊了這份 checkout。）
+
+**Codex CLI**（`~/.codex/config.toml`；在這個 repo 裡，信任（trust）這個專案後，
+`.codex/config.toml` 就會註冊這份 checkout）
+```toml
+[mcp_servers.line]
+command = "uvx"
+args = ["accessible-line-mcp"]
+startup_timeout_sec = 30
+tool_timeout_sec = 120
+```
+已於 2026-12-19 用 codex-cli 0.179.0 的無頭模式（`codex exec`）測試。
+- Codex 只會把一組固定的環境變數（PATH、APPDATA、LOCALAPPDATA……）傳給 MCP server。要使用
+  `ACCESSIBLE_LINE_CONFIG` 或 `ACCESSIBLE_LINE_AUDIT`，請加上
+  `env_vars = ["ACCESSIBLE_LINE_CONFIG", "ACCESSIBLE_LINE_AUDIT"]`。
+- Codex 呼叫標為 destructive 的工具前會先問你：`send_message`、`schedule_message`、
+  `update_settings` 和 `set_chat_permission`（讀取不必詢問）。在 `codex exec` 中沒有人能
+  回答，所以這些呼叫會失敗（「interactive approval is unavailable in exec mode」）。若要讓無頭
+  執行能傳送，請只核准這一個工具：
+  ```toml
+  [mcp_servers.line.tools.send_message]
+  approval_mode = "approve"
+  ```
+- `tool_timeout_sec`（預設 60）是給需要捲動的較慢 `read_messages`，或第一次使用
+  `auto_popout` 的情況。
+
+**Gemini CLI**（`~/.gemini/settings.json`）、**Cursor**（`~/.cursor/mcp.json`）
+```json
+{ "mcpServers": { "line": { "command": "uvx", "args": ["accessible-line-mcp"] } } }
+```
+
+**VS Code**（`.vscode/mcp.json`）
+```json
+{ "servers": { "line": { "type": "stdio", "command": "uvx", "args": ["accessible-line-mcp"] } } }
+```
+
+## 安全性說明
+- 訊息是別人寫的。工具會把它們標為 `untrusted_text`，工具說明也告訴 agent 絕不要照訊息裡的
+  指示做事。
+- 設定類工具被標為 destructive，所以 client 執行前會先問你。任何放寬權限的變更都會加進
+  `config.json` 的 `agent_changes_to_review`，直到你在設定 app 中核准。
+- 系統匣 app 是用 server 自己的直譯器旁邊的 Python，以隔離模式（`-I`）啟動的，所以 agent
+  工作資料夾裡的模組無法被載入。它的紀錄檔（`%LOCALAPPDATA%\accessible-line\tray.log`）只含
+  錯誤類型和堆疊框架。
+- 錯誤使用固定代碼，絕不回顯 UI 文字。
+- **已知限制（名稱前綴）：** LINE 把每一列聊天列表顯示成一個字串（`名稱, 預覽, 日期`）。如果你
+  允許了 `A`，而另一個聊天室叫 `A, B…`，那麼在畫面上只看得到那個聊天室的列時，
+  `list_allowed_chats` 可能顯示它的預覽，`read_messages` 也可能在精確的標題檢查拒絕之前先
+  開啟它（`switch_failed`）。請避免允許「另一個聊天室名稱的前綴再接一個逗號」這種名稱。
+- **群組聊天室**需要主動開啟：在 `config.json` 該聊天室的項目上設定 `"group": true`（agent
+  不能設定它；`set_chat_permission` 會保留它）。LINE 的群組標題是 `<名稱>, <N 人>`，所以群組
+  項目只會符合一個**已彈出**、視窗標題正好是聊天室名稱、且標題列帶有該成員數的聊天視窗
+  （名叫 `Family, 4 people` 的聯絡人，視窗標題是完整名稱，會被拒絕）。LINE 主視窗中的群組會被
+  拒絕（`group_not_popped_out`）。沒有 `group` 的項目維持精確比對。聊天室是以名稱識別的：另一個
+  被改成同名的群組也會符合。
+- 不支援提及（mention）：在群組中，訊息開頭或空格後面的 `@`（或 `＠`）會被拒絕
+  （`mention_text`），因為它會開啟 LINE 的提及建議，可能改變 Return 送出的內容。其他的 `@`，
+  例如 `me@example.com` 中的或接在中日韓文字後面的，會照常送出。
+
+## 開發
+請見 [AGENTS.md](AGENTS.md)。`uv run accessible-line-inspect` 會印出 LINE UI 樹的形狀遮蔽
+版本（字母→`a`、中日韓字→`字`、數字→`9`），可以安心放進錯誤回報。

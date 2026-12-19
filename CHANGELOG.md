@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `README.zh-TW.md`, a Traditional Chinese README (a unit test keeps its code blocks and
+  sections in step with the English one).
+- MCP registry metadata (plan/017): `server.json` (`io.github.tingtmu/accessible-line-mcp`, PyPI,
+  stdio) and its `mcp-name` line in the README; publishing steps in `docs/RELEASING.md`.
+- `scripts/codex_e2e.py`: live check of the tools through headless Codex (`codex exec`).
+
+### Changed
+- `.codex/config.toml` forwards `ACCESSIBLE_LINE_CONFIG` / `ACCESSIBLE_LINE_AUDIT` (Codex passes
+  only a fixed set of environment variables to MCP servers) and allows 120 s per tool call.
+- README: the client examples run the PyPI release with `uvx`; Codex notes (tested with
+  codex-cli 0.179.0, approval of `send_message` in `codex exec`, `env_vars`, timeouts).
+
 ## [2.4.0] - 2026-12-18
 
 ### Added

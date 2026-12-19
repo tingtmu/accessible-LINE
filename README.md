@@ -1,5 +1,9 @@
 # accessible-LINE
 
+English | [繁體中文](https://github.com/tingtmu/accessible-LINE/blob/main/README.zh-TW.md)
+
+<!-- mcp-name: io.github.tingtmu/accessible-line-mcp -->
+
 A local **MCP server** that lets AI agents (Claude Code, Codex, Gemini CLI, Cursor, VS Code, …)
 read and send **LINE Desktop** messages on Windows, through **Windows UI Automation**, the same
 accessibility API screen readers use (LINE PC 26.6+).
@@ -162,14 +166,14 @@ calls `schedule_message`; the **tray app** sends it at that time, so it must be 
 Requirements: Windows 10/11, LINE Desktop 26.6+ running (its window may be behind others, but
 not minimized), [uv](https://docs.astral.sh/uv/).
 
+It is on PyPI as `accessible-line-mcp`: `uvx accessible-line-mcp` runs it without a clone (see
+[Connect your agent](#connect-your-agent)). To work on it, or to run a checkout:
+
 ```powershell
 git clone https://github.com/tingtmu/accessible-LINE
 cd accessible-LINE
 uv sync
 ```
-
-It is not on PyPI yet; once released, `uvx accessible-line-mcp` will run it without a clone
-(see [docs/RELEASING.md](docs/RELEASING.md) and [CHANGELOG.md](CHANGELOG.md)).
 
 ### Supported LINE versions
 Tested with LINE Desktop **26.6** (baseline build 26.6.0.4004). `get_status` shows
@@ -195,32 +199,48 @@ See [config.example.json](config.example.json) for all settings. Override the pa
 (override: `ACCESSIBLE_LINE_AUDIT`). It never contains message text.
 
 ## Connect your agent
-Replace `C:\path\to\accessible-LINE` with your clone path.
+The examples run the PyPI release with `uvx`. To run a clone instead, replace
+`"uvx", ["accessible-line-mcp"]` with `"uv", ["run", "--project", "C:\\path\\to\\accessible-LINE",
+"accessible-line-mcp"]`.
 
 **Claude Code**
 ```powershell
-claude mcp add line --scope user -- uv run --project C:\path\to\accessible-LINE accessible-line-mcp
+claude mcp add line --scope user -- uvx accessible-line-mcp
 ```
-(Inside this repo, the bundled `.mcp.json` already registers it.)
+(Inside this repo, the bundled `.mcp.json` already registers the checkout.)
 
-**Codex CLI** (`~/.codex/config.toml`; this repo's `.codex/config.toml` works once you trust the project)
+**Codex CLI** (`~/.codex/config.toml`; inside this repo, `.codex/config.toml` registers the
+checkout once you trust the project)
 ```toml
 [mcp_servers.line]
-command = "uv"
-args = ["run", "--project", "C:\\path\\to\\accessible-LINE", "accessible-line-mcp"]
+command = "uvx"
+args = ["accessible-line-mcp"]
 startup_timeout_sec = 30
+tool_timeout_sec = 120
 ```
+Tested with codex-cli 0.179.0 in headless mode (`codex exec`) on 2026-12-19.
+- Codex passes only a fixed set of environment variables (PATH, APPDATA, LOCALAPPDATA, …) to MCP
+  servers. To use `ACCESSIBLE_LINE_CONFIG` or `ACCESSIBLE_LINE_AUDIT`, add
+  `env_vars = ["ACCESSIBLE_LINE_CONFIG", "ACCESSIBLE_LINE_AUDIT"]`.
+- Codex asks you before it calls a tool marked destructive: `send_message`,
+  `schedule_message`, `update_settings` and `set_chat_permission` (reading runs without
+  asking). In `codex exec` nobody can answer, so those calls fail ("interactive approval is
+  unavailable in exec mode"). To let a headless run send, approve just that tool:
+  ```toml
+  [mcp_servers.line.tools.send_message]
+  approval_mode = "approve"
+  ```
+- `tool_timeout_sec` (default 60) covers a slow `read_messages` that scrolls, or a first use
+  with `auto_popout`.
 
 **Gemini CLI** (`~/.gemini/settings.json`), **Cursor** (`~/.cursor/mcp.json`)
 ```json
-{ "mcpServers": { "line": { "command": "uv",
-  "args": ["run", "--project", "C:\\path\\to\\accessible-LINE", "accessible-line-mcp"] } } }
+{ "mcpServers": { "line": { "command": "uvx", "args": ["accessible-line-mcp"] } } }
 ```
 
 **VS Code** (`.vscode/mcp.json`)
 ```json
-{ "servers": { "line": { "type": "stdio", "command": "uv",
-  "args": ["run", "--project", "C:\\path\\to\\accessible-LINE", "accessible-line-mcp"] } } }
+{ "servers": { "line": { "type": "stdio", "command": "uvx", "args": ["accessible-line-mcp"] } } }
 ```
 
 ## Security notes

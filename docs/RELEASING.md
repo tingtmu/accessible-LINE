@@ -13,11 +13,16 @@ the sdist and wheel, then publishes to PyPI with trusted publishing (no API toke
    required reviewer (a publish then waits for your approval) and limit its deployment
    branches and tags to `v*`.
 4. Optionally protect the tag pattern `v*` (Settings > Rules) so only maintainers can create it.
+5. For the MCP registry (`research/mcp-registry.md`): download `mcp-publisher` (asset
+   `mcp-publisher_windows_amd64.tar.gz` from github.com/modelcontextprotocol/registry releases).
+   The server name `io.github.tingtmu/accessible-line-mcp` is proved by the GitHub login and by
+   the `<!-- mcp-name: ... -->` line in README.md (the PyPI description): keep that line.
 
 ## Checklist for every release
 1. All ROADMAP items planned for this version are done; `main` is green in CI.
-2. Pick the version (SemVer). Edit **both** `pyproject.toml` (`version`) and
-   `src/accessible_line/__init__.py` (`__version__`); a unit test fails if they differ.
+2. Pick the version (SemVer). Edit `pyproject.toml` (`version`),
+   `src/accessible_line/__init__.py` (`__version__`) and `server.json` (`version` and
+   `packages[0].version`); unit tests fail if they differ. Run `mcp-publisher validate`.
 3. `uv lock`, then commit `uv.lock` (the lock file records the project version).
 4. In `CHANGELOG.md`, rename `Unreleased` to `[X.Y.Z] - YYYY-MM-DD` and start a new empty
    `Unreleased` section.
@@ -32,6 +37,12 @@ the sdist and wheel, then publishes to PyPI with trusted publishing (no API toke
 9. Approve the `pypi` environment when the workflow waits. Watch it finish.
 10. Create the GitHub Release from the tag (copy the CHANGELOG section as notes).
 11. Verify: `uvx accessible-line-mcp` in a fresh shell, and the PyPI page renders the README.
+12. Publish to the MCP registry, only once PyPI serves this version (the registry reads the
+    `mcp-name` line from its description): `mcp-publisher login github` (device flow; again
+    when the token has expired), then `mcp-publisher publish` in the repo root. Check
+    `https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.tingtmu/accessible-line-mcp`.
+    A registry version is immutable: to fix only its metadata, publish `X.Y.Z-1` (a
+    prerelease, so it does not become "latest" over `X.Y.Z`).
 
 ## If something goes wrong
 - A PyPI file cannot be replaced or re-uploaded under the same version. Fix forward: bump the
