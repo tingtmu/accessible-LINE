@@ -25,16 +25,19 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
   `outputSchema` and returns `structuredContent`.
 - **Docs**: `README.zh-TW.md`; verify Codex and at least one more agent.
 - **Maintenance**: audit-log rotation; pyright and coverage in CI.
+- **Redact sensitive info in LINE messages**: mask passwords and similar user data in message output, using basic pattern detection (e.g. gitleaks-style rules).
 - Hand-back restores the foreground but not the z-order (LINE stays above other windows;
   cosmetic, sketch in `research/foreground.md`).
 
 ## Later
 - Find chats not visible in the chat list (via the search box, without taking focus).
-- New-message notifications (UIA events or polling with change detection, token-friendly).
+- **Monitor and notify new messages**: watch chats and report new messages (UIA events or polling with change detection, token-friendly); shape to be decided.
 - Wheel scrolling in the main window (only popped-out windows scroll today); confirm the
   zh-TW read-receipt shape (`已讀`).
 - Test and document more agents (Gemini CLI, Cursor, VS Code); MCP registry listing.
 - macOS support (Accessibility API), if there is demand.
+- **Track replies**: follow a message and report when someone replies to it.
+- **Settings GUI design and UX**: improve layout, wording and flow of the settings tray app.
 
 ## Not planned
 - **Send files**: LINE's file button opens a Windows file dialog (takes the foreground),
