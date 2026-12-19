@@ -5,6 +5,16 @@ the foreground, behind the input guard), scroll for older messages, settings tra
 auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `plan/` (not repeated here).
 
 ## Open
+- **Clicking the "scheduled, waiting for approval" toast does nothing.** The tray shows it
+  with `icon.notify()` (`gui/tray.py` `_poll_schedule`), which registers no click handler,
+  and pystray's `_on_notify` (`_win32.py`) only handles clicks on the icon itself
+  (`WM_LBUTTONUP`/`WM_RBUTTONUP`). The balloon click (`NIN_BALLOONUSERCLICK`, 0x405) is
+  dropped, so the user must find the tray icon (often in Windows 11's hidden overflow) and
+  left-click it to reach Scheduled messages. Proposed fix: handle `NIN_BALLOONUSERCLICK`
+  in the tray (subclass or small patch of pystray's `_on_notify`) and
+  `commands.put("scheduled")`, only for the scheduled toast. Approval stays in the
+  Scheduled window; the toast still carries a count only. Add a unit test for the
+  handler; verify live once. Skip WinRT toasts (new dependency, over-engineering).
 - **Send stickers** (spike done, research/stickers.md): the panel is a separate
   `StickerWindow` that takes the foreground, and owned-pack tabs are unnamed. Gate not met.
   One probe left (select a pack: do sticker cells carry names?); park it if not.
