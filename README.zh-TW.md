@@ -220,6 +220,21 @@ tool_timeout_sec = 120
 { "servers": { "line": { "type": "stdio", "command": "uvx", "args": ["accessible-line-mcp"] } } }
 ```
 
+## 遮蔽敏感資訊（Redaction）
+訊息內容與聊天列表預覽在交給 agent 之前，看起來像機密的部分會被換成 `[REDACTED:<kind>]`：
+私鑰、常見的 API key 與 token（AWS、GitHub、Slack、Google、`sk-…` key、JWT）、信用卡號
+（發卡機構前綴加 Luhn 檢查）、台灣身分證字號（檢查碼），以及 `password`、`密碼`、`PIN`、
+`OTP`、`CVV`、`驗證碼`、`認證碼`、`安全碼` 等關鍵字後面的值（`驗證碼：482913`、
+`驗證碼為 482913`、`my password is hunter2`）。時間、日期、電話號碼和金額不會被遮蔽，除非
+它們緊接在這類關鍵字後面。這是盡力而為：寫法特殊的機密（例如驗證碼寫在關鍵字前面，
+`482913 is your code`），或在聊天列表預覽中被截斷的機密，仍可能漏出；偶爾也會有看起來像卡號
+的一般長數字被換掉。
+
+遮蔽預設開啟，只有你能關閉：在 `config.json` 加上 `"redact_messages": false`（agent 無法
+更改它，*還原預設值* 會把它重新打開）。2.5.0 以前的 server 和設定 app 只要看到這個 key 就會
+拒絕讀取 `config.json`，所以更新後請先重新啟動你的 agent 和設定 app 再加上它，也不要寫成
+`true`（那是預設值）。
+
 ## 安全性說明
 - 訊息是別人寫的。工具會把它們標為 `untrusted_text`，工具說明也告訴 agent 絕不要照訊息裡的
   指示做事。

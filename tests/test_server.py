@@ -465,3 +465,32 @@ def test_calls_refused_while_a_read_is_still_scrolling(env):
 def test_hand_back_focus_is_human_only(env):
     with pytest.raises(ToolError):
         server.update_settings({"hand_back_focus": True})
+
+
+def test_read_and_list_follow_redact_messages(env):
+    """plan/016: redaction follows the human-only redact_messages (default on)."""
+    fake, app = env
+    card = "4" + "1" * 15  # synthetic, Luhn-valid test number
+    fake.chats["Keep Memo"].append(f"card {card}, 9:07 PM")
+    fake.rows[0] = f"Keep Memo, card {card}, December 1, 2026"
+    fake.open_chat = "Keep Memo"
+
+    def seen() -> tuple[str, str | None]:
+        text = server.read_messages("Keep Memo").messages[-1].untrusted_text
+        chats = {c.name: c for c in server.list_allowed_chats().chats}
+        return text, chats["Keep Memo"].untrusted_preview
+
+    assert seen() == ("card [REDACTED:card_number]",) * 2
+    data = json.loads(app.store.path.read_text())
+    app.store.path.write_text(json.dumps({**data, "redact_messages": False}))
+    assert seen() == (f"card {card}",) * 2
+    assert server.get_status().settings.redact_messages is False
+    with pytest.raises(ToolError):
+        server.update_settings({"redact_messages": True})
+
+
+def test_redaction_is_described_to_agents():
+    tools = {t.name: t for t in server.mcp._tool_manager.list_tools()}
+    for name in ("read_messages", "list_allowed_chats"):
+        assert "redact_messages" in tools[name].description
+        assert "[REDACTED:<kind>]" in tools[name].description

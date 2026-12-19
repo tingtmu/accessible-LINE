@@ -98,12 +98,44 @@ def test_config_stays_readable_by_the_last_release() -> None:
     import json
     from pathlib import Path
 
-    from accessible_line.config import ChatRule, Settings
+    from accessible_line.config import ChatRule, Settings, dump
 
     released = json.loads(
         (Path(__file__).parent / "fixtures" / "settings_keys_released.json").read_text()
     )
-    written = Settings(chats=[ChatRule(name="x")]).model_dump()
+    written = dump(Settings(chats=[ChatRule(name="x")]))
     assert set(written) <= set(released["keys"])
     assert set(written["rate_limit"]) <= set(released["nested"]["rate_limit"])
     assert set(written["chats"][0]) <= set(released["nested"]["chats"])
+
+
+def test_redact_messages_is_read_only_this_release(tmp_path) -> None:
+    """plan/016: a saved default config has no redact_messages key (2.4.0 servers forbid it);
+    a hand-edited false is honoured and kept on save."""
+    import json
+
+    from accessible_line.config import ConfigStore, Settings
+
+    store = ConfigStore(tmp_path / "config.json")
+    settings, digest, _ = store.load()  # writes the defaults
+    assert settings.redact_messages is True
+    assert "redact_messages" not in json.loads(store.path.read_text(encoding="utf-8"))
+    store.save(settings.model_copy(update={"send_enabled": True}), digest)
+    assert "redact_messages" not in json.loads(store.path.read_text(encoding="utf-8"))
+
+    data = json.loads(store.path.read_text(encoding="utf-8"))
+    store.path.write_text(json.dumps({**data, "redact_messages": False}), encoding="utf-8")
+    settings, digest, _ = store.load()
+    assert settings.redact_messages is False
+    store.save(settings.model_copy(update={"send_enabled": False}), digest)
+    assert json.loads(store.path.read_text(encoding="utf-8"))["redact_messages"] is False
+    assert Settings.model_validate(json.loads(store.path.read_text())).redact_messages is False
+
+
+def test_redact_messages_is_human_only_and_turning_it_off_widens() -> None:
+    with pytest.raises(LineError) as e:
+        apply_updates(Settings(), {"redact_messages": False})
+    assert e.value.code == "invalid_setting"
+    off = Settings(redact_messages=False)
+    assert policy.widening_changes(diff(Settings(), off)) == ["redact_messages disabled"]
+    assert policy.widening_changes(diff(off, Settings())) == []

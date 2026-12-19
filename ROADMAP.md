@@ -28,7 +28,9 @@ auto pop-out with hand-back. Windows only. History: `CHANGELOG.md`, `plan/`.
 - [x] **MCP registry**: `server.json` and the `mcp-name` line are ready (plan/017); publish
   after the 2.5.0 release (`docs/RELEASING.md` step 12).
 - **Maintenance**: audit-log rotation; pyright and coverage in CI.
-- **Redact sensitive info in LINE messages**: mask passwords and similar user data in message output, using basic pattern detection (e.g. gitleaks-style rules).
+- [x] **Redact sensitive info in LINE messages** (plan/016): likely secrets in message text
+  and previews become `[REDACTED:<kind>]`; human-only `redact_messages`, on by default. The
+  settings-app toggle follows in the next release.
 - Hand-back restores the foreground but not the z-order (LINE stays above other windows;
   cosmetic, sketch in `research/foreground.md`).
 

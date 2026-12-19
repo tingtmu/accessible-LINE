@@ -290,3 +290,31 @@ def test_popout_with_changed_chat_panel_is_not_used_while_main_is_hidden():
     _expect_code(lambda: ui.read("Keep Memo", 5, False), "line_hidden")
     _expect_code(lambda: ui.send("Keep Memo", "hi", False, threading.Event()), "line_hidden")
     assert fake.poster.log == [] and fake.sent == []
+
+
+CARD = "4" + "1" * 15  # synthetic, Luhn-valid test number
+
+
+def _with_card(fake: FakeLine) -> FakeLine:
+    fake.chats["Keep Memo"].append(f"card {CARD}, 9:07 PM")
+    fake.rows[0] = f"Keep Memo, card {CARD}, December 1, 2026"
+    fake.open_chat = "Keep Memo"
+    return fake
+
+
+def test_messages_and_previews_are_redacted_by_default():
+    fake = _with_card(FakeLine())
+    out = fake.ui().read("Keep Memo", 10, allow_switch=False)
+    assert out.messages[-1].untrusted_text == "card [REDACTED:card_number]"
+    assert out.messages[-1].time == "9:07 PM"
+    preview = fake.ui().list_chats(["Keep Memo"])[0].untrusted_preview
+    assert preview == "card [REDACTED:card_number]"
+    assert CARD not in repr(out) and CARD not in preview
+
+
+def test_redaction_off_returns_raw_text():
+    fake = _with_card(FakeLine())
+    out = fake.ui().read("Keep Memo", 10, allow_switch=False, redact_text=False)
+    assert out.messages[-1].untrusted_text == f"card {CARD}"
+    chat = fake.ui().list_chats(["Keep Memo"], redact_text=False)[0]
+    assert chat.untrusted_preview == f"card {CARD}"

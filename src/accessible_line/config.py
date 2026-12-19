@@ -62,6 +62,9 @@ class Settings(BaseModel):
     start_tray: bool = True
     # Human-only (not in UPDATABLE_KEYS): text size of the settings app.
     font_size: Literal["small", "medium", "large", "xlarge"] = "medium"
+    # Human-only (not in UPDATABLE_KEYS): redact likely secrets in message text and previews
+    # before they reach the agent (plan/016). Read-only key this release (READ_ONLY_KEYS).
+    redact_messages: bool = True
     chats: list[ChatRule] = Field(default_factory=list)
     # Filled by the server when an agent widens permissions; a human deletes
     # entries to acknowledge them. Agents cannot edit this list.
@@ -91,6 +94,21 @@ UPDATABLE_KEYS: tuple[str, ...] = (
     "switch_main_chat",
     "auto_popout",
 )
+
+
+# Keys this release reads but does not write while they are at their default: the last
+# release's Settings (extra="forbid") would reject them (AGENTS.md "Mixed versions", plan/014).
+# Next release: add the key to tests/fixtures/settings_keys_released.json and drop it here.
+READ_ONLY_KEYS: tuple[str, ...] = ("redact_messages",)
+
+
+def dump(settings: Settings) -> dict:
+    """What `config.json` holds for `settings` (see READ_ONLY_KEYS)."""
+    data = settings.model_dump()
+    for key in READ_ONLY_KEYS:
+        if data[key] == Settings.model_fields[key].default:
+            del data[key]
+    return data
 
 
 def default_config_path() -> Path:
@@ -131,7 +149,7 @@ class ConfigStore:
         self._write(settings)
 
     def _write(self, settings: Settings) -> None:
-        data = (json.dumps(settings.model_dump(), ensure_ascii=False, indent=2) + "\n").encode()
+        data = (json.dumps(dump(settings), ensure_ascii=False, indent=2) + "\n").encode()
         # Before replace: readers never see our own write as external.
         atomic_write(self.path, data, before_replace=lambda: self._seen(data))
         self._seen(data)

@@ -116,6 +116,9 @@ def widening_changes(changes: dict[str, dict]) -> list[str]:
                 out.append(f"{key} enabled")
         elif key == "message_prefix":
             out.append("message_prefix changed")
+        elif key == "redact_messages":
+            if before and not after:
+                out.append("redact_messages disabled")
         elif key == "dry_run_default":
             if before and not after:
                 out.append("dry_run_default disabled")

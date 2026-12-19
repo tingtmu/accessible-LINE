@@ -7,6 +7,11 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Redaction** (plan/016): likely secrets in message text and chat-list previews (private
+  keys, API keys and tokens, card numbers, Taiwan national IDs, the value after keywords such
+  as `password`/`密碼`/`PIN`/`OTP`/`驗證碼`) are replaced by `[REDACTED:<kind>]` before they
+  reach the agent. Human-only setting `redact_messages`, on by default; this release only
+  reads it (a saved default config omits it, so 2.4.0 servers keep working).
 - `README.zh-TW.md`, a Traditional Chinese README (a unit test keeps its code blocks and
   sections in step with the English one).
 - MCP registry metadata (plan/017): `server.json` (`io.github.tingtmu/accessible-line-mcp`, PyPI,

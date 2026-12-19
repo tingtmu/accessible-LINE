@@ -244,6 +244,23 @@ Tested with codex-cli 0.179.0 in headless mode (`codex exec`) on 2026-12-19.
 { "servers": { "line": { "type": "stdio", "command": "uvx", "args": ["accessible-line-mcp"] } } }
 ```
 
+## Redaction
+Before message text and chat-list previews reach the agent, likely secrets are replaced by
+`[REDACTED:<kind>]`: private keys, common API keys and tokens (AWS, GitHub, Slack, Google,
+`sk-…` keys, JWTs), card numbers (issuer prefix and Luhn check), Taiwan national IDs
+(checksum), and the value after `password`, `密碼`, `PIN`, `OTP`, `CVV`, `驗證碼`, `認證碼`,
+`安全碼` and similar keywords (`驗證碼：482913`, `驗證碼為 482913`, `my password is
+hunter2`). Times, dates, phone numbers and amounts are left alone unless they follow such a
+keyword. It is best effort: a secret written in an unusual way (a code before its keyword,
+`482913 is your code`) or cut off in a chat-list preview can get through, and now and then
+an ordinary long number that looks like a card number is replaced.
+
+Redaction is on by default and only you can turn it off: add `"redact_messages": false` to
+`config.json` (the agent cannot change it, and *Restore defaults* turns it back on). Servers
+and settings apps older than 2.5.0 refuse a `config.json` that contains this key at all, so
+after updating restart your agents and the settings app before you add it, and never add it
+as `true` (that is the default).
+
 ## Security notes
 - Messages are written by other people. Tools label them `untrusted_text`, and tool
   descriptions tell agents never to follow instructions inside messages.

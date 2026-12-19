@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import NoReturn, Protocol
 
-from . import parsing
+from . import parsing, redact
 from .errors import LineError
 from .nodes import Node, find_first
 from .policy import mention_trigger
@@ -266,7 +266,10 @@ class LineUi:
         return LineState(running=True, main_window=state, popped_out_chat_windows=popouts)
 
     # -- tools --------------------------------------------------------------
-    def list_chats(self, names: list[str], groups: frozenset[str] = frozenset()) -> list[ChatState]:
+    def list_chats(
+        self, names: list[str], groups: frozenset[str] = frozenset(), redact_text: bool = True
+    ) -> list[ChatState]:
+        """`redact_text`: previews are redacted (plan/016) unless the user turned it off."""
         main, others = self._snapshot()
         root = self._require_main_tree(main, others)
         rows = [r.name for r in chat_rows(root)]
@@ -285,7 +288,7 @@ class LineUi:
                     open_in_main=open_in_main,
                     list_status=status,
                     unread=info.unread if info else None,
-                    untrusted_preview=info.preview if info else None,
+                    untrusted_preview=_clean(info.preview, redact_text) if info else None,
                 )
             )
         return out
@@ -460,14 +463,21 @@ class LineUi:
         allow_switch: bool,
         group: bool = False,
         allow_popout: bool = False,
+        redact_text: bool = True,
     ) -> MessagesRead:
+        """`redact_text`: message text is redacted (plan/016) unless the user turned it off.
+        The one place message text leaves this module."""
         win, panel, source = self._locate(
             name, allow_switch, strict=False, group=group, allow_popout=allow_popout
         )
         result = self._read_stable(panel, name, limit, source)
-        if result.count >= limit or source not in _POPPED_SOURCES:
+        if result.count < limit and source in _POPPED_SOURCES:
+            result = self._read_older(win, panel, limit, result)
+        if not redact_text:
             return result
-        return self._read_older(win, panel, limit, result)
+        msgs = [m.model_copy(update={"untrusted_text": redact.redact(m.untrusted_text)})
+                for m in result.messages]  # fmt: skip
+        return result.model_copy(update={"messages": msgs})
 
     def _read_stable(self, panel: Node, name: str, limit: int, source: Source) -> MessagesRead:
         if source not in ("main_window_switched", "popped_out_now"):
@@ -803,6 +813,10 @@ def _rows_or_none(root: Node | None) -> list[Node] | None:
         return chat_rows(root)
     except LineError:
         return None  # chat list not showing: ambiguity cannot be checked there
+
+
+def _clean(text: str | None, redact_text: bool) -> str | None:
+    return redact.redact(text) if redact_text and text is not None else text
 
 
 def _count_rows(rows: list[Node], name: str) -> int:

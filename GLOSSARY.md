@@ -102,6 +102,12 @@ _Avoid_: approval queue, confirmation
 **Human-only setting**:
 A **Setting** only the **User** can change, never the **Agent** (e.g. **Hand-back**).
 
+**Redaction**:
+Replacing likely secrets (passwords, one-time codes, API keys, card numbers, national IDs) in
+**Untrusted text** with `[REDACTED:<kind>]` before it reaches the **Agent**; best effort, a
+**Human-only setting** (`redact_messages`, on by default).
+_Avoid_: masking, censoring, scrubbing
+
 **Audit log**:
 The local record of every read, send and **Settings** change, with no message text.
 _Avoid_: history, log (alone)
