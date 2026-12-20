@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-12-20
+
+### Fixed
+- Group chats: `list_allowed_chats` now reports their unread count, and a Watch on a group
+  fires when a new message arrives. LINE shows a group row's unread badge after its member
+  count, which was read as part of the last-message preview, so the count was missing.
+
 ## [2.7.0] - 2026-12-20
 
 ### Added
