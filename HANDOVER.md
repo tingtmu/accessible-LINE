@@ -5,36 +5,28 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-20)
-- **2.6.0 is released** (PyPI, tag `v2.6.0`, GitHub Release, MCP registry; plan/022). One
-  state root `%USERPROFILE%\.accessible-line\` (`paths.py`, `migrate.py`).
-- **On `main`, unreleased (CHANGELOG Unreleased), CI green:**
-  - plan/023: `privacy_check.py` reinforced (dev tooling).
-  - plan/024: a click on a tray toast does what a left click on the icon does.
-  - plan/025: WinRT toasts (`gui/toast.py`, new dependency `windows-toasts>=1.4,<1.5`): a
-    click also works from the notification center while the tray runs. Windows shows them
-    only if the **Start menu** link carries `System.AppUserModel.ID` = `AccessibleLine.Tray`
-    and `ToastActivatorCLSID`; `shortcut.write_link` writes both, the marker key `"toast"`
-    makes existing installs rewrite once. Without such a link the tray keeps the balloon.
-    Verified live with a test tray (on screen, notification center, tray stopped).
-  - plan/026: settings window batch remove (○ tick column, Select all/Clear, "Remove (n)",
-    confirm for 2+ or Delete, Space ticks, keyboard-focus row highlight). GUI-only.
+- **2.7.0 is released** (PyPI, tag `v2.7.0`, GitHub Release, MCP registry latest). It
+  contains plan/023-026: privacy_check reinforced, tray toast click, WinRT toasts
+  (`windows-toasts`), settings window batch remove. Toast checked live before the tag:
+  the Start menu link carries `AccessibleLine.Tray`, and a toast showed as "accessible-LINE"
+  and its click arrived. Not checked: the first-run welcome toast right after the link is
+  created (accepted risk, plan/025).
+- `docs/AGENT-SETUP.md` has a short "Local models" note: opencode and Codex both ran
+  `get_status`, `list_allowed_chats` and a send dry run with Ollama and a small Gemma 4
+  model. Details kept out of the doc: Codex ignores `-c` MCP servers in an untrusted
+  project (use a throwaway `CODEX_HOME` with `--trust`), `ollama` is a reserved provider ID,
+  `codex exec` cannot ask before `send_message`, and small models report success after a
+  failed call (read the audit log).
 - `redact_messages` is still written only when it is off (`READ_ONLY_KEYS`).
 - `mcp-publisher` 1.8.38 is in `.tmp/mcp-publisher/`; the user runs `login github` right
-  before `publish`. Ask the user before any tag, release or registry publish.
+  before `publish` (the token expires). Ask the user before any tag, release or registry
+  publish.
 - `.tmp/private-terms.txt` exists on the dev PC (real group name only, user's choice).
 
-## Next: release 2.7.0
-Minor bump: new dependency, toast behaviour, batch remove (plan/026). Follow `docs/RELEASING.md`, plus:
-1. Before tagging, check plan/025 on the real tray: Quit the user's tray, let the MCP server
-   start it (`--background`, so it syncs): `accessible-LINE.lnk` in the Start menu should
-   then carry the ID (`shortcut.read_toast_identity`), and a real toast should show as
-   "accessible-LINE". Not yet checked live: the first-run welcome toast right after the link
-   is created (accepted risk, plan/025).
-2. Wheel check in a clean venv: `windows-toasts` and its 6 `winrt-*` deps install (Windows
-   wheels only; CI and the build job are fine).
-3. Bump `pyproject.toml` and `server.json` (two `version` fields), `uv lock`, CHANGELOG.
-Later: a Start from a toast click while no tray runs (ROADMAP Open item); someone else's
-sticker shape and zh-TW video placeholder; a positive Watch E2E; stickers send probe or park.
+## Next
+No release is pending. Ideas: a Start from a toast click while no tray runs (ROADMAP Open
+item); someone else's sticker shape and zh-TW video placeholder; a positive Watch E2E;
+stickers send probe or park.
 
 ## Known limits / not verified
 - Watch v1 pauses while the chat is open or popped out (`chat_open`): the agent asks the
@@ -54,7 +46,9 @@ sticker shape and zh-TW video placeholder; a positive Watch E2E; stickers send p
   - Use `.venv/Scripts/python.exe` (or `uv run --no-sync`) and `uv pip install`.
   - In the release checklist, use `uv lock --check` instead of `uv sync --locked`.
   - pyright: `.venv/Scripts/pyright --pythonpath .venv/Scripts/python.exe`.
-  - Stale servers make Claude Code report `CONNECTION_CLOSED`: end them and restart.
+  - Stale servers make Claude Code report `CONNECTION_CLOSED`: end them and restart. The
+    same lock breaks `uv run` (os error 32); opencode's background service respawns a
+    server, so end its tree too.
 - The user's tray runs the editable `.venv` code. To pick up new code, Quit it from the tray
   menu, then start `.venv\Scripts\accessible-line-settings.exe`.
 - Stop test processes only by explicit PID. The venv `pythonw` is a launcher with a child,
