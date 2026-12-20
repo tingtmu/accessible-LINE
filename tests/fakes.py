@@ -244,7 +244,7 @@ class FakeLine:
         }
         self.rows: list[str] = [
             "Keep Memo, second, line, December 1, 2026",
-            "Family, 3, 4 people, Mom, dinner at 7?, December 7, 2026",
+            "Family, 4 people, 3, Mom, dinner at 7?, December 7, 2026",  # live group order
             f"{SECRET_CHAT}, 12, secret plans, December 8, 2026",
         ]
         self.groups: dict[str, str] = {}  # chat -> member token its header shows ("4 people")

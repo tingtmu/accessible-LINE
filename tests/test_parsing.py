@@ -37,6 +37,16 @@ def test_parse_row_thousands_unread_and_no_date():
     assert info.preview is None
 
 
+def test_parse_row_group_unread_after_members_live_order():
+    """LINE 26.6 group rows: the badge comes after the member token (names invented)."""
+    info = parsing.parse_row("Family, 4 members, 2, Mom, dinner?, Dec 20, 2026", "Family")
+    assert (info.unread, info.preview) == (2, "Mom, dinner?")
+    info = parsing.parse_row("家人群, 4人, 1,234, 晚餐吃什麼, 2026年12月7日", "家人群")
+    assert (info.unread, info.preview) == (1234, "晚餐吃什麼")
+    info = parsing.parse_row("Family, 4 members, Mom, dinner?, Dec 20, 2026", "Family")
+    assert (info.unread, info.preview) == (None, "Mom, dinner?")
+
+
 def test_parse_row_zh_tw():
     info = parsing.parse_row("家人, 2, 晚餐吃什麼, 12月7日", "家人")
     assert info.unread == 2

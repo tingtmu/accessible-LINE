@@ -2,6 +2,7 @@
 
 Observed formats (LINE 26.6, English UI; see research/line-uia-tree.md):
 - chat-list row Name:  "<chat name>, [<unread>,] [<N members>,] [<preview>,] <date>"
+  (live group rows: "<chat name>, <N members>, [<unread>,] [<preview>,] <date>")
 - message item Name:   "<body>, <h:mm AM|PM>"  or a date separator "<Month d, yyyy>"; an own
                        message LINE marks as read ends "<body>, <time>, Read[ <N>]" (live,
                        2026-12-17; N = readers in a group). The marker follows LINE's own
@@ -119,7 +120,8 @@ class RowInfo:
 
 
 def parse_row(row_name: str, chat_name: str) -> RowInfo:
-    """Extract unread count and preview from an allowlisted row (best effort)."""
+    """Extract unread count and preview from an allowlisted row (best effort). Residual: a
+    row with no badge whose preview starts with a bare number ("3, hi") reads as unread 3."""
     rest = row_name[len(chat_name) :].removeprefix(", ")
     unread = None
     head, sep, tail = rest.partition(", ")
@@ -130,6 +132,12 @@ def parse_row(row_name: str, chat_name: str) -> RowInfo:
     head, sep, tail = rest.partition(", ")
     if _MEMBER_TOKEN.fullmatch(head):
         rest = tail if sep else ""
+        # LINE 26.6 group rows put the badge AFTER the member token:
+        # "<name>, <N> members, <unread>, <preview>, <date>" (live shape, 2026-12-20).
+        head, sep, tail = rest.partition(", ")
+        if unread is None and _UNREAD.match(head):
+            unread = int(head.replace(",", ""))
+            rest = tail if sep else ""
     m = _ROW_DATE_SUFFIX.match(", " + rest)
     if m:
         rest = m.group("pre").removeprefix(", ")

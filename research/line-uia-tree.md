@@ -32,7 +32,8 @@ Window AllInOneWindow
 ```
 
 ## String formats (shapes)
-- Chat row: `name, [unread], [N people], [preview], Month D, YYYY`. The unread count can
+- Chat row: `name, [unread], [preview], Month D, YYYY`; a group row (live, 2026-12-20):
+  `name, N members, [unread], [preview], Month D, YYYY` (badge after the member token). The unread count can
   contain thousands separators (`1,234`). Some rows repeat the name at the end. Names and
   previews may themselves contain ", ".
 - Message item: `body, H:MM AM|PM`. Date separators are separate items (`Month D, YYYY`).
