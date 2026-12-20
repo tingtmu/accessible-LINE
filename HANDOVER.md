@@ -5,28 +5,22 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-20)
-- **2.7.0 is released** (PyPI, tag `v2.7.0`, GitHub Release, MCP registry latest). It
-  contains plan/023-026: privacy_check reinforced, tray toast click, WinRT toasts
-  (`windows-toasts`), settings window batch remove. Toast checked live before the tag:
-  the Start menu link carries `AccessibleLine.Tray`, and a toast showed as "accessible-LINE"
-  and its click arrived. Not checked: the first-run welcome toast right after the link is
+- **2.7.0 is released** (PyPI, tag `v2.7.0`, GitHub Release, MCP registry). No release is
+  pending. Not checked live: the first-run welcome toast right after the Start menu link is
   created (accepted risk, plan/025).
-- `docs/AGENT-SETUP.md` has a short "Local models" note: opencode and Codex both ran
-  `get_status`, `list_allowed_chats` and a send dry run with Ollama and a small Gemma 4
-  model. Details kept out of the doc: Codex ignores `-c` MCP servers in an untrusted
-  project (use a throwaway `CODEX_HOME` with `--trust`), `ollama` is a reserved provider ID,
-  `codex exec` cannot ask before `send_message`, and small models report success after a
-  failed call (read the audit log).
+- Local models: opencode and Codex both ran the read tools and a send dry run with Ollama
+  and a small Gemma 4 model (`docs/AGENT-SETUP.md`). Codex only: `-c` MCP servers are
+  ignored in an untrusted project (use a throwaway `CODEX_HOME` with `--trust`), and
+  `codex exec` cannot ask before `send_message`. Small models report success after a failed
+  call: read the audit log.
 - `redact_messages` is still written only when it is off (`READ_ONLY_KEYS`).
-- `mcp-publisher` 1.8.38 is in `.tmp/mcp-publisher/`; the user runs `login github` right
-  before `publish` (the token expires). Ask the user before any tag, release or registry
-  publish.
+- `mcp-publisher` is in `.tmp/mcp-publisher/`; the user runs `login github` right before
+  `publish` (the token expires). Ask the user before any tag, release or registry publish.
 - `.tmp/private-terms.txt` exists on the dev PC (real group name only, user's choice).
 
 ## Next
-No release is pending. Ideas: a Start from a toast click while no tray runs (ROADMAP Open
-item); someone else's sticker shape and zh-TW video placeholder; a positive Watch E2E;
-stickers send probe or park.
+Ideas: a Start from a toast click while no tray runs (ROADMAP Open item); someone else's
+sticker shape and zh-TW video placeholder; a positive Watch E2E; stickers send probe or park.
 
 ## Known limits / not verified
 - Watch v1 pauses while the chat is open or popped out (`chat_open`): the agent asks the
@@ -41,14 +35,13 @@ stickers send probe or park.
 - In the zh-TW UI, Keep Memo is shown as `Keep筆記`: allowlist entries use the shown name.
 
 ## Gotchas
-- `uv sync` fails with "Access denied" while the `line` MCP server holds
+- `uv sync` and `uv run` fail ("Access denied", os error 32) while any server holds
   `.venv\Scripts\accessible-line-mcp.exe`.
-  - Use `.venv/Scripts/python.exe` (or `uv run --no-sync`) and `uv pip install`.
-  - In the release checklist, use `uv lock --check` instead of `uv sync --locked`.
+  - Use `.venv/Scripts/python.exe` (or `uv run --no-sync`) and `uv pip install`; in the
+    release checklist use `uv lock --check` instead of `uv sync --locked`.
   - pyright: `.venv/Scripts/pyright --pythonpath .venv/Scripts/python.exe`.
-  - Stale servers make Claude Code report `CONNECTION_CLOSED`: end them and restart. The
-    same lock breaks `uv run` (os error 32); opencode's background service respawns a
-    server, so end its tree too.
+  - Stale servers also make Claude Code report `CONNECTION_CLOSED`: end them and restart.
+    opencode's background service respawns a server, so end its tree too.
 - The user's tray runs the editable `.venv` code. To pick up new code, Quit it from the tray
   menu, then start `.venv\Scripts\accessible-line-settings.exe`.
 - Stop test processes only by explicit PID. The venv `pythonw` is a launcher with a child,
@@ -66,9 +59,9 @@ stickers send probe or park.
   - `uvx accessible-line-mcp --help` runs the stdio server and hangs: pipe an MCP
     `initialize` instead.
 - Live tests need LINE in the background and the user idle.
-  - `PROBE_CHAT=<name> .tmp/wait_ready.py` waits for that. Without `PROBE_CHAT` it never
-    reports ready.
-  - `scripts/smoke.py --auto-popout --hand-back [--send]` (Keep Memo).
+  - `PROBE_CHAT=<name> .tmp/wait_ready.py` waits for that (never ready without it).
+  - `scripts/smoke.py --auto-popout --hand-back [--send]` (Keep Memo). Its last step
+    expects `pending_review`: that is the check, not a failure.
   - A closing window can raise a transient COMError in UIA walks.
   - LINE's main window was once seen minimized while the user saw it open: check
     `winapi.line_top_windows()` before blaming code.
@@ -82,10 +75,7 @@ stickers send probe or park.
     SetValue).
 - Private terms come from the LINE allowlist (`get_status`, names only) and the user, not
   from memory. The check never prints matched text; on a hit, ask the user before acting.
-- Never print real chat names or messages; the audit log and `scheduled.json` hold real
-  data. Keep the test group, bot and real group names (in Claude's memory) out of repo files.
-  The real group is read-only for masked shape probes.
-- `uiautomation` only on worker threads. GUI strings are literal Unicode in `gui/strings.py`;
-  EN and zh-TW parity is tested, and toasts must stay under 256 characters.
-- Talk to the user in Traditional Chinese, with English for technical terms. Repo files are
-  in English.
+- The audit log and `scheduled.json` hold real data: never print them. The real group is
+  read-only for masked shape probes.
+- GUI strings are literal Unicode in `gui/strings.py`; EN and zh-TW parity is tested, and
+  toasts must stay under 256 characters.
