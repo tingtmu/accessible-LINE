@@ -5,9 +5,13 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-20)
-- **2.7.0 is released** (PyPI, tag `v2.7.0`, GitHub Release, MCP registry). No release is
-  pending. Not checked live: the first-run welcome toast right after the Start menu link is
-  created (accepted risk, plan/025).
+- **2.7.1 is released** (PyPI, tag `v2.7.1`, GitHub Release, MCP registry): group chat-list
+  rows put the unread badge after the member token, so group unread counts and Watches on
+  groups were broken before. No release is pending. Not checked live: the first-run welcome
+  toast right after the Start menu link is created (accepted risk, plan/025).
+- Positive Watch E2E passed on the test group (`.tmp/watch_e2e.py <chat>`: isolated config,
+  test tray, waits for `replied`). The test bot replies once to "暖"/"海豹"; the user reads
+  the chat (unread 0), then triggers from the phone. A desktop send pops the chat out (read).
 - Local models: opencode and Codex both ran the read tools and a send dry run with Ollama
   and a small Gemma 4 model (`docs/AGENT-SETUP.md`). Codex only: `-c` MCP servers are
   ignored in an untrusted project (use a throwaway `CODEX_HOME` with `--trust`), and
@@ -20,9 +24,11 @@ and keep it under 100 lines.
 
 ## Next
 Ideas: a Start from a toast click while no tray runs (ROADMAP Open item); someone else's
-sticker shape and zh-TW video placeholder; a positive Watch E2E; stickers send probe or park.
+sticker shape and zh-TW video placeholder; stickers send probe or park.
 
 ## Known limits / not verified
+- `parse_row`: a row with no badge whose preview starts with a bare number ("3, hi") reads as
+  unread 3 (1:1 and group alike); a Watch could fire falsely. Not fixable from the row text.
 - Watch v1 pauses while the chat is open or popped out (`chat_open`): the agent asks the
   user to close the window. With `auto_popout` on, an agent's first read pops the chat out,
   so a Watch on a chat the agent just read pauses until the window is closed.
