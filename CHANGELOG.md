@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-20
+
 ### Added
 - Settings window: remove several chats at once (plan/026). Tick chats by clicking their
   name or the new ○ column (or Space on the focused row), use Select all / Clear, then
@@ -26,6 +28,8 @@ All notable changes to this project are documented here. The format follows
   `.tmp/private-terms.txt` is missing or empty (GitHub Actions only prints a notice), and scans
   current files for emails, `C:\Users\<name>` paths, Taiwan mobile numbers and token formats.
   Output shows `path:line kind`, never the matched text.
+- `docs/AGENT-SETUP.md`: opencode registration and a short local-model (Ollama, llama.cpp) note;
+  opencode and Codex were checked with a small Gemma 4 model on the read tools and a send dry run.
 
 ## [2.6.0] - 2026-12-19
 
