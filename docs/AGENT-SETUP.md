@@ -49,13 +49,32 @@ unless the user approves that tool in the config (see the README, "Connect your 
 { "servers": { "line": { "type": "stdio", "command": "uvx", "args": ["accessible-line-mcp"] } } }
 ```
 
+**opencode** (`~/.config/opencode/opencode.jsonc`, or a project `opencode.json`)
+```json
+{ "mcp": { "line": { "type": "local", "command": ["uvx", "accessible-line-mcp"] } } }
+```
+opencode exposes MCP tools to the model through a code-execution wrapper
+(`tools.line.get_status()`), so a weak model may guess the server name wrong: keep the server
+name `line`.
+
 **Claude desktop app**: this repo does not document or verify a registration procedure for
 it. Tell the user plainly and ask them to add the same `mcpServers` entry through the app's
 MCP settings; do not invent a file path.
 
 Cursor and Gemini CLI are listed from their documentation and are not tested by the author
-(only Claude Code and Codex are). Gemini CLI avoids underscores in server names and needs a
-trusted folder for stdio servers.
+(Claude Code, Codex and opencode are). Gemini CLI avoids underscores in server names and
+needs a trusted folder for stdio servers.
+
+### Local models (Ollama, llama.cpp)
+The server never calls an LLM, so a local model needs no extra setup here: register the server
+in a client (above), then set that client up for your local model yourself (its own docs).
+Verified to work: opencode and Codex, each with Ollama and a small Gemma 4 model, calling
+`get_status`, `list_allowed_chats` and a `send_message` dry run (no real send was tried).
+- The model must support tool calling, and the context must be large enough for the tool list
+  (Ollama: raise `num_ctx`).
+- Small models can report success after a failed call. Check the audit log
+  (`%USERPROFILE%\.accessible-line\audit.jsonl`), not the reply.
+- Small models are easier to steer with a prompt-injected message: start read-only.
 
 ## 2. Restart the client
 MCP servers start with the client. Ask the user to restart it (or start a new session), then
@@ -121,5 +140,6 @@ own window.
 | `ui_not_recognized`, `chat_list_unavailable` | LINE is not running, is minimized, or its layout changed. Ask the user to open LINE (not minimized). If it persists, `uv run accessible-line-inspect` in a clone gives a redacted dump for a bug report. |
 | Server start times out | The first `uvx` run downloads the package; raise `startup_timeout_sec` (Codex). |
 | Tools missing after install | The client was not restarted. |
+| In a clone, `uv run accessible-line-mcp` fails with "failed to remove file ... accessible-line-mcp.exe" (os error 32) | Another copy of the server holds the venv's exe. Stop the running `accessible-line-mcp` processes, or run `.venv\Scripts\accessible-line-mcp.exe` directly. Not an issue with `uvx`. |
 
 For anything else, see [README.md](../README.md), which documents every setting and error.
