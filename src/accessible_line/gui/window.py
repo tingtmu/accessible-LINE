@@ -35,7 +35,9 @@ _ADVANCED_KEYS = ("auto_popout", "hand_back_focus", "read_opens_chat", "switch_m
 _TEXT_KEYS = ("message_prefix", "max_length", "min_interval", "per_hour")
 _CHAT_COLS = ("read", "send", "group")  # the permission columns: the user toggles these
 _WATCH_COL = "watch"  # read-only: who is being watched right now (watches.json)
-_TREE_COLS = ("name", *_CHAT_COLS, _WATCH_COL)
+_PICK_COL = "pick"  # view-only tick for batch Remove (plan/026): never saved
+_TREE_COLS = (_PICK_COL, "name", *_CHAT_COLS, _WATCH_COL)
+_UNPICKED, _PICKED = "○", "●"  # as in the "Pick from LINE" dialog
 TEXT_SAVE_DELAY_MS = 700
 REVIEW_MAX_LINES = 8
 
@@ -170,7 +172,9 @@ class SettingsWindow:
         card = RoundCard(parent, t("chats_title"))
         box = card.body
         ttk.Label(box, text=t("chats_hint"), style="Muted.Card.TLabel").pack(anchor="w")
-        self.tree = ttk.Treeview(box, columns=_TREE_COLS, show="headings", height=8)
+        self.tree = ttk.Treeview(box, columns=_TREE_COLS, show="headings", height=8,
+                                 selectmode="none")  # fmt: skip
+        self.tree.heading(_PICK_COL, text="")
         self.tree.heading("name", text=t("col_name"), anchor="w")
         self.tree.heading(_WATCH_COL, text=t("col_watch"), anchor="w")
         for col in _CHAT_COLS:
@@ -178,14 +182,27 @@ class SettingsWindow:
         self._size_columns()
         self.tree.pack(fill="both", expand=True, pady=(6, 0))
         self.tree.bind("<Button-1>", self._toggle_cell)
+        self.tree.bind("<space>", self._toggle_focused)
+        # selectmode="none" draws no row for the keyboard focus: tag it while keys move it
+        self.tree.tag_configure("kbfocus", background=theme.BLUE_SOFT)
+        self.tree.bind("<FocusIn>", self._focus_first, add="+")
+        self.tree.bind("<KeyRelease>", lambda _e: self._mark_focus(True), add="+")
+        self.tree.bind("<FocusOut>", lambda _e: self._mark_focus(False), add="+")
+        self.tree.bind("<Delete>", lambda _e: self._remove_chat(always_confirm=True))
         row = ttk.Frame(box, style="Card.TFrame")
         row.pack(fill="x", pady=(10, 0))
         RoundButton(row, t("pick_from_line"), self._pick).pack(side="left")
         RoundButton(row, t("add"), self._add_chat, "soft").pack(side="left", padx=6)
-        RoundButton(row, t("remove"), self._remove_chat, "soft").pack(side="right")
+        self.remove_btn = RoundButton(row, t("remove"), self._remove_chat, "soft")
+        self.remove_btn.pack(side="right")
+        self.pick_all_btn = RoundButton(row, t("picker_select_all"), self._select_all, "soft")
+        self.pick_all_btn.pack(side="right", padx=6)
+        self._update_remove_buttons()
         return card
 
     def _size_columns(self) -> None:
+        self.tree.column(_PICK_COL, width=theme.px(36), minwidth=theme.px(30), anchor="center",
+                         stretch=False)  # fmt: skip
         self.tree.column("name", width=theme.px(200), minwidth=theme.px(90), anchor="w")
         for col in _CHAT_COLS:
             self.tree.column(col, width=theme.px(62), minwidth=theme.px(44), anchor="center",
@@ -241,6 +258,7 @@ class SettingsWindow:
             snap = model.load(self.store)
         except LineError:
             self.snapshot = None
+            self._update_remove_buttons()
             self._set_status(t("config_invalid"), "error")
             return
         self.snapshot = snap
@@ -257,9 +275,11 @@ class SettingsWindow:
             self.tree.delete(*self.tree.get_children())
             for c in s.chats:
                 values = (c.name, *(_mark(getattr(c, k)) for k in _CHAT_COLS))
-                self.tree.insert("", "end", values=(*values, self._watch_cells.get(c.name, "")))
+                watching = self._watch_cells.get(c.name, "")
+                self.tree.insert("", "end", values=(_UNPICKED, *values, watching))
         finally:
             self._loading = False
+        self._update_remove_buttons()
         self._apply_size(s.font_size)
         self._show_review(s.agent_changes_to_review)
         self._set_status("")
@@ -453,6 +473,7 @@ class SettingsWindow:
 
     # -- chat table -------------------------------------------------------------
     def _toggle_cell(self, event: tk.Event) -> None:
+        self._mark_focus(False)  # the mouse is in use: no keyboard-focus highlight
         if self.tree.identify_region(event.x, event.y) != "cell":
             return
         item = self.tree.identify_row(event.y)
@@ -460,6 +481,9 @@ class SettingsWindow:
         if not item or not col:
             return
         key = _TREE_COLS[int(col[1:]) - 1]
+        if key == _PICK_COL:
+            self._toggle_pick(item)
+            return
         if key not in _CHAT_COLS:  # the name and the Watching column are never toggled
             return
         self.tree.set(item, key, _mark(self.tree.set(item, key) != _mark(True)))
@@ -478,7 +502,7 @@ class SettingsWindow:
                 self.tree.set(item, _WATCH_COL, text)
 
     def _names(self) -> set[str]:
-        return {self.tree.item(i, "values")[0] for i in self.tree.get_children()}
+        return {self.tree.set(i, "name") for i in self.tree.get_children()}
 
     def set_pending(self, n: int) -> None:
         """Show how many Scheduled messages wait for approval (a count only)."""
@@ -509,7 +533,8 @@ class SettingsWindow:
         for c in chats:
             if c["name"] not in names:
                 values = (*row_values(c, send), self._watch_cells.get(c["name"], ""))
-                self.tree.insert("", "end", values=values)
+                self.tree.insert("", "end", values=(_UNPICKED, *values))
+        self._update_remove_buttons()
         self._schedule(0)
 
     def _pick(self) -> None:
@@ -528,9 +553,86 @@ class SettingsWindow:
             return
         self._add_rows([{"name": name}])
 
-    def _remove_chat(self) -> None:
-        for item in self.tree.selection():
-            self.tree.delete(item)
+    # -- batch remove (plan/026): ticks are view state, never saved -------------------
+    def _toggle_pick(self, item: str) -> None:
+        picked = self.tree.set(item, _PICK_COL) == _PICKED
+        self.tree.set(item, _PICK_COL, _UNPICKED if picked else _PICKED)
+        self._update_remove_buttons()
+
+    def _focus_first(self, _event: tk.Event) -> None:
+        """Tab into the table: give arrows and Space a row to start from."""
+        rows = self.tree.get_children()
+        if rows and not self.tree.focus():
+            self.tree.focus(rows[0])
+
+    def _mark_focus(self, on: bool) -> None:
+        focus = self.tree.focus()
+        for i in self.tree.tag_has("kbfocus"):
+            if not on or i != focus:
+                self.tree.item(i, tags=())
+        if on and focus:
+            self.tree.item(focus, tags=("kbfocus",))
+
+    def _toggle_focused(self, _event: tk.Event) -> str:
+        item = self.tree.focus()
+        if item:
+            self._toggle_pick(item)
+        return "break"
+
+    def _picked_names(self) -> set[str]:
+        return {
+            self.tree.set(i, "name")
+            for i in self.tree.get_children()
+            if self.tree.set(i, _PICK_COL) == _PICKED
+        }
+
+    def _select_all(self) -> None:
+        items = self.tree.get_children()
+        mark = _UNPICKED if len(self._picked_names()) == len(items) else _PICKED
+        for i in items:
+            self.tree.set(i, _PICK_COL, mark)
+        self._update_remove_buttons()
+
+    def _update_remove_buttons(self) -> None:
+        """Select all reads "Clear" when every row is ticked; Remove shows the count and is
+        off at 0 and while config.json is invalid (a removal could not be saved)."""
+        total = len(self.tree.get_children())
+        n = len(self._picked_names())
+        self.pick_all_btn.set_enabled(bool(total))
+        all_picked = bool(total) and n == total
+        self.pick_all_btn.set_text(t("picker_clear" if all_picked else "picker_select_all"))
+        self.remove_btn.set_text(t("remove_n", n=n) if n else t("remove"))
+        self.remove_btn.set_enabled(bool(n) and self.snapshot is not None)
+
+    def _remove_chat(self, always_confirm: bool = False) -> None:
+        """Remove the ticked chats. Two or more, or the Delete key (a ticked row may be out
+        of sight), ask first; the dialog keeps the event loop running, so a reload meanwhile
+        makes the removal stale, as in `restore_defaults`."""
+        if self._pending is not None:  # a pending edit must not fire inside the dialog
+            self.top.after_cancel(self._pending)
+            self._pending = None
+            if not self._save(approve=False):  # stale (reloaded) or invalid: its status stays
+                return
+        if self.snapshot is None:
+            return
+        names = self._picked_names()
+        if not names:
+            self._set_status(t("remove_none"))
+            return
+        if always_confirm or len(names) > 1:
+            shown = self.snapshot
+            text = t("remove_confirm", n=len(names))
+            if not ask_yes_no(self.top, t("app_title"), text, t("remove"), t("cancel")):
+                return
+            if self.snapshot is None:  # config.json became invalid; reload() said so
+                return
+            if self.snapshot is not shown:  # reloaded while the dialog was open
+                self._set_status(t("stale"), "error")
+                return
+        for item in self.tree.get_children():
+            if self.tree.set(item, "name") in names:
+                self.tree.delete(item)
+        self._update_remove_buttons()
         self._schedule(0)
 
     # -- helpers ------------------------------------------------------------------

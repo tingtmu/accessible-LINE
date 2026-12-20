@@ -3,30 +3,14 @@
 from __future__ import annotations
 
 import json
-import os
 import time
-import tkinter as tk
 from pathlib import Path
 
 import pytest
 
 from accessible_line.config import MAX_CHAT_NAME, ConfigStore
-from accessible_line.gui import picker, strings, theme, window
+from accessible_line.gui import picker, strings, window
 from accessible_line.gui.window import SettingsWindow
-
-
-@pytest.fixture(scope="module")
-def root():
-    try:
-        r = tk.Tk()
-    except tk.TclError:
-        if os.environ.get("CI"):
-            raise
-        pytest.skip("no display")
-    r.withdraw()
-    theme.apply(r)
-    yield r
-    r.destroy()
 
 
 @pytest.fixture

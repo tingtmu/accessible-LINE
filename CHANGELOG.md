@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Settings window: remove several chats at once (plan/026). Tick chats in the new ○ column
+  (click, or Space on the focused row), use Select all / Clear, then "Remove (n)". Removing
+  two or more chats, or pressing Delete, asks first.
+
 ### Fixed
 - Clicking the tray's toast (e.g. "scheduled, waiting for approval") now does what a left
   click on the tray icon does: it opens Scheduled messages while some wait for approval

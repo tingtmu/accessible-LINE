@@ -4,7 +4,7 @@ Session relay for the next session: only what is needed to pick up the work.
 Rewrite it whole at the end of each session (never append), drop anything done or stale,
 and keep it under 100 lines.
 
-## State (2026-12-19, end of day)
+## State (2026-12-20)
 - **2.6.0 is released** (PyPI, tag `v2.6.0`, GitHub Release, MCP registry; plan/022). One
   state root `%USERPROFILE%\.accessible-line\` (`paths.py`, `migrate.py`).
 - **On `main`, unreleased (CHANGELOG Unreleased), CI green:**
@@ -16,13 +16,15 @@ and keep it under 100 lines.
     and `ToastActivatorCLSID`; `shortcut.write_link` writes both, the marker key `"toast"`
     makes existing installs rewrite once. Without such a link the tray keeps the balloon.
     Verified live with a test tray (on screen, notification center, tray stopped).
+  - plan/026: settings window batch remove (○ tick column, Select all/Clear, "Remove (n)",
+    confirm for 2+ or Delete, Space ticks, keyboard-focus row highlight). GUI-only.
 - `redact_messages` is still written only when it is off (`READ_ONLY_KEYS`).
 - `mcp-publisher` 1.8.38 is in `.tmp/mcp-publisher/`; the user runs `login github` right
   before `publish`. Ask the user before any tag, release or registry publish.
 - `.tmp/private-terms.txt` exists on the dev PC (real group name only, user's choice).
 
-## Next: release 2.7.0 (the user plans to publish 2026-12-20)
-Minor bump: new dependency and toast behaviour. Follow `docs/RELEASING.md`, plus:
+## Next: release 2.7.0
+Minor bump: new dependency, toast behaviour, batch remove (plan/026). Follow `docs/RELEASING.md`, plus:
 1. Before tagging, check plan/025 on the real tray: Quit the user's tray, let the MCP server
    start it (`--background`, so it syncs): `accessible-LINE.lnk` in the Start menu should
    then carry the ID (`shortcut.read_toast_identity`), and a real toast should show as
@@ -65,6 +67,8 @@ sticker shape and zh-TW video placeholder; a positive Watch E2E; stickers send p
     toast.TEST_AUMID)`; remove it and `unregister_hkey(toast.TEST_AUMID)` afterwards.
     `.tmp/t024/scheduled.json` holds one synthetic entry: reset its state to
     `pending_approval` if it was approved, or no toast is sent.
+  - GUI tests share one session-scoped Tk `root` fixture (`tests/conftest.py`): a second
+    `tk.Tk()` loses images cached by the first.
   - `uvx accessible-line-mcp --help` runs the stdio server and hangs: pipe an MCP
     `initialize` instead.
 - Live tests need LINE in the background and the user idle.
