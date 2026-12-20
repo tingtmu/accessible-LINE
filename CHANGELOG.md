@@ -7,8 +7,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
-- Settings window: remove several chats at once (plan/026). Tick chats in the new ○ column
-  (click, or Space on the focused row), use Select all / Clear, then "Remove (n)". Removing
+- Settings window: remove several chats at once (plan/026). Tick chats by clicking their
+  name or the new ○ column (or Space on the focused row), use Select all / Clear, then
+  "Remove (n)". Removing
   two or more chats, or pressing Delete, asks first.
 
 ### Fixed

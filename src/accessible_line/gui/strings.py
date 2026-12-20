@@ -52,8 +52,8 @@ EN: dict[str, str] = {
     "switch_main_chat": "Allow switching the main window's chat",
     "subtitle": "What your AI agent may read and send in LINE",
     "chats_title": "Chats the agent may use",
-    "chats_hint": "Click a Read / Send / Group cell to switch it. Tick ○ (or press Space) to\n"
-    "select chats to remove.",
+    "chats_hint": "Click a Read / Send / Group cell to switch it. Click a chat's name or ○\n"
+    "(or press Space) to select it for removal.",
     "pick_from_line": "Pick from LINE…",
     "picker_title": "Pick chats from LINE",
     "picker_hint": "Chats LINE shows right now (its chat list and popped-out windows).\n"
@@ -88,7 +88,7 @@ EN: dict[str, str] = {
     "add": "Type a name…",
     "remove": "Remove",
     "remove_n": "Remove ({n})",
-    "remove_none": "Tick ○ on the chats to remove first.",
+    "remove_none": "Click the names of the chats to remove first.",
     "remove_confirm": "Remove these {n} chats? They can no longer be read or sent to.",
     "add_prompt": "Exact chat name as LINE shows it:",
     "saved": "Saved automatically.",
@@ -235,7 +235,7 @@ ZH: dict[str, str] = {
     "switch_main_chat": "允許切換主視窗的聊天",
     "subtitle": "設定 AI agent 可以在 LINE 讀取與傳送什麼",
     "chats_title": "agent 可以使用的聊天",
-    "chats_hint": "點「讀取 / 傳送 / 群組」格子即可切換。\n勾選 ○（或按空白鍵）可選取要移除的聊天。",
+    "chats_hint": "點「讀取 / 傳送 / 群組」格子即可切換。\n點聊天名稱或 ○（或按空白鍵）可選取要移除的聊天。",
     "pick_from_line": "從 LINE 挑選…",
     "picker_title": "從 LINE 挑選聊天",
     "picker_hint": "以下是 LINE 目前顯示的聊天（聊天清單與個別視窗）。\n"
@@ -270,7 +270,7 @@ ZH: dict[str, str] = {
     "add": "手動輸入…",
     "remove": "移除",
     "remove_n": "移除（{n}）",
-    "remove_none": "請先勾選要移除的聊天（○）。",
+    "remove_none": "請先點選要移除的聊天名稱。",
     "remove_confirm": "移除這 {n} 個聊天？它們將無法再被讀取或傳送。",
     "add_prompt": "輸入 LINE 顯示的完整聊天名稱：",
     "saved": "已自動儲存。",

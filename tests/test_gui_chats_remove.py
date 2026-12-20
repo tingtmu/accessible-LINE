@@ -196,3 +196,23 @@ def test_keyboard_focus_row_is_highlighted_until_the_mouse_is_used(win) -> None:
     assert w.tree.tag_has("kbfocus") == (first,)
     w._mark_focus(False)
     assert w.tree.tag_has("kbfocus") == ()
+
+
+def _click(w: SettingsWindow, item: str, col: str) -> None:
+    x, y, cw, ch = w.tree.bbox(item, col)
+    w._toggle_cell(type("E", (), {"x": x + cw // 2, "y": y + ch // 2})())
+
+
+def test_clicking_the_name_or_the_mark_ticks_but_watching_does_not(win) -> None:
+    w, store = win
+    w.show()
+    w.top.update()
+    a, b, c = w.tree.get_children()[:3]
+    _click(w, a, "name")
+    _click(w, b, "pick")
+    _click(w, c, "watch")
+    assert w._picked_names() == {"chat-a", "chat-b"}
+    _click(w, a, "name")
+    assert w._picked_names() == {"chat-b"}
+    w.top.update()
+    assert _saved_names(store) == CHATS  # ticking never saves

@@ -481,10 +481,10 @@ class SettingsWindow:
         if not item or not col:
             return
         key = _TREE_COLS[int(col[1:]) - 1]
-        if key == _PICK_COL:
+        if key in (_PICK_COL, "name"):  # the name is the larger target for the same tick
             self._toggle_pick(item)
             return
-        if key not in _CHAT_COLS:  # the name and the Watching column are never toggled
+        if key not in _CHAT_COLS:  # the Watching column is never toggled
             return
         self.tree.set(item, key, _mark(self.tree.set(item, key) != _mark(True)))
         self._schedule(0)

@@ -5,6 +5,7 @@ real-window walk, en/zh-TW, medium/xlarge). Diff-review fixes: a failed pending-
 stops the removal (stale/invalid status kept); a light highlight marks the keyboard-focus
 row (selectmode="none" draws none) and Tab into the table focuses the first row. The Tk test
 root moved to `tests/conftest.py` (one Tk per session: a second Tk loses cached images).
+Refinement (user): clicking the chat name toggles the tick too (larger target).
 
 ## Context
 The settings window's chat table removes "one at a time" as far as users can tell. The code
