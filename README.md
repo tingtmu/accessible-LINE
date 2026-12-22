@@ -163,8 +163,8 @@ not open is popped out the way you would do it (select it in the chat list, then
 header's *Open in separate window* / *以個別視窗開啟* button). This **brings LINE to the
 front once per chat** (only after you have been idle for a moment, otherwise the call returns
 `line_in_use`) and marks its messages as read: an agent's first read of a chat that is not
-open pops it out, and while that window stays open, new messages are read as they arrive and
-a Watch on that chat pauses. The same call then reads or sends.
+open pops it out. After that, new messages stay unread while that window is not in front, also
+when the agent reads them. The same call then reads or sends.
 With `hand_back_focus` (on by default; settings app only) the window you were using gets the
 screen back right after the pop out, if you are not using the keyboard or mouse at that
 moment. Windows only allows this after input, so the server makes one mouse "move" of zero
@@ -301,9 +301,12 @@ notification and marks the watch *replied*. The agent finds out through `list_wa
   notification names the chat, never the text or the sender; toasts can show on the lock
   screen, so keep that in mind. Your own messages never count; in a group any member does.
 - **Limits:** LINE's main window must not be minimized (the watch pauses until it can read
-  again); close the chat's window while watching (LINE marks messages read while a chat is open, so
-  its count cannot rise: the watch pauses as `chat_open` until you close it); a reply you read on your phone within one poll
-  can be missed; a chat scrolled out of the list (or hidden by the search box) pauses the
+  again). The chat may stay popped out behind other windows. While you are in its window, LINE marks
+  new messages read at once, so the watch pauses as `chat_open` (the agent is told to read the
+  chat instead) and goes on when you move to another window. A chat shown in LINE's main window
+  is also reported as `chat_open`, but still fires if its unread count rises. A reply you read (there or on your
+  phone) within one poll can be missed. A message that is only a number, or starts with one
+  ("10, 11 or 12?"), can be mistaken for an unread count; a chat scrolled out of the list (or hidden by the search box) pauses the
   watch. Nothing is watched while the tray app is not running (`list_watches` says so).
 - The state is kept in `%USERPROFILE%\.accessible-line\state\watches.json` (chat names and counts, no
   message text); finished watches disappear after a day.

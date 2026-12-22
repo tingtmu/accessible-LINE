@@ -112,12 +112,10 @@ class App:
                 raise LineError(busy_code)  # the other process is using LINE
             return call()
 
-    def unread(
-        self, names: list[str], groups: frozenset[str] = frozenset()
-    ) -> dict[str, int | str | None]:
+    def unread(self, names: list[str]) -> dict[str, int | str | None]:
         """Unread counts of allowlisted chats from the chat list (a Watch poll, plan/019). A pure
         UIA read: no LINE mutex, nothing is typed or opened."""
-        return self.ui(lambda ui: ui.unread_counts(names, groups))
+        return self.ui(lambda ui: ui.unread_counts(names))
 
     def settings(self) -> Settings:
         with self.config_lock:

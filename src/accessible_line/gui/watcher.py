@@ -57,7 +57,6 @@ class Watcher:
         self._thread: threading.Thread | None = None
         self._stopping = threading.Event()
         self._last_start: datetime | None = None
-        self._groups: frozenset[str] = frozenset()
         self._replied: queue.SimpleQueue[str] = queue.SimpleQueue()
         self._mutex = winmutex.NamedMutex(watch.watcher_mutex(store.path))
         self.active = False
@@ -140,7 +139,6 @@ class Watcher:
         for e in lost:
             for c in self.store.update(lambda es, i=e.id: watch.cancel(es, i, now)):
                 self._record("watch_cancelled", e.chat, c.id)
-        self._groups = frozenset(c.name for c in settings.chats if c.group)
         return [e for e in active if e not in lost]
 
     def _read(self, watched: list[watch.Watch]) -> dict[str, watch.Outcome]:
@@ -149,7 +147,7 @@ class Watcher:
         assert self._app is not None
         chats = sorted({w.chat for w in watched})
         try:
-            counts = self._app.unread(chats, self._groups)
+            counts = self._app.unread(chats)
         except LineError as exc:
             return {w.id: exc.code for w in watched}
         except Exception as exc:  # noqa: BLE001 - type only

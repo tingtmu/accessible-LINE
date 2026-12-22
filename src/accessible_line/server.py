@@ -310,8 +310,8 @@ def read_messages(chat_name: str, limit: int = 20) -> ReadMessagesResult:
     for the sender and leaves that chat open. Unless the user turned auto_popout off (it
     is on by default), a chat that is not open is popped out into its own LINE window first
     (brings LINE to the front once, only while the user is idle, and marks that chat's
-    messages as READ; while that window stays open, new messages are read as they arrive and
-    a Watch on the chat pauses). If the user is busy at the keyboard or mouse it returns
+    messages as READ; after that, new messages stay unread while that window is not in front,
+    also when you read them). If the user is busy at the keyboard or mouse it returns
     line_in_use (retry in a few seconds). A group chat (group: true in config.json) is only found in a
     popped-out window (group_not_popped_out). limit: 1-300. With redact_messages (on by default;
     only the user can turn it off) likely secrets in message text (passwords, one-time codes,
@@ -524,15 +524,17 @@ WATCH_DESCRIPTION = (
     "about every 20 s and fires when the chat's unread count rises; it then shows the user a "
     "notification (chat name only) and the watch becomes 'replied'. It reports THAT a new "
     "message arrived, never its text or sender: call read_messages to read it (in a group any "
-    "member counts; others' messages start with '<sender>, '). Your own messages never fire "
-    "it. hours: 1-168, default 24, then the watch expires. At most 5 active watches, one per "
+    "member counts; others' messages start with '<sender>, '). The user's own messages are not "
+    "counted. hours: 1-168, default 24, then the watch expires. At most 5 active watches, one per "
     "chat. It never opens or switches a chat. Follow it with list_watches(wait_seconds=50). "
     "Limits: LINE's main window must not be minimized (the watch pauses until it can read "
-    "again); a chat that is open in LINE (its own window, or shown in the main window) is marked "
-    "read at once, so its unread count cannot rise: the watch pauses with chat_open until the "
-    "user closes that window (a chat that is already open when you call watch_chat is created "
-    "paused, with the warning chat_open); a reply the user reads on their phone within one poll can "
-    "be missed; a chat scrolled out of the list pauses the watch. Nothing is watched while the "
+    "again); the chat may stay open in LINE, but while the user is in its window, or LINE's main window "
+    "shows it, new messages may be read at once and the count may not rise: the watch shows "
+    "chat_open until they leave the chat (a window of its own behind other windows is fine). On the warning chat_open, call read_messages to check for an answer (a "
+    "group shown only in the main window would be popped out by that: ask the user instead). "
+    "On the warning already_unread the chat had unread messages before the watch, which do not "
+    "fire it: if you wait for an answer and have not read them yet, call read_messages first, and once more if the watch then stays 'watching'. "
+    "A reply the user reads (there or on their phone) within one poll can be missed; a chat scrolled out of the list pauses the watch. Nothing is watched while the "
     "tray app is not running. " + UNTRUSTED_NOTE
 )
 # LINE is not running, minimized or hidden: a watch now would have no baseline at all.
@@ -584,11 +586,9 @@ def watch_chat(chat_name: str, hours: int = watch.HOURS_DEFAULT) -> WatchCreated
         baseline: int | None = None
         paused: str | None = None
         try:  # the baseline now, so a reply during the next poll gap is not lost
-            count = app.unread([chat_name], frozenset(c.name for c in s.chats if c.group))[
-                chat_name
-            ]
+            count = app.unread([chat_name])[chat_name]
             if isinstance(count, str):
-                paused = count  # chat_open: the tray takes the baseline once it is closed
+                baseline, paused = 0, count  # chat_open: the user is in the chat, no badge
             else:
                 baseline = count or 0  # None: LINE is readable, the row is not shown: no badge
                 paused = "not_visible" if count is None else None
@@ -605,6 +605,7 @@ def watch_chat(chat_name: str, hours: int = watch.HOURS_DEFAULT) -> WatchCreated
             start_tray()
         warnings = [code for code, on in (
             (paused or "", paused is not None),
+            ("already_unread", bool(baseline)),
             ("tray_starting", s.start_tray and not running),
             ("tray_not_running", not s.start_tray and not running),
         ) if on]  # fmt: skip
@@ -620,13 +621,17 @@ def list_watches(wait_seconds: int = 0) -> WatchList:
     wait_seconds (0-50): if a watch is still watching, wait up to this long and return as soon
     as any watch changes state, so a loop costs one call per ~50 s. watcher_running false
     means the tray app is not polling (warning tray_not_running); other warnings are the
-    last pause codes of active watches (line_minimized, not_visible...)."""
+    last pause codes of active watches (line_minimized, not_visible...). chat_open: the user
+    is, or was during this wait, in the chat (or LINE's main window shows it), where new messages may not
+    fire the watch: call read_messages to check for an answer (see watch_chat for groups)."""
 
     def run() -> WatchList:
         app = get_app()
         entries = _load_watches(app)
         first = watch.signature(entries)
         deadline = time.monotonic() + max(0, min(int(wait_seconds), WAIT_MAX))
+        # The user may come and go within one wait: a reply then is read and never fires.
+        was_open = {e.id for e in entries if e.paused == "chat_open"}
         # Without a running Watcher nothing can change: answer at once (tray_not_running).
         while (
             any(e.state == "watching" for e in entries)
@@ -640,11 +645,13 @@ def list_watches(wait_seconds: int = 0) -> WatchList:
                 if exc.code != "watch_busy":
                     raise
                 continue  # transient: the next step retries
+            was_open |= {e.id for e in entries if e.paused == "chat_open"}
             if watch.signature(entries) != first:
                 break
         running = _watcher_running(app)
         active = [e for e in entries if e.state == "watching"]
-        codes = sorted({e.paused for e in active if e.paused})
+        codes = sorted({e.paused for e in active if e.paused}
+                       | {"chat_open" for e in active if e.id in was_open})  # fmt: skip
         warnings = (["tray_not_running"] if active and not running else []) + codes
         return WatchList(watches=[_watch_view(e) for e in entries], watcher_running=running,
                          warnings=warnings, **_local_time())  # fmt: skip

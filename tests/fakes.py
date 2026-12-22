@@ -266,6 +266,7 @@ class FakeLine:
         self.stray = ""  # chars that went to a non-input widget
         self.sent: list[tuple[str, str]] = []
         self.fg_pid = 999  # some other app is in the foreground
+        self.fg_hwnd: int | None = None  # with LINE in front: which window (None: the newest)
         self.input_time = 1000  # GetLastInputInfo().dwTime
         self.idle_ms = 60_000  # time since that input
         self.keys_held = False
@@ -384,6 +385,8 @@ class FakeDesktop:
     def foreground_window(self) -> int:
         if self.f.fg_pid != LINE_PID:
             return PREV_HWND
+        if self.f.fg_hwnd is not None:
+            return self.f.fg_hwnd
         return 10 + len(self.f.popped) - 1 if self.f.popped else MAIN_HWND  # newest window
 
     def foreground_pid(self) -> int:

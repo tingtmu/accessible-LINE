@@ -324,31 +324,31 @@ class LineUi:
             )
         return out
 
-    def unread_counts(
-        self, names: list[str], groups: frozenset[str] = frozenset()
-    ) -> dict[str, int | str | None]:
+    def unread_counts(self, names: list[str]) -> dict[str, int | str | None]:
         """Unread count per name (0: no badge), from the main window's chat list only (plan/019).
-        None: the row is not shown, or two rows match. "chat_open" (a pause code): the chat is
-        popped out or shown in the main window, where LINE marks its messages read, so its
-        count cannot rise. Nothing is opened, so nothing is marked read. `names` must be
+        None: the row is not shown, or two rows match. "chat_open" (a pause code): no badge, and
+        the user is in the chat's popped-out window (it is in the foreground), where LINE marks
+        messages read at once, so the count cannot rise; behind other windows it still gets a
+        badge (plan/027). Also for a chat shown in the main window, focused or not: not
+        verified there, and a badge that does appear is still counted. Nothing is opened, so nothing is marked read. `names` must be
         allowlisted; only these integers and codes leave this module."""
         main, others = self._snapshot()
         root = self._require_main_tree(main, others)
         rows = [r.name for r in chat_rows(root)]
-        popped = [(w.root, _chat_panel(w.root)) for w in others if _is_popout(w)]
+        fg = self._desktop.foreground_window()
+        reading = [_chat_panel(root)]  # panels whose chat may be marked read as messages come
+        reading += [_chat_panel(w.root) for w in others if w.info.hwnd == fg and _is_popout(w)]  # type: ignore[arg-type]
         out: dict[str, int | str | None] = {}
         for name in names:
-            group = name in groups
-            if shows_chat(root, _chat_panel(root), name, group) or any(
-                shows_chat(r, p, name, group) for r, p in popped
-            ):
-                out[name] = "chat_open"
-                continue
             matches = [r for r in rows if parsing.row_matches(r, name)]
             info = parsing.parse_row(matches[0], name) if len(matches) == 1 else None
             # "<N>, <date>" with no preview is a numeric preview, not a badge: parse_row cannot
             # tell them apart (a real badge always comes with a preview text).
-            out[name] = None if info is None else (info.unread or 0) if info.preview else 0
+            count = None if info is None else (info.unread or 0) if info.preview else 0
+            # Header only, not `shows_chat`: a group in the main window counts too, and a
+            # look-alike contact name can only pause the watch.
+            is_read = any(header_token(p, name) is not None for p in reading)
+            out[name] = "chat_open" if count == 0 and is_read else count
         return out
 
     def pickable_chats(self) -> list[dict]:

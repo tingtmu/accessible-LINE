@@ -71,8 +71,9 @@ _zh-TW_: 我被已讀
 _Avoid_: read marker, "read" alone, seen
 
 **Mark as read**:
-What LINE does to others' **Messages** in a **Chat** once that Chat is **Popped out** or
-**Shown in main window**, whether or not the **Agent** reads them; the **Sender** sees it.
+What LINE does to others' **Messages** in a **Chat** when that Chat is opened, and to new ones
+while the **User** is in its window. A **Pop-out window** behind other windows leaves them
+unread, also when the **Agent** reads them; the **Sender** sees it.
 _zh-TW_: 我已讀對方
 _Avoid_: "read" alone
 

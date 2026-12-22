@@ -42,7 +42,7 @@ def test_paused_reason_and_unknown_code() -> None:
         [_w("A", "watching", paused="chat_open"), _w("B", "watching", paused="weird_code")],
         NOW, _t,
     )  # fmt: skip
-    assert cells["A"] == "chat window open"
+    assert cells["A"] == "chat in use"
     assert cells["B"] == "paused"  # an unknown code is never shown
 
 

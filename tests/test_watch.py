@@ -16,7 +16,7 @@ from accessible_line.errors import LineError
 from accessible_line.gui.watcher import Watcher
 from accessible_line.schedule import ScheduleStore
 from accessible_line.watch import WatchStore
-from tests.fakes import SECRET_CHAT, FakeLine
+from tests.fakes import LINE_PID, MAIN_HWND, SECRET_CHAT, FakeLine
 
 T0 = datetime(2026, 12, 19, 1, 0, tzinfo=UTC)
 FAMILY = "Family, {n}, 4 people, Mom, dinner at 7?, December 7, 2026"
@@ -336,13 +336,91 @@ def test_numeric_preview_is_not_a_badge(env):
     assert app.watches.load().entries[0].state == "replied"  # no missed reply
 
 
-def test_unread_counts_chat_open_in_popout_group_and_main(env):
+def enter(fake, hwnd):
+    """The user goes to a LINE window (popped-out windows are 10, 11...)."""
+    fake.fg_pid, fake.fg_hwnd = LINE_PID, hwnd
+
+
+def leave(fake):
+    fake.fg_pid, fake.fg_hwnd = 999, None
+
+
+@pytest.mark.parametrize("group", [False, True])
+def test_unread_counts_popped_out_pauses_only_while_the_user_is_in_it(env, group):
     fake, _ = env
-    fake.popped.append("Keep Memo")
-    fake.groups["Family"] = "4 people"
+    if group:
+        fake.groups["Family"] = "4 people"
+    fake.popped += ["Keep Memo", "Family"]
+    names = ["Keep Memo", "Family"]
+    fake.rows[1] = NO_BADGE
+    assert fake.ui().unread_counts(names) == {"Keep Memo": 0, "Family": 0}  # behind (plan/027)
+    enter(fake, 11)
+    assert fake.ui().unread_counts(names) == {"Keep Memo": 0, "Family": "chat_open"}
+    fake.rows[1] = FAMILY.format(n=2)  # in front but still unread: the count is right
+    assert fake.ui().unread_counts(names) == {"Keep Memo": 0, "Family": 2}
+
+
+@pytest.mark.parametrize("group", [False, True])
+def test_unread_counts_shown_in_main_pauses_but_a_badge_still_counts(env, group):
+    fake, _ = env
+    if group:
+        fake.groups["Family"] = "4 people"
+    fake.rows[1] = NO_BADGE
+    fake.open_chat = "Family"
+    assert fake.ui().unread_counts(["Family"]) == {"Family": "chat_open"}
+    enter(fake, MAIN_HWND)
+    assert fake.ui().unread_counts(["Family"]) == {"Family": "chat_open"}
+    fake.rows[1] = FAMILY.format(n=1)
+    assert fake.ui().unread_counts(["Family"]) == {"Family": 1}
+    fake.rows[1] = NO_BADGE
+    fake.open_chat = "Keep Memo"  # the user is in LINE, in another chat
+    assert fake.ui().unread_counts(["Family"]) == {"Family": 0}
+
+
+def test_watcher_fires_while_the_chat_is_popped_out_behind_other_windows(env):
+    fake, app = env
     fake.popped.append("Family")
-    out = fake.ui().unread_counts(["Keep Memo", "Family"], frozenset({"Family"}))
-    assert out == {"Keep Memo": "chat_open", "Family": "chat_open"}
+    fake.rows[1] = NO_BADGE
+    out = server.watch_chat("Family")
+    assert out.paused is None and "already_unread" not in out.warnings
+    w = watcher_for(app, lambda: T0)
+    run_pass(w)
+    fake.rows[1] = FAMILY.format(n=1)
+    run_pass(w)
+    run_pass(w)
+    assert app.watches.load().entries[0].state == "replied"
+    assert w.take_replied() == ["Family"]
+
+
+def test_watch_chat_warns_about_messages_that_are_already_unread(env):
+    _fake, app = env  # Family has 1 unread
+    assert "already_unread" in server.watch_chat("Family").warnings
+    run_pass(watcher_for(app, lambda: T0))
+    assert app.watches.load().entries[0].state == "watching"  # they do not fire it
+
+
+def test_list_watches_reports_chat_open_seen_during_the_wait(env, monkeypatch):
+    """The user came and left within one wait: a reply they saw never fires the watch."""
+    fake, app = env
+    fake.popped.append("Family")
+    fake.rows[1] = NO_BADGE
+    server.watch_chat("Family")
+    w = watcher_for(app, lambda: T0)
+    clock = [0.0]
+
+    def sleep(d):
+        clock[0] += d
+        if clock[0] == 10:
+            enter(fake, 10)
+            run_pass(w)
+        elif clock[0] == 20:
+            leave(fake)
+            run_pass(w)
+
+    monkeypatch.setattr(server, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep))
+    listed = server.list_watches(wait_seconds=30)
+    assert listed.watches[0].paused is None and listed.warnings == ["chat_open"]
+    assert server.list_watches().warnings == []
 
 
 def test_watcher_row_not_shown_pauses(env):
@@ -353,26 +431,32 @@ def test_watcher_row_not_shown_pauses(env):
     assert app.watches.load().entries[0].paused == "not_visible"
 
 
-def test_watcher_baseline_on_first_read_when_created_while_chat_open(env):
+def test_watch_created_while_the_user_is_in_the_chat_fires_after_they_leave(env):
     fake, app = env
     fake.popped.append("Family")
+    fake.rows[1] = NO_BADGE
+    enter(fake, 10)
     out = server.watch_chat("Family")
-    assert "chat_open" in out.warnings and app.watches.load().entries[0].last_unread is None
-    fake.popped.clear()
+    assert "chat_open" in out.warnings and app.watches.load().entries[0].last_unread == 0
+    leave(fake)
+    fake.rows[1] = FAMILY.format(n=1)  # before the first poll
     run_pass(watcher_for(app, lambda: T0))
-    e = app.watches.load().entries[0]
-    assert e.state == "watching" and e.last_unread == 1 and e.paused is None
+    assert app.watches.load().entries[0].state == "replied"
 
 
-def test_watcher_pauses_while_the_chat_is_open_then_resumes(env):
+def test_watcher_pauses_while_the_user_is_in_the_chat_then_resumes_from_zero(env):
     fake, app = env
-    server.watch_chat("Family")
+    fake.rows[1] = FAMILY.format(n=3)
+    server.watch_chat("Family")  # baseline 3
     w = watcher_for(app, lambda: T0)
-    fake.open_chat = "Family"  # shown in the main window: LINE marks it read
+    fake.open_chat = "Family"  # shown in the main window
+    enter(fake, MAIN_HWND)
+    fake.rows[1] = NO_BADGE  # LINE marked them read
     run_pass(w)
-    assert app.watches.load().entries[0].paused == "chat_open"
-    fake.open_chat = None
-    fake.rows[1] = FAMILY.format(n=2)
+    e = app.watches.load().entries[0]
+    assert e.paused == "chat_open" and e.last_unread == 0
+    leave(fake)
+    fake.rows[1] = FAMILY.format(n=1)  # below the old baseline
     run_pass(w)
     assert app.watches.load().entries[0].state == "replied"
 
@@ -396,9 +480,9 @@ def test_stale_poll_never_touches_a_recreated_watch(env):
     w = watcher_for(app, lambda: T0)
     real = app.unread
 
-    def unread_then_swap(names, groups=frozenset()):
+    def unread_then_swap(names):
         app.unread = real  # type: ignore[method-assign]
-        out = real(names, groups)  # the read: Family has 1 unread
+        out = real(names)  # the read: Family has 1 unread
         server.cancel_watch(first.id)  # meanwhile: cancelled and watched again...
         fake.rows[1] = NO_BADGE
         server.watch_chat("Family")  # ...with a new baseline of 0
@@ -510,7 +594,7 @@ def test_watch_chat_permissions(env):
 def test_watch_chat_creates_with_baseline_audit_and_tray_warning(env):
     _, app = env
     out = server.watch_chat("Family", hours=2)
-    assert out.state == "watching" and out.warnings == ["tray_not_running"]
+    assert out.state == "watching" and out.warnings == ["already_unread", "tray_not_running"]
     e = app.watches.load().entries[0]
     assert e.last_unread == 1 and e.until - e.created == timedelta(hours=2)
     (ev,) = audit_events(app, "watch_created")

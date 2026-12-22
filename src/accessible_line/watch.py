@@ -114,13 +114,16 @@ def apply_poll(w: Watch, outcome: Outcome, now: datetime) -> Watch:
     """One poll result for one watch. An int is the chat's unread count: the first one is the
     baseline, a rise above the last seen count fires (`replied`), equal or lower never does (a
     drop becomes the new baseline, so a later rise fires). A str code (or None: row not
-    shown) pauses the watch without changing the baseline. Ended watches never change."""
+    shown) pauses the watch without changing the baseline, except "chat_open": the user is in
+    the chat and it has no badge, so the baseline is 0. Ended watches never change."""
     if w.state != "watching":
         return w
     if now >= w.until:
         return _end(w, "expired", now)
     if not isinstance(outcome, int):
-        return w.model_copy(update={"paused": outcome or "not_visible", "last_poll": now})
+        last = 0 if outcome == "chat_open" else w.last_unread
+        return w.model_copy(update={"paused": outcome or "not_visible", "last_poll": now,
+                                    "last_unread": last})  # fmt: skip
     new = w.model_copy(update={"paused": None, "last_poll": now, "last_unread": outcome})
     if w.last_unread is not None and outcome > w.last_unread:
         return _end(new, "replied", now)

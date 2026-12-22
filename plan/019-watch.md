@@ -1,5 +1,7 @@
 # 019: Watch (tell me when X replies)
 
+Superseded in part by plan/027 (a popped-out chat can be watched).
+
 Status: implemented, awaiting live E2E (Opus review 1 folded in: the design moved from reading the chat to reading
 the chat list). Replaces ROADMAP "Monitor and notify new messages" and "Track replies".
 
