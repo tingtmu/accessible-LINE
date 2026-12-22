@@ -9,6 +9,10 @@ auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `pla
   notification center (plan/025), but only while it runs. Starting the tray from such a click
   needs a `LocalServer32` command, which would point into a uvx environment that moves
   (research/winrt-toast.md).
+- **Watch while a chat is popped out or open.** Today a Watch pauses (`chat_open`) while the
+  chat's window is open or popped out, because LINE marks messages read there and the unread
+  count cannot rise (README "Watching a chat", plan/019). Find a way to detect new messages
+  in an open or popped-out chat.
 - **Send stickers** (spike done, research/stickers.md): the panel is a separate
   `StickerWindow` that takes the foreground, and owned-pack tabs are unnamed. Gate not met.
   One probe left (select a pack: do sticker cells carry names?); park it if not.
