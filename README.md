@@ -301,10 +301,9 @@ notification and marks the watch *replied*. The agent finds out through `list_wa
   notification names the chat, never the text or the sender; toasts can show on the lock
   screen, so keep that in mind. Your own messages never count; in a group any member does.
 - **Limits:** LINE's main window must not be minimized (the watch pauses until it can read
-  again). The chat may stay popped out behind other windows. While you are in its window, LINE marks
-  new messages read at once, so the watch pauses as `chat_open` (the agent is told to read the
-  chat instead) and goes on when you move to another window. A chat shown in LINE's main window
-  is also reported as `chat_open`, but still fires if its unread count rises. A reply you read (there or on your
+  again). The chat may stay open behind other windows (popped out or in the main window). While you
+  are looking at it, LINE marks new messages read at once, so the watch pauses as `chat_open`
+  (the agent is told to read the chat instead) and goes on when you leave it. A reply you read (there or on your
   phone) within one poll can be missed. A message that is only a number, or starts with one
   ("10, 11 or 12?"), can be mistaken for an unread count; a chat scrolled out of the list (or hidden by the search box) pauses the
   watch. Nothing is watched while the tray app is not running (`list_watches` says so).

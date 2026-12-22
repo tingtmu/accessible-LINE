@@ -5,7 +5,7 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-22)
-- **2.7.1 is released.** Unreleased on `main`: a Watch works while its chat is popped out behind
+- **2.7.1 is released.** Unreleased on `main`: a Watch works while its chat is open behind
   other windows (plan/027, CHANGELOG). Ask the user before releasing it. The user's tray must be
   restarted to pick it up. Not checked live since 2.7.0: the first-run welcome toast (plan/025).
 - Watch E2E: `.tmp/watch_e2e_send.py <test group>` needs no phone: the group popped out and LINE in
@@ -27,10 +27,9 @@ sticker shape and zh-TW video placeholder; stickers send probe or park.
 ## Known limits / not verified
 - `parse_row`: a row with no badge whose preview starts with a bare number ("3, hi") reads as
   unread 3 (1:1 and group alike); a Watch could fire falsely. Not fixable from the row text.
-- Watch (plan/027): `chat_open` while the user is in the chat's popped-out window, and always at
-  count 0 for a chat shown in the main window. Not verified: whether LINE badges a main-window
-  chat in the background (if it does, that pause can go), popped-out 1:1 chats, the badge clearing
-  on focus. A count that drops and rises again within one poll does not fire.
+- Watch (plan/027): `chat_open` only while the user is looking at the chat (verified live for a
+  group, popped out and in the main window; 1:1 not run). A count that drops and rises again
+  within one poll does not fire.
 - The tray's foreground lock is system-wide for a few hundred ms at a background tray start:
   a `hand_back_focus` in that instant fails (low odds).
 - uvx shortcuts point into uv's cache: dead after `uv cache clean` until the next

@@ -72,7 +72,7 @@ _Avoid_: read marker, "read" alone, seen
 
 **Mark as read**:
 What LINE does to others' **Messages** in a **Chat** when that Chat is opened, and to new ones
-while the **User** is in its window. A **Pop-out window** behind other windows leaves them
+while the **User** is looking at it. A Chat open behind other windows keeps them
 unread, also when the **Agent** reads them; the **Sender** sees it.
 _zh-TW_: 我已讀對方
 _Avoid_: "read" alone

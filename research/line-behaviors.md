@@ -4,10 +4,10 @@
   sogi.com.tw (2026-11). The UIA tree is available without a screen reader running.
 - **Read receipts**: opening a chat (main window or a popped-out window) marks its messages as
   read. The chat-list preview does not. Source: general consensus; not officially documented.
-  **New messages in an already popped-out window stay unread while that window is not focused**,
-  and the chat-list badge rises (live twice, 2026-12-22, group, LINE 26.6, English UI; also
-  reported by Appllio for 26.6.0.4004). An own message adds no badge. Not verified: a chat shown
-  in the main window with LINE in the background, a 1:1, a minimized pop-out.
+  **New messages in an already open chat stay unread while its LINE window is not focused**
+  (popped out, or shown in the main window), and the chat-list badge rises; focusing the main
+  window clears it (live, 2026-12-22, group, LINE 26.6, English UI; Appllio reports the same for
+  pop-outs). An own message adds no badge. Not verified: a 1:1, a minimized pop-out.
 - **Keep Memo**: a self-only chat that cannot be deleted or renamed. English "Keep Memo",
   zh-TW "Keep筆記" (media reports; confirm in the UI), ja "Keepメモ". Source:
   help.line.me contentId=20017696.

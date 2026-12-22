@@ -361,13 +361,13 @@ def test_unread_counts_popped_out_pauses_only_while_the_user_is_in_it(env, group
 
 
 @pytest.mark.parametrize("group", [False, True])
-def test_unread_counts_shown_in_main_pauses_but_a_badge_still_counts(env, group):
+def test_unread_counts_shown_in_main_pauses_only_while_the_user_is_in_it(env, group):
     fake, _ = env
     if group:
         fake.groups["Family"] = "4 people"
     fake.rows[1] = NO_BADGE
     fake.open_chat = "Family"
-    assert fake.ui().unread_counts(["Family"]) == {"Family": "chat_open"}
+    assert fake.ui().unread_counts(["Family"]) == {"Family": 0}
     enter(fake, MAIN_HWND)
     assert fake.ui().unread_counts(["Family"]) == {"Family": "chat_open"}
     fake.rows[1] = FAMILY.format(n=1)

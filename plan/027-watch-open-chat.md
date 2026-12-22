@@ -18,8 +18,8 @@ So keep the unread count as the only signal. LINE itself counts only others' mes
 is no own-vs-other parsing, name matching, message diffing or stored text.
 
 ## Changes after review and the gate probe (2026-12-22)
-- Second probe: the pop-out result repeated. The main window's chat was not tested, so it keeps
-  `chat_open` at count 0, focused or not; a badge that does rise still fires.
+- Later probes confirmed the pop-out result and the same for a group shown in the main window:
+  badge None → 1 behind, cleared on focus. One rule for both windows, as planned.
 - `list_watches` reports `chat_open` seen at any time during its wait (review finding 1).
 - A group shown only in the main window would be popped out by `read_messages`: the tool text
   says to ask the user instead (finding 2).
@@ -92,5 +92,5 @@ No new tool, setting, dependency or `watches.json` field.
 
 ## Result (2026-12-22)
 Live E2E passed on the test group: popped out and unfocused, watch created, bot trigger sent by
-the server, `replied` 21 s later. Not run live: the `chat_open` pause and resume, a chat shown in the
-main window, a 1:1 chat.
+the server, `replied` 21 s later. `unread_counts` on live LINE: `chat_open` with the chat in front,
+the count again after leaving it (pop-out and main window). Not run live: a 1:1 chat.

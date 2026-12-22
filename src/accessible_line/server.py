@@ -528,9 +528,9 @@ WATCH_DESCRIPTION = (
     "counted. hours: 1-168, default 24, then the watch expires. At most 5 active watches, one per "
     "chat. It never opens or switches a chat. Follow it with list_watches(wait_seconds=50). "
     "Limits: LINE's main window must not be minimized (the watch pauses until it can read "
-    "again); the chat may stay open in LINE, but while the user is in its window, or LINE's main window "
-    "shows it, new messages may be read at once and the count may not rise: the watch shows "
-    "chat_open until they leave the chat (a window of its own behind other windows is fine). On the warning chat_open, call read_messages to check for an answer (a "
+    "again); the chat may stay open in LINE behind other windows, but while the user is looking at "
+    "it new messages are read at once and the count cannot rise: the watch pauses with chat_open "
+    "until they leave the chat. On the warning chat_open, call read_messages to check for an answer (a "
     "group shown only in the main window would be popped out by that: ask the user instead). "
     "On the warning already_unread the chat had unread messages before the watch, which do not "
     "fire it: if you wait for an answer and have not read them yet, call read_messages first, and once more if the watch then stays 'watching'. "
@@ -622,8 +622,8 @@ def list_watches(wait_seconds: int = 0) -> WatchList:
     as any watch changes state, so a loop costs one call per ~50 s. watcher_running false
     means the tray app is not polling (warning tray_not_running); other warnings are the
     last pause codes of active watches (line_minimized, not_visible...). chat_open: the user
-    is, or was during this wait, in the chat (or LINE's main window shows it), where new messages may not
-    fire the watch: call read_messages to check for an answer (see watch_chat for groups)."""
+    is, or was during this wait, looking at the chat, where new messages do not fire the
+    watch: call read_messages to check for an answer (see watch_chat for groups)."""
 
     def run() -> WatchList:
         app = get_app()

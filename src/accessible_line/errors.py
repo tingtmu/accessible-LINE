@@ -76,9 +76,9 @@ MESSAGES: dict[str, str] = {
     "accessible-LINE, so scheduled messages cannot be changed. Ask the user to check it.",
     "schedule_changed": "The scheduled message changed since it was shown; nothing was done.",
     "schedule_busy": "scheduled.json is locked by another process. Retry in a moment.",
-    "chat_open": "The user is in this chat's window, or LINE's main window shows the chat, so "
-    "LINE may mark new messages read at once and its unread count may not rise. Call "
-    "read_messages to check for an answer; the watch goes on once the user leaves the chat.",
+    "chat_open": "The user is looking at this chat in LINE, so LINE marks new messages read at "
+    "once and its unread count cannot rise. Call read_messages to check for an answer; the "
+    "watch goes on once the user leaves the chat.",
     "too_many_watches": "At most 5 chats can be watched at once. Cancel one with cancel_watch "
     "(list_watches shows them).",
     "already_watching": "This chat is already being watched. Call list_watches to see it.",

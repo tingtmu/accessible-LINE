@@ -7,10 +7,10 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
-- A Watch now works while its chat is popped out: LINE keeps new messages unread there until you
-  go to that window (plan/027). It pauses (`chat_open`) only while you are in the chat's window;
-  a chat shown in LINE's main window is still reported as `chat_open`, but fires if its unread
-  count rises. `list_watches` reports `chat_open` also when it happened during the wait.
+- A Watch now works while its chat is open behind other windows, popped out or in LINE's main
+  window: LINE keeps new messages unread there until you go to the chat (plan/027). It pauses
+  (`chat_open`) only while you are looking at the chat. `list_watches` reports `chat_open` also
+  when it happened during the wait.
 - `watch_chat` warns `already_unread` when the chat had unread messages before the watch, so an
   answer that came before it is not overlooked.
 

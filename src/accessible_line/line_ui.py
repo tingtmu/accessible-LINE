@@ -326,18 +326,17 @@ class LineUi:
 
     def unread_counts(self, names: list[str]) -> dict[str, int | str | None]:
         """Unread count per name (0: no badge), from the main window's chat list only (plan/019).
-        None: the row is not shown, or two rows match. "chat_open" (a pause code): no badge, and
-        the user is in the chat's popped-out window (it is in the foreground), where LINE marks
-        messages read at once, so the count cannot rise; behind other windows it still gets a
-        badge (plan/027). Also for a chat shown in the main window, focused or not: not
-        verified there, and a badge that does appear is still counted. Nothing is opened, so nothing is marked read. `names` must be
+        None: the row is not shown, or two rows match. "chat_open" (a pause code): no badge and
+        the user is in the LINE window showing the chat (it is in the foreground), where LINE
+        marks messages read at once, so the count cannot rise. A chat open behind other windows
+        still gets a badge (plan/027). Nothing is opened, so nothing is marked read. `names` must be
         allowlisted; only these integers and codes leave this module."""
         main, others = self._snapshot()
         root = self._require_main_tree(main, others)
         rows = [r.name for r in chat_rows(root)]
         fg = self._desktop.foreground_window()
-        reading = [_chat_panel(root)]  # panels whose chat may be marked read as messages come
-        reading += [_chat_panel(w.root) for w in others if w.info.hwnd == fg and _is_popout(w)]  # type: ignore[arg-type]
+        front = next((w.root for w in (main, *others) if w is not None and w.info.hwnd == fg), None)
+        panel = _chat_panel(front) if front is not None else None
         out: dict[str, int | str | None] = {}
         for name in names:
             matches = [r for r in rows if parsing.row_matches(r, name)]
@@ -347,7 +346,7 @@ class LineUi:
             count = None if info is None else (info.unread or 0) if info.preview else 0
             # Header only, not `shows_chat`: a group in the main window counts too, and a
             # look-alike contact name can only pause the watch.
-            is_read = any(header_token(p, name) is not None for p in reading)
+            is_read = header_token(panel, name) is not None
             out[name] = "chat_open" if count == 0 and is_read else count
         return out
 
