@@ -5,9 +5,12 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-22)
-- **2.7.1 is released.** Unreleased on `main`: a Watch works while its chat is open behind
-  other windows (plan/027, CHANGELOG). Ask the user before releasing it. The user's tray must be
-  restarted to pick it up. Not checked live since 2.7.0: the first-run welcome toast (plan/025).
+- **2.8.0 is released** (PyPI, tag `v2.8.0`, GitHub Release, MCP registry): a Watch works while
+  its chat is open behind other windows (plan/027). No release is pending. Not checked live since
+  2.7.0: the first-run welcome toast (accepted risk, plan/025).
+- `scripts/smoke.py` needs Keep Memo popped out; otherwise add `--auto-popout --hand-back`. The read
+  right after that pop-out once failed the background check (foreground or clipboard changed,
+  cause not confirmed); a rerun with it open passed.
 - Watch E2E: `.tmp/watch_e2e_send.py <test group>` needs no phone: the group popped out and LINE in
   the background; it watches, sends the bot trigger and waits for `replied` (passed 2026-12-22).
 - Local models: opencode and Codex both ran the read tools and a send dry run with Ollama
