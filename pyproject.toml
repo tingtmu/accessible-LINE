@@ -1,6 +1,6 @@
 [project]
 name = "accessible-line-mcp"
-version = "2.7.1"
+version = "2.8.0"
 description = "Background MCP server for LINE Desktop (Windows UI Automation) with a chat allowlist"
 readme = "README.md"
 authors = [

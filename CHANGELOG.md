@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-22
+
 ### Changed
 - A Watch now works while its chat is open behind other windows, popped out or in LINE's main
   window: LINE keeps new messages unread there until you go to the chat (plan/027). It pauses
