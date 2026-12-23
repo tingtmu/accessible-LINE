@@ -1,7 +1,9 @@
 # Project-scoped Codex config (Codex loads it only for trusted projects).
 [mcp_servers.line]
 command = "uv"
-args = ["run", "accessible-line-mcp"]
+# --no-sync: a re-sync fails while another server holds the .exe; run `uv sync` yourself
+# after a fresh clone or a dependency/version change.
+args = ["run", "--no-sync", "accessible-line-mcp"]
 startup_timeout_sec = 30
 tool_timeout_sec = 120
 # Codex passes only a fixed set of environment variables to MCP servers; forward the

@@ -47,8 +47,8 @@ sticker shape and zh-TW video placeholder; stickers send probe or park.
   - Use `.venv/Scripts/python.exe` (or `uv run --no-sync`) and `uv pip install`; in the
     release checklist use `uv lock --check` instead of `uv sync --locked`.
   - pyright: `.venv/Scripts/pyright --pythonpath .venv/Scripts/python.exe`.
-  - Stale servers also make Claude Code report `CONNECTION_CLOSED`: end them and restart.
-    opencode's background service respawns a server, so end its tree too.
+  - The repo's MCP configs use `--no-sync` (AGENTS.md). To `uv sync`, end running servers;
+    opencode's background service respawns one, so end its tree too.
 - The user's tray runs the editable `.venv` code. To pick up new code, Quit it from the tray
   menu, then start `.venv\Scripts\accessible-line-settings.exe`.
 - Stop test processes only by explicit PID. The venv `pythonw` is a launcher with a child,

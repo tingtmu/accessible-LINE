@@ -2,7 +2,7 @@
   "mcpServers": {
     "line": {
       "command": "uv",
-      "args": ["run", "accessible-line-mcp"]
+      "args": ["run", "--no-sync", "accessible-line-mcp"]
     }
   }
 }

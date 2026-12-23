@@ -16,6 +16,9 @@ do not over engineering. focus on long term maintainability and scalability and 
 - `uv run python scripts/privacy_check.py` - run before every commit; needs `.tmp/private-terms.txt`
   (real chat names, one per line; fails without it locally) and scans for emails, `C:\Users\<name>`,
   phones and tokens (`privacy-check: allow` on a line skips the pattern rules)
+- `.mcp.json` and `.codex/config.toml` start the server with `uv run --no-sync`: a re-sync fails
+  while a running server holds its `.exe` (MCP "connection closed", os error 32). Keep the flag;
+  after a clone or a dependency/version change, stop running servers and `uv sync`.
 
 ## Architecture (src/accessible_line/)
 `server.py` (MCP tools, thin) → `sending.py` (`App`, the one send path) → `config.py` (pydantic
