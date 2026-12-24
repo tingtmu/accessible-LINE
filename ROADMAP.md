@@ -5,6 +5,16 @@ the foreground, behind the input guard), scroll for older messages, settings tra
 auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `plan/` (not repeated here).
 
 ## Open
+Wanted by the user (2026-12-24), in this order:
+- **Multi-line send**: proven feasible (research/multiline.md: posted U+2028). Needs a plan:
+  today `send_message` refuses it (`multiline_text`).
+- **Search / read by date**: `read_messages` only returns the latest `limit` (max 300). Not
+  researched yet.
+- **Attachment content** (photos, files, stickers): UIA exposes placeholders only
+  (research/line-uia-tree.md, "Media items"). Untried idea: background capture of the chat
+  window (`PrintWindow`); redaction cannot cover images, so decide that first.
+
+Other:
 - **Clicking a toast while no tray runs does nothing.** WinRT toasts reach the tray from the
   notification center (plan/025), but only while it runs. Starting the tray from such a click
   needs a `LocalServer32` command, which would point into a uvx environment that moves

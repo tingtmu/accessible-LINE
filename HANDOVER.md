@@ -4,7 +4,11 @@ Session relay for the next session: only what is needed to pick up the work.
 Rewrite it whole at the end of each session (never append), drop anything done or stale,
 and keep it under 100 lines.
 
-## State (2026-12-22)
+## State (2026-12-24)
+- Asked the user's view of missing features; they want multi-line send, search / read by date and
+  attachment content (ROADMAP Open, in that order) and will pick them up later.
+- Multi-line was probed live and works (research/multiline.md, user confirmed the line breaks).
+  No product code changed.
 - **2.8.0 is released** (PyPI, tag `v2.8.0`, GitHub Release, MCP registry): a Watch works while
   its chat is open behind other windows (plan/027). No release is pending. Not checked live since
   2.7.0: the first-run welcome toast (accepted risk, plan/025).
@@ -24,7 +28,8 @@ and keep it under 100 lines.
 - `.tmp/private-terms.txt` exists on the dev PC (real group name only, user's choice).
 
 ## Next
-Ideas: a Start from a toast click while no tray runs (ROADMAP Open item); someone else's
+Multi-line send, when the user asks: plan/028 first (research/multiline.md "Implications").
+Other ideas: a Start from a toast click while no tray runs (ROADMAP Open item); someone else's
 sticker shape and zh-TW video placeholder; stickers send probe or park.
 
 ## Known limits / not verified
