@@ -7,8 +7,10 @@ and keep it under 100 lines.
 ## State (2026-12-24)
 - Asked the user's view of missing features; they want multi-line send, search / read by date and
   attachment content (ROADMAP Open, in that order) and will pick them up later.
-- Multi-line was probed live and works (research/multiline.md, user confirmed the line breaks).
-  No product code changed.
+- Probed live, no product code changed: multi-line send (research/multiline.md) works; search /
+  read by date and background capture (research/search-and-capture.md). The search calendar
+  takes the foreground: never click it. The findings are on branch `docs/feature-gaps`
+  (not pushed, not merged).
 - **2.8.0 is released** (PyPI, tag `v2.8.0`, GitHub Release, MCP registry): a Watch works while
   its chat is open behind other windows (plan/027). No release is pending. Not checked live since
   2.7.0: the first-run welcome toast (accepted risk, plan/025).
@@ -28,7 +30,7 @@ and keep it under 100 lines.
 - `.tmp/private-terms.txt` exists on the dev PC (real group name only, user's choice).
 
 ## Next
-Multi-line send, when the user asks: plan/028 first (research/multiline.md "Implications").
+Multi-line send, when the user asks: plan/028 first (research/multiline.md "Implications"). Then `since` / `until` (ROADMAP Open).
 Other ideas: a Start from a toast click while no tray runs (ROADMAP Open item); someone else's
 sticker shape and zh-TW video placeholder; stickers send probe or park.
 
