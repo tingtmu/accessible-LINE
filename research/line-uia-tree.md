@@ -89,6 +89,7 @@ Synthetic examples of the Names (sender, file names and times invented):
 - file (any type, also an .mp4 sent as a file): `Files, notes.md, 5:48 PM, Read 1`
 - someone else's video: `Alice, Video message, Video duration 12 seconds, 9:13 AM`
 - own sticker: `, 5:51 PM, Read 1` (empty body)
+- someone else's sticker: `Alice, , 9:14 AM` (sender, then an empty body; one group item, 2026-12-28)
 No thumbnail, alt text or content is exposed; reading the media itself would need the
 clipboard or saving files (hard rules). `parsing.media_kind` maps these to `media`. zh-TW
 UI (checked the same day): own photo `照片, <file name>`, file `檔案, <file name>`,

@@ -17,8 +17,8 @@ and keep it under 100 lines.
    - User's decisions (2026-12-28): permission per chat, off by default, never through MCP; photos,
      video covers and stickers; the agent's own copy on disk is acceptable if the settings app says so.
    - 2.9.0 already reads and keeps `chats[].attachments`, so Release B may write it.
-   - First live checks 1 to 4 of the plan (test group, user's go-ahead): they decide whether other
-     people's stickers and empty-name items can be included.
+   - Others' stickers can be told apart (checked). The user has no second account: checks 2 to 4 of
+     the plan use Keep Memo where possible; replies and bot cards stay unchecked, so the dialog says so.
    - Probe and synthetic images: `.tmp/t030/` (`probe.py <label> --scroll`, items after the text
      "T030 START" in a popped-out Keep Memo). Results: research/search-and-capture.md.
    - Return images without `structuredContent` (research/mcp-image-results.md).

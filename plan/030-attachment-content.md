@@ -110,7 +110,8 @@ mutex, with `READ_TIMEOUT` and the `reading` flag, like `read`.
 2. **Find the item**: after a fresh pop-out, first wait for two identical reads of the list, as
    `_read_stable` does (the view may not be built yet, or still be loading). Then number the loaded items as `read_messages` does. Not that many: `attachment_not_found`.
    No loading of older history here: `read_messages` already loaded what it numbered.
-3. **Bring it into view.** If the row is fully inside the list, nothing is posted. Otherwise the rules of
+3. **Bring it into view.** If the row is inside the list (within `EDGE_PX`: the last row can end 1 px
+   below it), nothing is posted. Otherwise the rules of
    `_read_older` apply unchanged: only from the bottom, not when another LINE window is under the
    list, behind the input guard, with its up and back budgets; a refusal is `attachment_not_in_view`.
    That includes a fresh pop-out that did not open at the bottom.
@@ -218,10 +219,11 @@ wrong crop shows as a wrong colour.
 Each needs the User's go-ahead. Keep Memo and the test group only, with synthetic images.
 
 Before Release B is written (they can change the design):
-1. **Others' items** in the test group: the names of someone else's sticker, photo and video, in the English
-   and zh-TW UI. If someone else's sticker cannot be told from a text message, only own stickers are
-   Attachments in the first version, and the description says so. Also here: a sticker sent as a reply
-   (is the quoted text in its row?) and other items with an empty name (a bot card).
+1. **Others' items.** Done for a sticker (2026-12-28): `<sender>, , <time>`, so others' stickers are
+   Attachments too; `parsing.py` must learn this form. The user has no second account, so others' photos
+   and videos rely on the names in research/line-uia-tree.md. Not checked: a sticker sent as a reply
+   (is the quoted text in its row?) and other items with an empty name (a bot card). Until they are,
+   the settings dialog says that message text may show in images.
 2. **Several photos sent together**: one item or many, and what the row shows.
 3. **A photo LINE has not downloaded yet**: does the row show a placeholder, and for how long?
 4. **A new message while scrolled up**: is there a banner with text, where, and is it in the crop?

@@ -55,6 +55,14 @@ stickers, all sent by the user; LINE in the background at 96 DPI. The foreground
 - Two captures 0.4 s apart were identical for some items and not for others (the overlays, or a
   scroll still moving), so equal captures cannot be the test for "ready".
 
+### Someone else's sticker (2026-12-28)
+One group item, read-only at the user's request; masked shapes only, the crop was deleted.
+- Name `<sender>, , <time>`: an empty body after the sender, so it can be told from text. Today's
+  `parsing.media_kind` returns `None` for it.
+- The row was 339 px high (a large sticker). The crop shows the sender's picture and name, the sticker,
+  clearly, and LINE's reaction button.
+- The last row ended 1 px below the list while at the bottom: "fully in view" needs the `EDGE_PX` tolerance.
+
 ## Calendar date jump
 - A posted click on a day cell scrolled the list to that date (visible dates went from the latest
   day to the chosen one and its neighbours). The calendar window stayed open; posted Escape
@@ -105,7 +113,7 @@ apply before the 300 cap; how far repeated or longer scrolling reaches is not me
 
 ## Not verified
 - A long chat; more than a few results in a group; read marks after a jump; zh-TW labels.
-- Capture of a minimized window; someone else's sticker, photo or video; photos sent together; a
+- Capture of a minimized window; someone else's photo or video; photos sent together; a
   thumbnail LINE has not downloaded; a display scale other than 100%.
 - A captured image cannot go through `redact.py`: decide consent and default before building.
 
