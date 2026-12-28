@@ -157,6 +157,9 @@ def test_alternate_paths_stay_schema_valid(env):
         out = {}
         read = await client.call_tool("read_messages", {"chat_name": "Keep Memo", "limit": 40})
         out["scrolled read"] = read
+        out["dated read"] = await client.call_tool(
+            "read_messages", {"chat_name": "Keep Memo", "since": "2026-12-01", "limit": 1}
+        )
         await client.call_tool("update_settings", {"changes": {"auto_popout": True}})
         out["after a change"] = await client.call_tool("get_status", {})
         app.store.path.write_text("{not json")
@@ -169,6 +172,7 @@ def test_alternate_paths_stay_schema_valid(env):
     for name, r in out.items():
         assert not r.is_error and r.structured_content == json.loads(text_of(r)), name
     assert out["scrolled read"].structured_content["scrolled"] is True
+    assert out["dated read"].structured_content["coverage"] == "limit_reached"
     status = out["after a change"].structured_content
     assert status["last_config_change"]["actor"] == "agent"
     assert "settings_error" in out["bad config"].structured_content

@@ -31,6 +31,8 @@ MESSAGES: dict[str, str] = {
     "timeout": "LINE UI Automation call timed out.",
     "internal_error": "Unexpected internal error (details are kept out of this message "
     "for privacy; see the server's stderr for the error type).",
+    "invalid_date_range": "Invalid since or until (see the detail). Both are optional local "
+    "calendar days as YYYY-MM-DD, inclusive, and since must not be later than until.",
     "send_disabled": "Sending is disabled (send_enabled is false in config.json).",
     "pending_review": "Sending is blocked until the user reviews the agent permission changes "
     "(agent_changes_to_review). Ask the user to open the accessible-LINE tray icon > "

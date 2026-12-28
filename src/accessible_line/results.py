@@ -26,6 +26,7 @@ from pydantic import (
 from .config import Settings
 
 Source = Literal["main_window", "main_window_switched", "popped_out_window", "popped_out_now"]
+Coverage = Literal["covered", "history_start", "limit_reached", "not_reached"]
 SendStatus = Literal["sent", "unconfirmed"]
 ScheduleWarning = Literal["send_disabled", "pending_review", "tray_starting", "tray_not_running"]
 
@@ -64,6 +65,10 @@ class MessagesRead(Result):
     messages: list[Message]
     scrolled: bool = False
     reached_top: bool = False
+    # Only with a date filter (plan/029):
+    coverage: Coverage | None = None  # how much of the range was loaded and returned
+    oldest_loaded: str | None = None  # YYYY-MM-DD of the oldest dated message loaded
+    undated: int | None = None  # left out: date unknown, may be in the range; absent: none
 
 
 class ReadMessagesResult(MessagesRead):

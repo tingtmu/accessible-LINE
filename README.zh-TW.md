@@ -129,7 +129,7 @@ tool_timeout_sec = 120
 |---|---|
 | `get_status` | 設定（含允許清單和等待你審查的 agent 變更）、config／稽核紀錄路徑、LINE 狀態、什麼擋住了傳送 |
 | `list_allowed_chats` | 聊天列表中看得到的允許清單聊天室（未讀數、預覽）。**不會**把任何訊息標為已讀 |
-| `read_messages(chat_name, limit)` | 允許清單中某個聊天室的最新訊息（最多 300 則；彈出的聊天室或主視窗的聊天室會捲動以讀取較舊的訊息） |
+| `read_messages(chat_name, limit, since, until)` | 允許清單中某個聊天室的最新訊息，或某幾天的訊息（最多 300 則；彈出的聊天室或主視窗的聊天室會捲動以讀取較舊的訊息） |
 | `send_message(chat_name, text, dry_run)` | 傳送一行訊息到允許傳送的聊天室 |
 | `schedule_message(chat_name, text, send_at, window_minutes)` | 排程稍後傳送的訊息；由系統匣 app 送出（預設需要你核准） |
 | `list_scheduled_messages` / `cancel_scheduled_message(id)` | 查看或取消排程訊息 |
@@ -164,6 +164,12 @@ separate window* 按鈕）。這會**讓 LINE 每個聊天室跳到前景一次*
 **較舊的訊息。** 在彈出的聊天室或 LINE 主視窗開著的聊天室中，如果 `read_messages` 的 `limit` 比 LINE 已載入的訊息多，
 它會在背景把聊天室往上捲（像打字一樣送視窗訊息給 LINE：你的滑鼠和鍵盤都不受影響）、讀取，
 再捲回最底部。如果你自己把聊天室往上捲了，或正在使用 LINE，它就不會動那個聊天室。在主視窗中，它還會確認聊天室仍是原本那個，你點到別的聊天室就會停止。
+
+**某個日期的訊息。** `since` 和 `until`（本地日期，格式 `YYYY-MM-DD`，頭尾都包含，可只給一個）只回傳
+那幾天的訊息，最多取最新的 `limit` 則。聊天室會往上捲到 `since` 為止，最多約 20 秒。`coverage` 說明結果有多完整：
+`covered`（範圍內全部，`undated` 除外）、`history_start`（這台電腦的 LINE 沒有更舊的訊息）、`limit_reached`
+（可能還有更多：請提高 `limit`）或 `not_reached`（可能有缺漏）。`oldest_loaded` 是這次讀到多久以前。
+日期不確定的訊息不會回傳，但會計入 `undated`。日期太久遠時，請自己把聊天室往上捲到那天再問一次；要讀最近幾天時，聊天室必須在最底部。
 
 ## 設定 app（系統匣圖示）
 MCP server 第一次執行時會啟動一個小小的系統匣圖示（`accessible-line-settings`）。點它就能

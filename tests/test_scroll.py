@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
-from accessible_line import line_ui
+from accessible_line import dates, line_ui, sending, server
 from accessible_line.errors import LineError
 from accessible_line.nodes import DictNode
 from tests.fakes import LINE_PID, MAIN_HWND, FakeLine
@@ -204,3 +206,155 @@ def test_main_window_user_click_mid_scroll_discards_a_final_read():
     fake.poster.wheel = click
     out = read(fake, 20)
     assert out.count == 12 and all(m.untrusted_text.startswith("memo") for m in out.messages)
+
+
+# -- by date (plan/029) -------------------------------------------------------
+
+
+def by_day(per_day: int = 10, loaded_days: int = 2) -> FakeLine:
+    """December 1 to 9, `per_day` messages each; only the last `loaded_days` are loaded."""
+    fake = FakeLine()
+    fake.popped = ["Keep Memo"]
+    items = []
+    for d in range(1, 10):
+        items.append(f"December {d}, 2026")
+        items += [f"d{d} m{i}, 9:{i:02d} AM" for i in range(per_day)]
+    cut = len(items) - loaded_days * (per_day + 1)
+    fake.older["Keep Memo"], fake.chats["Keep Memo"] = items[:cut], items[cut:]
+    return fake
+
+
+def read_days(fake: FakeLine, since=None, until=None, limit=300, **kw):
+    days = dates.parse_range(since, until, date(2026, 12, 20))
+    return fake.ui().read("Keep Memo", limit, allow_switch=False, days=days, **kw)
+
+
+def test_dated_read_scrolls_to_since_and_stops():
+    fake = by_day()
+    out = read_days(fake, "2026-12-05", "2026-12-05")
+    assert [m.date for m in out.messages] == ["December 5, 2026"] * 10
+    assert out.coverage == "covered" and out.scrolled and not out.reached_top
+    assert out.undated is None
+    assert fake.older["Keep Memo"], "stopped before the start of the chat"
+    assert fake.scroll["Keep Memo"] == 0
+
+
+def test_dated_read_within_the_loaded_messages_does_not_scroll():
+    fake = by_day()
+    out = read_days(fake, "2026-12-09", "2026-12-09")
+    assert out.count == 10 and out.coverage == "covered" and not out.scrolled
+    assert out.oldest_loaded == "2026-12-08" and "wheel" not in fake.poster.log
+
+
+def test_dated_read_stops_once_limit_messages_match():
+    fake = by_day()
+    out = read_days(fake, "2026-12-01", "2026-12-07", limit=3)
+    assert [m.untrusted_text for m in out.messages] == ["d7 m7", "d7 m8", "d7 m9"]
+    assert out.coverage == "limit_reached" and len(fake.older["Keep Memo"]) > 50
+
+
+def test_dated_read_before_the_history():
+    out = read_days(by_day(per_day=2), "2026-11-01", "2026-11-02")
+    assert out.count == 0 and out.coverage == "history_start" and out.reached_top
+    assert out.oldest_loaded == "2026-12-01"
+
+
+def test_dated_read_out_of_time_says_not_reached(monkeypatch):
+    monkeypatch.setattr(line_ui, "SCROLL_UP_BY", 0.3)
+    fake = by_day()
+    out = read_days(fake, "2026-12-01", "2026-12-01")
+    assert out.count == 0 and out.coverage == "not_reached" and out.scrolled
+    assert out.oldest_loaded and out.oldest_loaded > "2026-12-01"
+    assert fake.scroll["Keep Memo"] == 0
+
+
+def test_dated_read_when_the_user_scrolled_up():
+    fake = by_day()
+    fake.scroll["Keep Memo"] = 1
+    today = read_days(fake, "2026-12-09")  # newer messages may not be loaded
+    assert today.coverage == "not_reached" and today.count == 10 and not today.scrolled
+    past = read_days(fake, "2026-12-09", "2026-12-09")
+    assert past.coverage == "not_reached"
+    fake.chats["Keep Memo"] = fake.older["Keep Memo"] + fake.chats["Keep Memo"]
+    assert read_days(fake, "2026-12-05", "2026-12-06").coverage == "covered"
+    assert fake.scroll["Keep Memo"] == 1 and "wheel" not in fake.poster.log
+
+
+def test_dated_read_while_the_user_is_busy_in_line():
+    fake = by_day()
+    fake.fg_pid, fake.idle_ms = LINE_PID, 100
+    out = read_days(fake, "2026-12-05", "2026-12-05")
+    assert (out.count, out.coverage, out.scrolled) == (0, "not_reached", False)
+
+
+def test_dated_read_thrown_away_at_the_top_does_not_claim_the_top():
+    fake = by_day(per_day=1)
+    fake.older["Keep Memo"] = []
+    fake.fg_pid = LINE_PID
+    orig = fake.poster.wheel
+
+    def moves(hwnd: int, x: int, y: int, notches: int) -> None:
+        orig(hwnd, x, y, notches)
+        fake.input_time += 1
+
+    fake.poster.wheel = moves
+    out = read_days(fake, "2026-12-01", "2026-12-01")
+    assert out.coverage == "not_reached" and out.scrolled and not out.reached_top
+
+
+def test_dated_read_after_a_pop_out_and_in_the_main_window():
+    fake = by_day()
+    fake.popped = []
+    out = read_days(fake, "2026-12-05", "2026-12-05", allow_popout=True)
+    assert out.source == "popped_out_now" and out.count == 10 and out.coverage == "covered"
+    fake = by_day()
+    fake.popped, fake.open_chat = [], "Keep Memo"
+    out = read_days(fake, "2026-12-05", "2026-12-05")
+    assert out.source == "main_window" and out.count == 10 and out.coverage == "covered"
+
+
+def test_dated_read_of_a_list_without_layout_proves_nothing(monkeypatch):
+    fake = by_day()
+    monkeypatch.setattr("tests.fakes.LIST_RECT", (0, 0, 0, 0))
+    out = read_days(fake, "2026-12-09")
+    assert out.coverage == "not_reached" and not out.scrolled
+
+
+def test_dated_read_is_redacted():
+    fake = by_day()
+    fake.chats["Keep Memo"].append("card " + "4" + "1" * 15 + ", 9:30 AM")
+    out = read_days(fake, "2026-12-09", "2026-12-09")
+    assert out.messages[-1].untrusted_text == "card [REDACTED:card_number]"
+
+
+def test_new_window_stability_ignores_the_filter(monkeypatch):
+    """Two empty filtered reads of a list that is still loading are not "stable"."""
+    fake = by_day()
+    fake.popped = []
+    full = fake.chats["Keep Memo"]
+    fake.chats["Keep Memo"] = ["December 1, 2026", "loading, 9:00 AM"]
+    real, calls = line_ui.message_names, {"n": 0}
+
+    def loading(panel):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            fake.chats["Keep Memo"] = ["December 1, 2026", "loading, 9:00 AM", "more, 9:01 AM"]
+        if calls["n"] == 3:
+            fake.chats["Keep Memo"] = full
+        return real(panel)
+
+    monkeypatch.setattr(line_ui, "message_names", loading)
+    out = read_days(fake, "2026-12-09", "2026-12-09", allow_popout=True)
+    assert out.count == 10 and calls["n"] >= 3
+
+
+def test_undated_calls_carry_no_date_fields():
+    out = read(memo_with_history(30), 20)
+    assert out.coverage is None and out.oldest_loaded is None and out.undated is None
+
+
+def test_the_time_budget_fits_the_read_timeout():
+    last_step = 2.5  # the wait for growth at the top (grow_wait 2 s) and one more read
+    way_back = line_ui.SCROLL_BACK_BY - line_ui.SCROLL_UP_BY - last_step
+    assert way_back >= line_ui.SCROLL_BUDGET * 0.55  # back took half as long as the climb
+    assert sending.LINE_WAIT + line_ui.SCROLL_BACK_BY < server.READ_TIMEOUT

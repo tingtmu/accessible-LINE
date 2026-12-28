@@ -25,7 +25,7 @@ do not over engineering. focus on long term maintainability and scalability and 
 settings, atomic save) / `policy.py` (allowlist, send checks, permission-widening detection) /
 `audit.py` (JSONL) / `schedule.py` (`scheduled.json`, Scheduled message states) → `worker.py`
 (one dedicated UIA/COM thread; timeouts restart it) → `line_ui.py` (LINE logic over the
-`nodes.py` tree abstraction) + `parsing.py` (en/zh-TW strings) + `winapi.py` (Win32,
+`nodes.py` tree abstraction) + `parsing.py` (en/zh-TW strings) + `dates.py` (date filter) + `winapi.py` (Win32,
 read-only except the foreground hand-back) + `postinput.py` (the only input:
 PostMessage to LINE's window). `winmutex.py`: named mutexes shared across processes (UI calls
 that may post input, send and read, hold the session-wide LINE mutex on their worker thread).

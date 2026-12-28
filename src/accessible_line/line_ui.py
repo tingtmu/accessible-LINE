@@ -11,9 +11,10 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import NoReturn, Protocol
+from typing import Any, NoReturn, Protocol
 
-from . import parsing, redact
+from . import dates, parsing, redact
+from .dates import DateRange
 from .errors import LineError
 from .nodes import Node, find_first
 from .policy import mention_trigger
@@ -27,7 +28,10 @@ _NEWLINES = "\r\n\u2029"
 IDLE_MS = 1500  # with LINE in front: no user input for this long before typing or scrolling
 IDLE_WAIT = 5.0  # how long to wait for that
 SCROLL_BURST = 20  # wheel notches per step (one posted message each)
-SCROLL_BUDGET = 10.0  # seconds to scroll up for older messages; the same again to scroll back
+# Seconds (plan/029; all of it plus the LINE mutex wait must fit server.READ_TIMEOUT):
+SCROLL_BUDGET = 20.0  # to scroll up for older messages; the same again to scroll back
+SCROLL_UP_BY = 26.0  # up ends by this long after the read began (a pop-out may be slow)
+SCROLL_BACK_BY = 40.5  # and the way back by this
 EDGE_PX = 2
 HAND_BACK_WAIT = 2.0  # how long LINE may take to activate a new popped-out window
 HAND_BACK_SETTLE = 0.3
@@ -680,21 +684,25 @@ class LineUi:
         group: bool = False,
         allow_popout: bool = False,
         redact_text: bool = True,
+        days: DateRange | None = None,
     ) -> MessagesRead:
         """`redact_text`: message text is redacted (plan/016) unless the user turned it off.
+        `days`: only messages of these days, before `limit` (plan/029).
         The one place message text leaves this module."""
+        started = time.monotonic()
         win, panel, source = self._locate(
             name, allow_switch, strict=False, group=group, allow_popout=allow_popout
         )
-        result = self._read_stable(panel, name, limit, source)
-        if result.count < limit and source in _POPPED_SOURCES:
-            result = self._read_older(win, panel, limit, result)
-        elif result.count < limit and source in _MAIN_SOURCES and win.root is not None:
+        result = self._read_stable(panel, name, limit, source, days)
+        more = _wants_older(result, limit)
+        if more and source in _POPPED_SOURCES:
+            result = self._read_older(win, panel, limit, result, days, started)
+        elif more and source in _MAIN_SOURCES and win.root is not None:
             # The main window's chat can change under us (the user clicks another chat): a
             # scroll and the final read only go on while it still shows `name` (plan/018).
             root = win.root
             result = self._read_older(
-                win, panel, limit, result,
+                win, panel, limit, result, days, started,
                 still=lambda: shows_chat(root, _chat_panel(root), name, group),
             )  # fmt: skip
         if not redact_text:
@@ -703,30 +711,42 @@ class LineUi:
                 for m in result.messages]  # fmt: skip
         return result.model_copy(update={"messages": msgs})
 
-    def _read_stable(self, panel: Node, name: str, limit: int, source: Source) -> MessagesRead:
+    def _read_stable(
+        self, panel: Node, name: str, limit: int, source: Source, days: DateRange | None = None
+    ) -> MessagesRead:
         if source not in ("main_window_switched", "popped_out_now"):
-            return _messages(panel, name, limit, source)
+            return self._pick(panel, message_names(panel), name, limit, source, days)
         # Require two identical reads so a message list that lags behind the header (still
         # showing the previous chat, or still loading in a new window) is never returned.
         # A new window's message view may not be built yet: not ready, not unrecognized.
+        # Compared without `days`: two empty filtered results would prove nothing.
         new_window = source == "popped_out_now"
         deadline = time.monotonic() + (
             max(self._switch_timeout, 3.0) if new_window else self._switch_timeout
         )
         previous = None
         while True:
+            names: list[str] = []
             try:
-                current = _messages(panel, name, limit, source)
+                names = message_names(panel)
+                current = _messages(names, name, limit, source)
             except LineError as exc:
                 if not new_window or exc.code != "ui_not_recognized":
                     raise
                 current = None
             if current is not None and current == previous:
-                return current
+                return self._pick(panel, names, name, limit, source, days)
             previous = current
             if time.monotonic() >= deadline:
                 raise LineError("popout_failed" if new_window else "switch_failed")
             time.sleep(0.15)
+
+    @staticmethod
+    def _pick(
+        panel: Node, names: list[str], name: str, limit: int, source: Source, days: DateRange | None
+    ) -> MessagesRead:
+        at_bottom = days is not None and _at_bottom(_message_list(panel))
+        return _messages(names, name, limit, source, days, at_bottom)
 
     def _read_older(
         self,
@@ -734,10 +754,14 @@ class LineUi:
         panel: Node,
         limit: int,
         loaded: MessagesRead,
+        days: DateRange | None,
+        started: float,
         still: Callable[[], bool] = lambda: True,
     ) -> MessagesRead:
-        """Scroll a chat up with posted wheel messages until `limit` messages are
-        loaded, the top is reached or the budget runs out; read; scroll back to the bottom.
+        """Scroll a chat up with posted wheel messages until `limit` messages (with `days`:
+        the start of the range, or `limit` messages in it) are loaded, the top is reached or
+        the budget runs out (it also counts from `started`, the start of the read); read;
+        scroll back to the bottom.
 
         Skipped (the loaded messages are returned, scrolled false) when the user has scrolled up to read
         something (never move their place), when another LINE window is under the list
@@ -770,13 +794,17 @@ class LineUi:
         up = 0
         reached_top = False
 
+        def current() -> MessagesRead:  # the climb started at the bottom (checked above)
+            names = message_names(panel)
+            return _messages(names, loaded.chat_name, limit, loaded.source, days, True, reached_top)
+
         def wheel(notches: int) -> None:
             nonlocal up
             self._poster.wheel(hwnd, cx, cy, notches)
             up += notches
 
         try:
-            deadline = time.monotonic() + SCROLL_BUDGET
+            deadline = min(time.monotonic() + SCROLL_BUDGET, started + SCROLL_UP_BY)
             while guard.ok() and time.monotonic() < deadline:
                 items = _texts(lst)
                 if items and items[0].rect()[1] >= top - EDGE_PX:  # top of what is loaded
@@ -792,31 +820,35 @@ class LineUi:
                 else:
                     wheel(SCROLL_BURST)
                     time.sleep(0.15)
-                if not same_chat() or len(parsing.parse_messages(message_names(panel))) >= limit:
+                if not same_chat():
+                    break
+                if not _wants_older(current(), limit):
                     break
             # The header and the list change at different times when the user clicks another
             # chat: read only while neither the guard nor the header objects, and once more
             # after the read (a click during it may have swapped the list under us).
             result = loaded
             if guard.ok() and same_chat():
-                read = _messages(panel, loaded.chat_name, limit, loaded.source)
+                read = current()
                 if guard.ok() and same_chat():
                     result = read
         finally:
             if up and same_chat():  # never scroll a chat the user switched to
-                self._scroll_back(lst, hwnd, cx, cy, bottom, guard, same_chat)
+                self._scroll_back(lst, hwnd, cx, cy, bottom, guard, started, same_chat)
+        if days is not None and result is loaded:
+            reached_top = False  # what was read at the top was thrown away
         return result.model_copy(update={"scrolled": up > 0, "reached_top": reached_top})
 
     def _scroll_back(
         self, lst: Node, hwnd: int, cx: int, cy: int, bottom: int, guard: InputGuard,
-        same_chat: Callable[[], bool] = lambda: True,
+        started: float, same_chat: Callable[[], bool] = lambda: True,
     ) -> None:  # fmt: skip
         """Back to the bottom (the *current* last item in view: new messages may have come).
         A mere mouse move must not leave the chat parked on old history (later reads would
         take that for the user's own scrolling), so this stops only while LINE is in front
         and a key or mouse button is held. Never raises (runs in a finally)."""
         try:
-            deadline = time.monotonic() + SCROLL_BUDGET
+            deadline = min(time.monotonic() + SCROLL_BUDGET, started + SCROLL_BACK_BY)
             while time.monotonic() < deadline:
                 if self._line_in_foreground() and self._desktop.keys_down():
                     break
@@ -1085,10 +1117,41 @@ def _is_new_last(panel: Node, before: list[str], final: str) -> bool:
     return bool(msgs) and msgs[-1].text == final
 
 
-def _messages(panel: Node, chat_name: str, limit: int, source: Source) -> MessagesRead:
-    items = message_names(panel)
-    msgs = parsing.parse_messages(items)
-    picked = msgs[-limit:] if limit > 0 else []
+def _at_bottom(lst: Node) -> bool:
+    left, top, right, bottom = lst.rect()
+    items = _texts(lst)
+    if right - left < 4 or bottom - top < 4 or not items:  # no usable layout
+        return False
+    return items[-1].rect()[3] <= bottom + EDGE_PX
+
+
+def _wants_older(result: MessagesRead, limit: int) -> bool:
+    if result.coverage is None:  # no date filter
+        return result.count < limit
+    return result.coverage == "not_reached"
+
+
+def _messages(
+    items: list[str],
+    chat_name: str,
+    limit: int,
+    source: Source,
+    days: DateRange | None = None,
+    at_bottom: bool = False,
+    reached_top: bool = False,
+) -> MessagesRead:
+    extra: dict[str, Any] = {}
+    if days is None:
+        msgs = parsing.parse_messages(items)
+        picked = msgs[-limit:] if limit > 0 else []
+    else:
+        sel = dates.select(items, limit, days, at_bottom, reached_top)
+        picked = sel.picked
+        extra = {
+            "coverage": sel.coverage,
+            "oldest_loaded": sel.oldest.isoformat() if sel.oldest else None,
+            "undated": sel.undated or None,
+        }
     return MessagesRead(
         chat_name=chat_name,
         source=source,
@@ -1097,6 +1160,7 @@ def _messages(panel: Node, chat_name: str, limit: int, source: Source) -> Messag
             Message(untrusted_text=m.text, time=m.time, date=m.date, read=m.read, media=m.media)
             for m in picked
         ],
+        **extra,
     )
 
 

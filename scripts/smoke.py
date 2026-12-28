@@ -97,6 +97,7 @@ async def run(
             print("!! tools without an outputSchema:", no_schema)
 
         bad = "__definitely_not_allowed__"
+        today = datetime.now().date().isoformat()
         text = "accessible-LINE smoke " + datetime.now().isoformat(timespec="seconds")
         if group:  # "@" spots that do not open LINE's mention list (plan/005)
             text += f" a@{at} 你好@{at} (@{at} ,@{at} [x]@{at} a＠{at}"
@@ -106,6 +107,13 @@ async def run(
             ("read_messages", {"chat_name": chat, "limit": 5}, False),
             # More than LINE has loaded: scrolls a popped-out chat up and back (plan/008).
             ("read_messages", {"chat_name": chat, "limit": 150}, False),
+            # One day (plan/029): only that day, and coverage says if it is complete.
+            (
+                "read_messages",
+                {"chat_name": chat, "limit": 300, "since": today, "until": today},
+                False,
+            ),
+            ("read_messages", {"chat_name": chat, "since": "yesterday"}, True),
             ("read_messages", {"chat_name": bad}, True),
             ("send_message", {"chat_name": chat, "text": text, "dry_run": True}, False),
             ("send_message", {"chat_name": bad, "text": text}, True),
@@ -154,6 +162,16 @@ async def run(
             if name == "read_messages" and args.get("limit") == 150 and not result.is_error:
                 print("   scrolled:", payload.get("scrolled"), "reached_top:",
                       payload.get("reached_top"), "count:", payload.get("count"))  # fmt: skip
+            if name == "read_messages" and "until" in args and not result.is_error:
+                print("   coverage:", payload.get("coverage"), "count:", payload.get("count"),
+                      "undated:", payload.get("undated"), "dates:",
+                      sorted({m.get("date") for m in payload["messages"]}, key=str))  # fmt: skip
+                if (
+                    "coverage" not in payload
+                    or len({m.get("date") for m in payload["messages"]}) > 1
+                ):
+                    failures += 1
+                    print("!! dated read without coverage or with more than one day")
             if name == "list_allowed_chats" and not result.is_error:
                 names = {c["name"] for c in payload["chats"]}
                 if names != {chat}:

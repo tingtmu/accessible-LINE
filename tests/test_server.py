@@ -596,6 +596,34 @@ def test_read_limit_capped_at_300_and_scroll_fields(env):
     assert wire["messages"][-1]["date"]  # unknown fields are omitted, known ones kept
 
 
+def test_read_by_date(env):
+    """plan/029: the default Keep Memo holds only December 1, 2026."""
+    fake, _app = env
+    fake.popped = ["Keep Memo"]
+    fake.chats["Keep Memo"] += ["December 3, 2026", "third, 8:00 AM"]
+    wire = server.read_messages("Keep Memo", since="2026-12-02").model_dump(mode="json")
+    assert [m["untrusted_text"] for m in wire["messages"]] == ["third"]
+    assert wire["coverage"] == "covered" and wire["oldest_loaded"] == "2026-12-01"
+    assert "undated" not in wire
+    empty = server.read_messages("Keep Memo", since="2026-12-02", until="2026-12-02")
+    assert empty.count == 0 and empty.coverage == "covered"
+    assert "coverage" not in server.read_messages("Keep Memo").model_dump(mode="json")
+
+
+@pytest.mark.parametrize(
+    "args", [{"since": "yesterday"}, {"until": ""}, {"since": "2026-12-02", "until": "2026-12-01"}]
+)
+def test_bad_dates_are_refused_before_line_is_touched(env, args):
+    _fake, app = env
+    app._ui_call = lambda fn: pytest.fail("LINE was used")
+    with pytest.raises(ToolError) as e:
+        server.read_messages("Keep Memo", **args)
+    assert str(e.value).startswith("invalid_date_range") and "yesterday" not in str(e.value)
+    with pytest.raises(ToolError) as e:
+        server.read_messages(SECRET_CHAT, **args)
+    assert str(e.value).startswith("not_allowed")
+
+
 def test_calls_refused_while_a_read_is_still_scrolling(env):
     _fake, app = env
     app.reading.set()  # a timed-out read is still running on the abandoned worker thread

@@ -138,7 +138,7 @@ Read (M1) and send (M2). See [ROADMAP.md](ROADMAP.md).
 |---|---|
 | `get_status` | Settings (with the allowlist and agent changes awaiting your review), config/audit paths, LINE state, what blocks a send |
 | `list_allowed_chats` | Allowlisted chats as seen in the chat list (unread count, preview). Does **not** mark anything read |
-| `read_messages(chat_name, limit)` | Latest messages of an allowlisted chat (up to 300; scrolls the chat for older ones) |
+| `read_messages(chat_name, limit, since, until)` | Latest messages of an allowlisted chat, or those of certain days (up to 300; scrolls the chat for older ones) |
 | `send_message(chat_name, text, dry_run)` | Send a one-line message to a chat allowed to send |
 | `schedule_message(chat_name, text, send_at, window_minutes)` | Schedule a message for later; the tray app sends it (needs your approval by default) |
 | `list_scheduled_messages` / `cancel_scheduled_message(id)` | See or cancel scheduled messages |
@@ -185,6 +185,15 @@ typing: your mouse and keyboard are untouched), reads, and scrolls back to the b
 leaves the chat alone if you have scrolled it up yourself or are using LINE. In the main
 window it also checks that the chat is still the one it started with, and stops if you click
 another chat.
+
+**Messages of a date.** `since` and `until` (local days as `YYYY-MM-DD`, both inclusive, either
+may be left out) return only messages of those days, the newest `limit` of them. The chat is
+scrolled up until `since` is reached, for at most about 20 seconds. `coverage` says how complete
+the result is: `covered` (everything in the range, apart from `undated`), `history_start` (LINE shows nothing older on
+this PC), `limit_reached` (there may be more: raise `limit`) or `not_reached` (messages may be missing).
+`oldest_loaded` is how far back the read got. Messages whose date is not certain are left
+out and counted in `undated`. For a date that is too far back, scroll the chat up to it yourself, then
+ask again. For recent days, the chat must be at the bottom.
 
 ## Settings app (tray icon)
 The MCP server starts a small tray icon (`accessible-line-settings`) the first time it runs.
