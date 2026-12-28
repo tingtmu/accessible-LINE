@@ -7,12 +7,11 @@ auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `pla
 ## Open
 Wanted by the user:
 - **View images** (plan/030, released in 2.10.0), open checks: a photo
-  LINE has not downloaded, a message arriving while scrolled up, others' videos, bot cards.
+  LINE has not downloaded, others' videos.
   The full-size photo and file contents stay out: saving needs a file dialog or the clipboard, and
   LINE's photo viewer is expected to take the foreground (not tested).
-- **Read by date, open checks** (plan/029, "Live checks"): a chat long enough to use the
-  whole 20 s climb, and a fresh pop-out with unread messages (is it at the bottom? `read` does
-  not scroll if not; without unread messages it was).
+- **Read by date, open checks** (plan/029, "Live checks"): a fresh pop-out with unread
+  messages (is it at the bottom? `read` does not scroll if not; without unread messages it was).
 - **Search by keyword in a chat**: the search bar and its result jumps work in the background
   (research/search-and-capture.md); not known is which visible message matched. Never the calendar.
 

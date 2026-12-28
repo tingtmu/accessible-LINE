@@ -12,14 +12,14 @@ and keep it under 100 lines.
 ## Next
 1. The user updates and restarts every client (and the tray), then may turn Images on for a chat: servers
    older than 2.9.0 report `config_invalid` once it is on.
-2. View images, open checks (plan/030, "Live results"): others' videos, a photo LINE has not downloaded, bot
-   cards, the zh-TW reply form. The user has no second account. Probe scripts: `.tmp/t030/` (`live.py
+2. View images, open checks (plan/030, "Live results"): others' videos, a photo LINE has not downloaded,
+   the zh-TW reply form. The user has no second account. Probe scripts: `.tmp/t030/` (`live.py
    <numbers>`, `agents.py`, `other_photo.py`).
 3. Then keyword search or the open checks in ROADMAP.
 
 ## Known limits / not verified
-- Not checked live: `@` at a line start in a group (refused, assumed); a dated read that uses the
-  whole 20 s climb; a fresh pop-out with unread messages; the welcome toast (plan/025).
+- Not checked live: `@` at a line start in a group (refused, assumed); a fresh pop-out with unread
+  messages; the welcome toast (plan/025).
 - Images: replies and files have no number; `clipped` when the chat window is lower than the picture.
 - `read` does not scroll while another LINE window overlaps the chat's list: move them apart.
 - Multi-line cleanup: if the user moves the caret to another line mid-send, part of our text stays
