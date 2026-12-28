@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `send_message` and `schedule_message` accept several lines (plan/028). Line breaks at the
+  start and end of the text are dropped. The Scheduled messages window shows every line.
+- `read_messages` takes `since` and `until` (`YYYY-MM-DD`, both inclusive) to read the messages of
+  certain days (plan/029). `coverage` says whether all of them were read; `undated` counts
+  messages whose day is not certain. A bad range is `invalid_date_range`.
+
+### Changed
+- `read_messages` scrolls up for at most 20 seconds (was 10) to load older messages.
+- In a group chat, `@` at the start of any line is refused (`mention_text`).
+- A line break in `message_prefix` is refused as `invalid_text`; `multiline_text` is gone.
+- The `input_changed` message says to clear our leftover text from LINE's message box.
+
 ## [2.8.0] - 2026-12-22
 
 ### Changed

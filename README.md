@@ -139,7 +139,7 @@ Read (M1) and send (M2). See [ROADMAP.md](ROADMAP.md).
 | `get_status` | Settings (with the allowlist and agent changes awaiting your review), config/audit paths, LINE state, what blocks a send |
 | `list_allowed_chats` | Allowlisted chats as seen in the chat list (unread count, preview). Does **not** mark anything read |
 | `read_messages(chat_name, limit, since, until)` | Latest messages of an allowlisted chat, or those of certain days (up to 300; scrolls the chat for older ones) |
-| `send_message(chat_name, text, dry_run)` | Send a one-line message to a chat allowed to send |
+| `send_message(chat_name, text, dry_run)` | Send a message (one or more lines) to a chat allowed to send |
 | `schedule_message(chat_name, text, send_at, window_minutes)` | Schedule a message for later; the tray app sends it (needs your approval by default) |
 | `list_scheduled_messages` / `cancel_scheduled_message(id)` | See or cancel scheduled messages |
 | `watch_chat(chat_name, hours)` / `list_watches(wait_seconds)` / `cancel_watch(watch_id)` | Be told (by the tray app) when a chat gets its next message; no text is shown, read it with `read_messages` |
@@ -253,8 +253,9 @@ default; turn it off to block all sending).
   1.5 s (and no Shift/Ctrl/Alt/Win key or mouse button is held), and stops as soon as you
   do; then it removes its text and returns `line_in_use`, so nothing mixes with your typing.
   The chat's message box must be empty: a draft is never touched (`input_not_empty`). The chat must already be open in LINE's main window or popped
-  out: sending never switches chats. One line only: any line break (even a trailing
-  one) is refused with `multiline_text` and nothing is typed, because a posted Return sends.
+  out: sending never switches chats. Line breaks are kept, empty lines
+  included; those at the very start and end are dropped, and `message_prefix` cannot hold one.
+  `read_messages` shows such a message on one line, because LINE exposes it that way.
 - **Limits:** `max_length`, `rate_limit` (counted from the audit log: every send that got
   as far as typing, failed ones included; a send refused before typing does not count), and `message_prefix` (put in front of every message, e.g. `"[bot] "`).
   `dry_run_default: true` makes every send a dry run unless the agent passes
@@ -266,7 +267,8 @@ default; turn it off to block all sending).
   access can, and so can an agent with screen-control (computer-use / UI Automation) tools,
   which could press *Approve all*.
 - **Outcomes:** `sent` (seen in the chat) or `unconfirmed` (LINE took it, not seen yet). On
-  `send_unknown`, `send_failed` or `input_changed`, check LINE before trying again. If you
+  `send_unknown`, `send_failed` or `input_changed`, check LINE before trying again; after `input_changed`, clear any
+  text of ours left in the message box, or your next Enter sends it. If you
   type into the same chat at the very moment a send runs, the two can still mix.
 - The audit log records each attempt (chat, length, outcome), never the text.
 
@@ -359,7 +361,7 @@ before you turn redaction off.
   `Family, 4 people` has the full name as its title and is refused). A group in LINE's main
   window is refused (`group_not_popped_out`). Entries without `group` keep exact matching.
   A chat is identified by its name: another group renamed to the same name would also match.
-- Mentions are not supported: in a group, an `@` (or `＠`) at the start of the message or
+- Mentions are not supported: in a group, an `@` (or `＠`) at the start of a line or
   after a space is refused (`mention_text`), because it opens LINE's mention suggestions,
   which could change what Return sends. Other `@`, as in `me@example.com` or after CJK text, are sent.
 

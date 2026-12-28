@@ -320,16 +320,15 @@ def test_send_message_refusals_never_log_other_names(send_env):
     assert fake.poster.log == []
 
 
-@pytest.mark.parametrize("dry_run", [False, True])
-@pytest.mark.parametrize("text", ["zq1\nzq2", "zq1\r\nzq2", "zq1\rzq2", "zq1zq2\n"])
-def test_send_message_refuses_multiline_before_any_ui(send_env, text, dry_run):
+def test_send_message_multiline_dry_run_and_send(send_env):
     fake, app = send_env
-    with pytest.raises(ToolError) as e:
-        server.send_message("Keep Memo", text, dry_run=dry_run)
-    assert str(e.value).startswith("multiline_text")
-    assert fake.poster.log == [] and fake.sent == []  # nothing posted, nothing sent
-    events = audit_events(app)
-    assert [(x["event"], x["code"]) for x in events] == [("send_refused", "multiline_text")]
+    text, final = "zq1\r\n\r\nzq2\r\n", "[bot] zq1\n\nzq2"
+    out = server.send_message("Keep Memo", text, dry_run=True)
+    assert out.final_text == final and out.length == len(final)
+    assert fake.poster.log == []
+    out = server.send_message("Keep Memo", text)
+    assert out.status == "sent" and out.length == len(final)
+    assert fake.sent == [("Keep Memo", final)]
     assert "zq1" not in app.audit.path.read_text(encoding="utf-8")  # text never logged
 
 

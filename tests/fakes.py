@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 from accessible_line.line_ui import MAIN_CLASS, LineUi, Window
@@ -161,6 +162,8 @@ class FakePoster:
             if self.fail_chars_after == 0:
                 raise OSError("PostMessage failed")
             self.fail_chars_after -= 1
+        # Live (research/multiline.md): U+2028 inserts a line break, a posted LF is ignored.
+        text = text.replace("\n", "").replace("\u2028", "\n")
         chat = self.fake.focus
         if chat == SEARCH and hwnd == MAIN_HWND:
             f = self.fake
@@ -187,7 +190,8 @@ class FakePoster:
             self.fake.inputs[chat] = value + "\n"
             self.caret = len(value) + 1
         elif value and self.fake.enter_sends:
-            self.fake.chats[chat].append(f"{value}, 9:10 PM")
+            shown = re.sub(r"\n+", " ", value)  # LINE's item Name joins lines with a space
+            self.fake.chats[chat].append(f"{shown}, 9:10 PM")
             self.fake.sent.append((chat, value))
             self.fake.inputs[chat] = ""
             self.caret = 0
@@ -215,7 +219,12 @@ class FakePoster:
     def end(self, hwnd: int) -> None:
         self.log.append("end")
         f = self.fake
-        self.caret = len(f.search) if f.focus == SEARCH else len(f.inputs.get(f.focus or "", ""))
+        if f.focus == SEARCH:
+            self.caret = len(f.search)
+            return
+        value = f.inputs.get(f.focus or "", "")
+        stop = value.find("\n", self.caret)  # Qt: End stops at the end of the caret's line
+        self.caret = len(value) if stop < 0 else stop
 
     def backspace(self, hwnd: int, count: int) -> None:
         self.log.append("backspace")

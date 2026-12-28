@@ -4,37 +4,41 @@ Session relay for the next session: only what is needed to pick up the work.
 Rewrite it whole at the end of each session (never append), drop anything done or stale,
 and keep it under 100 lines.
 
-## State (2026-12-24)
-- Asked the user's view of missing features; they want multi-line send, search / read by date and
-  attachment content (ROADMAP Open, in that order) and will pick them up later.
-- Probed live, no product code changed: multi-line send (research/multiline.md) works; search /
-  read by date and background capture (research/search-and-capture.md). The search calendar
-  takes the foreground: never click it. The findings are on branch `docs/feature-gaps`
-  (not pushed, not merged).
-- **2.8.0 is released** (PyPI, tag `v2.8.0`, GitHub Release, MCP registry): a Watch works while
-  its chat is open behind other windows (plan/027). No release is pending. Not checked live since
-  2.7.0: the first-run welcome toast (accepted risk, plan/025).
-- `scripts/smoke.py` needs Keep Memo popped out; otherwise add `--auto-popout --hand-back`. The read
-  right after that pop-out once failed the background check (foreground or clipboard changed,
-  cause not confirmed); a rerun with it open passed.
+## State (2026-12-28)
+- **Multi-line send (plan/028) and read by date (plan/029) are merged into local main**, not
+  pushed, not released. 2.8.0 is the released version (PyPI, tag, GitHub Release, MCP registry).
+- Checked live: multi-line `sent` in Keep Memo and the test group (popped out), a 617-character text
+  with breaks at the chunk edge, cleanup of 48 breaks after an abort; dated reads in both chats
+  (`covered`, empty day, `limit_reached`, `history_start`).
+- Not checked live: multi-line send in LINE's main window; `@` at a line start (refused, assumed);
+  dated reads in a long chat, a zh-TW UI and a fresh pop-out with unread messages
+  (plan/029 "Live checks"). Since 2.7.0: the first-run welcome toast (plan/025).
+- `read` does not scroll while another LINE window overlaps the chat's list (seen with two
+  pop-outs): move them apart, or a dated read says `not_reached`.
+- The search calendar takes the foreground: never click it.
+- `scripts/smoke.py` needs Keep Memo popped out; otherwise add `--auto-popout --hand-back`. The
+  background check also fails when the user clicks another window during the run.
 - Watch E2E: `.tmp/watch_e2e_send.py <test group>` needs no phone: the group popped out and LINE in
   the background; it watches, sends the bot trigger and waits for `replied` (passed 2026-12-22).
 - Local models: opencode and Codex both ran the read tools and a send dry run with Ollama
-  and a small Gemma 4 model (`docs/AGENT-SETUP.md`). Codex only: `-c` MCP servers are
-  ignored in an untrusted project (use a throwaway `CODEX_HOME` with `--trust`), and
-  `codex exec` cannot ask before `send_message`. Small models report success after a failed
-  call: read the audit log.
-- `redact_messages` is still written only when it is off (`READ_ONLY_KEYS`).
+  and a small Gemma 4 model (`docs/AGENT-SETUP.md`). Codex ignores `-c` MCP servers in an
+  untrusted project. Small models report success after a failed call: read the audit log.
 - `mcp-publisher` is in `.tmp/mcp-publisher/`; the user runs `login github` right before
   `publish` (the token expires). Ask the user before any tag, release or registry publish.
 - `.tmp/private-terms.txt` exists on the dev PC (real group name only, user's choice).
 
 ## Next
-Multi-line send, when the user asks: plan/028 first (research/multiline.md "Implications"). Then `since` / `until` (ROADMAP Open).
-Other ideas: a Start from a toast click while no tray runs (ROADMAP Open item); someone else's
-sticker shape and zh-TW video placeholder; stickers send probe or park.
+- Ask the user whether to push and release (a minor version: new tool fields).
+- Attachment content needs the user's privacy decision first: redaction cannot cover images.
+  Suggested: a setting, off by default, that only the user can turn on, for allowlisted chats
+  only; a new setting ships read-tolerant one release before it is written (AGENTS.md).
+- Then keyword search, or the open checks in ROADMAP. Other ideas: a Start from a toast click while no
+  tray runs; someone else's sticker shape and zh-TW video placeholder; stickers probe or park.
 
 ## Known limits / not verified
+- Multi-line cleanup: if the user moves the caret to another line mid-send, part of our text stays
+  (`input_changed`). An older tray shows a short multi-line Scheduled message in one line.
+- Read by date: a message that is only a date and has no time looks like LINE's date separator.
 - `parse_row`: a row with no badge whose preview starts with a bare number ("3, hi") reads as
   unread 3 (1:1 and group alike); a Watch could fire falsely. Not fixable from the row text.
 - Watch (plan/027): `chat_open` only while the user is looking at the chat (verified live for a

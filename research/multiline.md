@@ -22,11 +22,10 @@ included.
 Probe scripts (gitignored, dev PC): `.tmp/multiline_probe.py` (input only, no send) and
 `.tmp/multiline_send.py` (one real send to Keep Memo); both need Keep Memo popped out.
 
-Not verified: a popped-out group;
-the main window; long multi-line text across `TYPE_CHUNK` chunks; `End` + Backspace cleanup of
-many lines (it cleared the two-line probes).
+Verified live 2026-12-28 (plan/028): a popped-out group; long multi-line text across `TYPE_CHUNK`
+chunks; `End` + Backspace cleanup of 48 line breaks. Not verified: the main window.
 
-Implications for `send_message`:
+Implications for `send_message` (implemented in plan/028):
 - Type U+2028 for each `\n`; compare the input read-back with `\n`.
 - `_is_new_last` must compare with whitespace collapsed, or every multi-line send is `unconfirmed`.
 - `policy.mention_trigger` must treat a line start like a space.

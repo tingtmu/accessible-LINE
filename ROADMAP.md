@@ -5,22 +5,18 @@ the foreground, behind the input guard), scroll for older messages, settings tra
 auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `plan/` (not repeated here).
 
 ## Open
-Wanted by the user (2026-12-24), in this order:
-- **Multi-line send**: proven feasible (research/multiline.md: posted U+2028). Needs a plan:
-  today `send_message` refuses it (`multiline_text`).
-- **Search / read by date**: `read_messages` only returns the latest `limit` (max 300). Probed
-  (research/search-and-capture.md): read messages carry dates, and LINE's in-chat search bar
-  and its result jumps work in the background and load older history; the calendar takes the
-  foreground, so it is out.
-  Next: `since` / `until` on `read_messages` (stop scrolling at `since`, filter before the 300
-  cap) and say in the tool description how to find messages of a date. About 16 messages/s:
-  a 20 s scroll budget would match the 300 cap (check the 45 s read timeout). Also check why a
-  fresh pop-out may not be at the bottom, where `read` does not scroll.
+On local main, not released: multi-line send (plan/028) and read by date (plan/029).
+
+Wanted by the user:
 - **Attachment content** (photos, files, stickers): UIA exposes placeholders only
   (research/line-uia-tree.md, "Media items"). Background capture of a covered window works on
   text, photo (small thumbnail) and file (name, size and expiry only) bubbles
   (research/search-and-capture.md). Redaction cannot cover
   images, so decide that first.
+- **Read by date, open checks** (plan/029, "Live checks"): a long chat, a zh-TW UI, and why a fresh
+  pop-out may not be at the bottom, where `read` does not scroll.
+- **Search by keyword in a chat**: the search bar and its result jumps work in the background
+  (research/search-and-capture.md); not known is which visible message matched. Never the calendar.
 
 Other:
 - **Clicking a toast while no tray runs does nothing.** WinRT toasts reach the tray from the
