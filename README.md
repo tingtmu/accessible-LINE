@@ -183,7 +183,8 @@ To let the agent see them, turn on **Images** for that chat in the settings app.
 default, asks you to confirm, and no agent can turn it on. `view_attachment` then returns a picture
 of that one message, captured from LINE's window in the background:
 - It is the thumbnail LINE shows in the chat, not the full photo; a video shows only its cover. Small
-  text in a photo may not be readable. Files and replies cannot be viewed.
+  text in a photo may not be readable. Photos sent together are one picture, a collage in which each
+  is cropped. Files and replies cannot be viewed.
 - The chat must be in its own window (popped out for you with `auto_popout`). If the picture is
   taller than the window, only a part is returned (`clipped`): make the window taller.
 - **Images are not redacted**, and go to your AI provider as they are. They also show the sender's

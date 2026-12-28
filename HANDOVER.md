@@ -14,8 +14,8 @@ and keep it under 100 lines.
 ## Next
 1. **Release 2.10.0**: ask the user before push, tag and publish (`docs/RELEASING.md`). Tell them that every
    client must run 2.9.0 or newer before they turn Images on.
-2. View images, open checks: the user can send several photos **at once** to Keep Memo. They have no second
-   account. Probe scripts: `.tmp/t030/` (`live.py <numbers>`, `agents.py`).
+2. View images, open checks (plan/030, "Live results"): most need a second account, which the user does
+   not have. Probe scripts: `.tmp/t030/` (`live.py <numbers>`, `agents.py`).
 3. Then keyword search or the open checks in ROADMAP.
 
 ## Known limits / not verified

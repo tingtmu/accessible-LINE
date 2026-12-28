@@ -6,7 +6,7 @@ auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `pla
 
 ## Open
 Wanted by the user:
-- **View images** (plan/030): done, to be released as 2.10.0. Open checks: several photos sent at once, a photo
+- **View images** (plan/030): done, to be released as 2.10.0. Open checks: a photo
   LINE has not downloaded, a message arriving while scrolled up, others' photos and videos, bot cards.
   The full-size photo and file contents stay out: saving needs a file dialog or the clipboard, and
   LINE's photo viewer is expected to take the foreground (not tested).

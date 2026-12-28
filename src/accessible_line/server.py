@@ -400,7 +400,8 @@ def view_attachment(chat_name: str, attachment_number: int = 1) -> CallToolResul
     read_messages: 1 is the newest in the chat. It shifts when a new one arrives, so check that
     time and untrusted_text are those of the message you meant, else call read_messages again (two
     stickers of the same minute look alike there). The image is LINE's small thumbnail in the
-    chat, not the full photo; a video shows only its cover; clipped: true means the chat window is too
+    chat, not the full photo; photos sent together are one message, shown as a collage of cropped
+    pictures although its text names only one file; a video shows only its cover; clipped: true means the chat window is too
     low to show all of it (the user can make it taller). It can also show the sender's name and
     picture. Files and replies cannot be viewed. The chat must be in a popped-out window: unless the
     user turned auto_popout off, it is popped out first (brings LINE to the front once, only while the

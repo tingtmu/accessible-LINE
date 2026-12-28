@@ -59,6 +59,10 @@ stickers, all sent by the user; LINE in the background at 96 DPI. The foreground
 The crop shows the quoted sender's name, picture and text above the sticker, so an image of a reply can carry
 text that redaction never saw. Its Name differs (research/line-uia-tree.md): replies get no number.
 
+### Several photos sent together (Keep Memo, 2026-12-28)
+Three photos sent at once are **one** list item, `Photos, <one file name>, <time>` (nothing says there are more),
+drawn as a collage: each is cropped to its tile (one wide on top, two below; 375 px high at 150 %).
+
 ### Display scale 150 % (2026-12-28)
 At 144 DPI rows are 1.5 times as high in pixels (photo 576, video 321, stickers 270 and 255) and
 thumbnails have more pixels: the 267x338 cap is for 100 %. Capture and crop work unchanged. In a list only

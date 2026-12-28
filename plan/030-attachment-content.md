@@ -258,5 +258,7 @@ After it is written:
   clipboard unchanged. `scripts/smoke.py`: OK, with the new step.
 - Claude Code 2.1.358 and Codex 0.180.0 each described the synthetic photo and a sticker correctly and
   read the JSON block.
-- Still open: several photos sent at once; a photo LINE has not downloaded; a new message while scrolled up
+- Three photos sent at once are one item, shown as a collage of cropped tiles; its text names one file. The
+  tool description says so.
+- Still open: a photo LINE has not downloaded; a new message while scrolled up
   (gives no image today); others' photos and videos; bot cards; the zh-TW reply.
