@@ -5,7 +5,7 @@ the foreground, behind the input guard), scroll for older messages, settings tra
 auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `plan/` (not repeated here).
 
 ## Open
-On local main, not released: multi-line send (plan/028) and read by date (plan/029).
+On `main`, not released: multi-line send (plan/028) and read by date (plan/029).
 
 Wanted by the user:
 - **Attachment content** (photos, files, stickers): UIA exposes placeholders only

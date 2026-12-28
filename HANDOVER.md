@@ -5,15 +5,13 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-28)
-- **Multi-line send (plan/028) and read by date (plan/029) are merged into local main**, not
-  pushed, not released. 2.8.0 is the released version (PyPI, tag, GitHub Release, MCP registry).
-- Checked live: multi-line `sent` in Keep Memo and the test group (popped out), a 617-character text
-  with breaks at the chunk edge, cleanup after an abort, Keep Memo in the main window; dated reads
-  in both chats, a real group (109 messages, 12.3 s) and the zh-TW UI (plan/029 "Live results").
-- Not checked live: `@` at a line start (refused, assumed); a dated read that uses the whole 20 s
-  climb; a fresh pop-out with unread messages. Since 2.7.0: the first-run welcome toast (plan/025).
-- `read` does not scroll while another LINE window overlaps the chat's list (seen with two
-  pop-outs): move them apart, or a dated read says `not_reached`.
+- **Multi-line send (plan/028) and read by date (plan/029) are on GitHub `main`**, CI green, not
+  released: PyPI, tag, GitHub Release and MCP registry are at 2.8.0. The changelog is under Unreleased.
+- Checked live: results in plan/029 "Live results" and research/multiline.md; the scripts are in
+  `.tmp/t028-029/` (run with `PYTHONUTF8=1`; `live_long.py` and `live_budget.py` take a chat name).
+- Not checked live: `@` at a line start in a group (refused, assumed); a dated read that uses the
+  whole 20 s climb; a fresh pop-out with unread messages; the welcome toast (plan/025).
+- `read` does not scroll while another LINE window overlaps the chat's list: move them apart.
 - The search calendar takes the foreground: never click it.
 - `scripts/smoke.py` needs Keep Memo popped out; otherwise add `--auto-popout --hand-back`. The
   background check also fails when the user clicks another window during the run.
@@ -27,12 +25,19 @@ and keep it under 100 lines.
 - `.tmp/private-terms.txt` exists on the dev PC (real group name only, user's choice).
 
 ## Next
-- Ask the user whether to push and release (a minor version: new tool fields).
-- Attachment content needs the user's privacy decision first: redaction cannot cover images.
-  Suggested: a setting, off by default, that only the user can turn on, for allowlisted chats
-  only; a new setting ships read-tolerant one release before it is written (AGENTS.md).
-- Then keyword search, or the open checks in ROADMAP. Other ideas: a Start from a toast click while no
-  tray runs; someone else's sticker shape and zh-TW video placeholder; stickers probe or park.
+1. **Plan attachment content (plan/030), plan only.** Settle these with the user before writing it:
+   - Consent: suggested a setting, off by default, that only the user can turn on (never through MCP),
+     for chats that allow reading. Redaction cannot cover images: say so where it is turned on.
+   - Scope: photos only? A capture gives a small thumbnail (about 225x95 px), a file bubble only
+     name, size and expiry, never the content. Is that useful enough to build?
+   - Known: research/search-and-capture.md "Background capture" (`PIL.ImageGrab.grab(window=hwnd)`
+     works on a covered window; crop to the item's rect, keep it in memory only) and
+     research/line-uia-tree.md "Media items".
+   - Not known: stickers, a minimized window, items outside the viewport (needs scrolling), how to
+     return an image through MCP and which agents show it.
+   - A new setting ships read-tolerant one release before it is written (AGENTS.md, plan/014).
+2. Release 2.9.0 when the user asks.
+3. Then keyword search or the open checks in ROADMAP.
 
 ## Known limits / not verified
 - Multi-line cleanup: if the user moves the caret to another line mid-send, part of our text stays
@@ -47,8 +52,6 @@ and keep it under 100 lines.
   a `hand_back_focus` in that instant fails (low odds).
 - uvx shortcuts point into uv's cache: dead after `uv cache clean` until the next
   server-started tray repairs them.
-- Restore defaults: an agent write in the instant between reset and reload shows "restored"
-  instead of "reloaded" (approval safety unaffected).
 - In the zh-TW UI, Keep Memo is shown as `Keep筆記`: allowlist entries use the shown name.
 
 ## Gotchas
@@ -80,8 +83,6 @@ and keep it under 100 lines.
   - `scripts/smoke.py --auto-popout --hand-back [--send]` (Keep Memo). Its last step
     expects `pending_review`: that is the check, not a failure.
   - A closing window can raise a transient COMError in UIA walks.
-  - LINE's main window was once seen minimized while the user saw it open: check
-    `winapi.line_top_windows()` before blaming code.
 - LINE facts (research/foreground.md, research/line-behaviors.md):
   - A pop-out jumps twice and itself counts as input.
   - Qt clamps one wheel message to one page.
