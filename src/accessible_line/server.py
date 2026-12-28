@@ -329,7 +329,8 @@ def read_messages(
     retry once (the user may have interrupted it); if oldest_loaded stays the same, ask the
     user to scroll the chat up to that date in LINE, then read again. With scrolled false, the
     user is using LINE (retry in a few seconds), the chat is not at the bottom (ask the user to
-    scroll it down), or, without oldest_loaded, nothing dated is loaded (maybe an empty chat).
+    scroll it down), another LINE window overlaps the chat (ask the user to move them apart),
+    or, without oldest_loaded, nothing dated is loaded (maybe an empty chat).
     undated: that many more messages have no certain date and may belong to those days: say
     so, and read without since and until to see them. With redact_messages (on by default;
     only the user can turn it off) likely secrets in message text (passwords, one-time codes,
