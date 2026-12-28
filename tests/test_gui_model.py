@@ -77,7 +77,9 @@ def test_chats_round_trip(store: ConfigStore) -> None:
     shown = model.load(store)
     chats = [{"name": "Keep Memo", "read": True, "send": True, "group": False}]
     saved = model.save(store, shown, model.build(shown.settings, {"chats": chats}), False)
-    assert [c.model_dump() for c in saved.settings.chats] == chats
+    assert [c.model_dump() for c in saved.settings.chats] == [
+        {**c, "attachments": False} for c in chats
+    ]
 
 
 def test_review_count_on_broken_file(store: ConfigStore) -> None:
@@ -251,3 +253,15 @@ def test_a_failing_toast_never_raises() -> None:
         raise ValueError("too long")
 
     balloon(SimpleNamespace(notify=boom), "text")  # logged by type, not raised
+
+
+@pytest.mark.parametrize(("form", "kept"), [
+    ({"read": True}, True),
+    ({"read": False}, False),
+    ({"read": True, "attachments": False}, False),  # a value in the form wins
+])  # fmt: skip
+def test_build_keeps_attachments_while_read_is_on(form: dict, kept: bool) -> None:
+    """plan/030: the window has no column for it, so a save must not drop it."""
+    base = Settings.model_validate({"chats": [{"name": "A", "attachments": True}, {"name": "B"}]})
+    new = model.build(base, {"chats": [{"name": "A", **form}, {"name": "B"}, {"name": "C"}]})
+    assert [c.attachments for c in new.chats] == [kept, False, False]

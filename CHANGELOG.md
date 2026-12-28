@@ -12,6 +12,9 @@ All notable changes to this project are documented here. The format follows
 - `read_messages` takes `since` and `until` (`YYYY-MM-DD`, both inclusive) to read the messages of
   certain days (plan/029). `coverage` says whether all of them were read; `undated` counts
   messages whose day is not certain. A bad range is `invalid_date_range`.
+- `config.json` may hold `attachments` for a chat, in preparation for viewing images (plan/030). It is
+  kept on save and does nothing yet; no agent can set it. Do not set it by hand: servers up to 2.8.0
+  then report `config_invalid`.
 
 ### Changed
 - `read_messages` scrolls up for at most 20 seconds (was 10) to load older messages.

@@ -25,13 +25,13 @@ and keep it under 100 lines.
 - `.tmp/private-terms.txt` exists on the dev PC (real group name only, user's choice).
 
 ## Next
-1. **Attachment content: plan/030 is written and reviewed, no code yet.** Ask the user before starting.
+1. **Attachment content: plan/030, Release A is on local `main` (2.9.0), Release B not started.** Ask first.
    - User's decisions (2026-12-28): build it; permission per chat, off by default, never through MCP;
      photos, video covers and stickers; the agent's own copy of images on disk is acceptable if
      the settings app says so.
-   - Release A only reads and preserves the new `chats[].attachments` key. Decide with the user
-     whether it goes into 2.9.0: if it does, the feature can ship one release later.
-   - Then live checks 1 to 4 of the plan (test group, user's go-ahead) before Release B: they decide
+   - Release A only reads and keeps `chats[].attachments` (no tool or GUI sets it). Release B, the
+     feature, may ship only after 2.9.0 is out.
+   - First live checks 1 to 4 of the plan (test group, user's go-ahead) before Release B: they decide
      whether other people's stickers and empty-name items can be included.
    - Probe and synthetic images: `.tmp/t030/` (`probe.py <label> --scroll`, items after the text
      "T030 START" in a popped-out Keep Memo). Results: research/search-and-capture.md.

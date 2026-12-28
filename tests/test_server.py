@@ -189,6 +189,7 @@ def test_set_chat_permission_add_and_remove(env):
         "read": True,
         "send": False,
         "group": False,
+        "attachments": False,
     }
     out = server.set_chat_permission("New Chat", remove=True)
     assert out.warning is None
@@ -494,6 +495,30 @@ def test_set_chat_permission_keeps_the_group_flag(env):
     app.store.path.write_text(json.dumps(data))
     out = server.set_chat_permission("Family", read=True, send=True)
     assert out.settings.chats[0].group is True
+
+
+def test_an_agent_can_lose_but_never_regain_attachments(env):
+    """plan/030: only the user grants it, so Read off and on again must not bring it back."""
+    _, app = env
+
+    def grant(**rule):
+        data = json.loads(app.store.path.read_text())
+        data["chats"] = [{"name": "Family", "attachments": True, **rule}]
+        app.store.path.write_text(json.dumps(data))
+
+    def after(**args):
+        out = server.set_chat_permission("Family", **args)
+        return bool(out.settings.chats and out.settings.chats[0].attachments)
+
+    grant()
+    assert after(read=True, send=True) is True
+    assert after(read=False) is False
+    assert after(read=True) is False
+    grant(read=False)  # the user cut Read off and left this on
+    assert after(read=True) is False
+    grant()
+    assert after(remove=True) is False
+    assert after(read=True) is False
 
 
 def test_read_passes_the_group_flag_to_the_ui(env):

@@ -3,7 +3,7 @@ import json
 import pytest
 
 from accessible_line import policy
-from accessible_line.config import ConfigStore, Settings, apply_updates, diff
+from accessible_line.config import ChatRule, ConfigStore, Settings, apply_updates, diff
 from accessible_line.errors import LineError
 
 
@@ -63,7 +63,7 @@ def test_diff_and_widening():
     assert d["send_enabled"] == {"before": False, "after": True}
     assert d["chats[A]"] == {
         "before": None,
-        "after": {"read": True, "send": False, "group": False},
+        "after": {"read": True, "send": False, "group": False, "attachments": False},
     }
     widened = policy.widening_changes(d)
     assert "send_enabled enabled" in widened
@@ -144,3 +144,24 @@ def test_redact_messages_is_human_only_and_turning_it_off_widens() -> None:
     off = Settings(redact_messages=False)
     assert policy.widening_changes(diff(Settings(), off)) == ["redact_messages disabled"]
     assert policy.widening_changes(diff(off, Settings())) == []
+
+
+def test_attachments_is_saved_only_while_true(tmp_path) -> None:
+    """plan/030: older servers forbid the key inside `chats[]`; a true is kept on save."""
+    store = ConfigStore(tmp_path / "config.json")
+    _, digest, _ = store.load()
+    chats = [ChatRule(name="A"), ChatRule(name="B", attachments=True)]
+    store.save(Settings(chats=chats), digest)
+    saved = json.loads(store.path.read_text(encoding="utf-8"))["chats"]
+    assert "attachments" not in saved[0]
+    assert saved[1]["attachments"] is True
+    assert store.load()[0].chats == chats
+
+
+def test_attachments_shows_in_the_diff_and_no_setting_change_reaches_it() -> None:
+    on = Settings(chats=[ChatRule(name="A", attachments=True)])
+    off = Settings(chats=[ChatRule(name="A")])
+    change = diff(on, off)["chats[A]"]
+    assert (change["before"]["attachments"], change["after"]["attachments"]) == (True, False)
+    with pytest.raises(LineError):
+        apply_updates(off, {"chats": [{"name": "A", "attachments": True}]})

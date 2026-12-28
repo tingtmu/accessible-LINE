@@ -779,7 +779,11 @@ def set_chat_permission(
             raise LineError("invalid_setting", f"chat_name is longer than {MAX_CHAT_NAME}")
         chats = [c for c in s.chats if c.name != name]
         if not remove:
-            chats.append(ChatRule(name=name, read=read, send=send, group=bool(old and old.group)))
+            # Only the user grants `attachments`; an agent turning Read back on must not
+            # bring it back (plan/030).
+            keep = bool(old and old.read and read and old.attachments)
+            group = bool(old and old.group)
+            chats.append(ChatRule(name=name, read=read, send=send, group=group, attachments=keep))
         return s.model_copy(update={"chats": chats})
 
     return guarded(SettingsChange, lambda: _save_change("set_chat_permission", mutate))

@@ -40,6 +40,9 @@ class ChatRule(BaseModel):
     # A group chat (header "<name>, <N people>"): only a popped-out window titled exactly
     # `name` matches, and `@` is refused. Human-edited: set_chat_permission keeps it.
     group: bool = False
+    # Human-only (no tool sets it): the agent may view this chat's images. Read-tolerant only in
+    # this release: kept on save, but nothing uses it yet (plan/030). Saved only while true.
+    attachments: bool = False
 
 
 class Settings(BaseModel):
@@ -109,11 +112,15 @@ READ_ONLY_KEYS: tuple[str, ...] = ("redact_messages",)
 
 
 def dump(settings: Settings) -> dict:
-    """What `config.json` holds for `settings` (see READ_ONLY_KEYS)."""
+    """What `config.json` holds for `settings`: without the keys that older servers do not know
+    while they are at their default (READ_ONLY_KEYS, `ChatRule.attachments`)."""
     data = settings.model_dump()
     for key in READ_ONLY_KEYS:
         if data[key] == Settings.model_fields[key].default:
             del data[key]
+    for chat in data["chats"]:
+        if not chat["attachments"]:
+            del chat["attachments"]
     return data
 
 
@@ -222,6 +229,11 @@ def _flatten(d: dict, prefix: str = "") -> dict:
     return out
 
 
+def _permissions(chat: dict | None) -> dict | None:
+    """A dumped `ChatRule` without its name (None: the chat is not on the allowlist)."""
+    return None if chat is None else {k: v for k, v in chat.items() if k != "name"}
+
+
 def diff(before: Settings, after: Settings) -> dict[str, dict]:
     """Flat before/after diff of two Settings (chats keyed by name)."""
     b, a = before.model_dump(), after.model_dump()
@@ -237,6 +249,8 @@ def diff(before: Settings, after: Settings) -> dict[str, dict]:
     ac = {c["name"]: c for c in a["chats"]}
     for name in sorted(set(bc) | set(ac)):
         if bc.get(name) != ac.get(name):
-            strip = lambda c: None if c is None else {k: c[k] for k in ("read", "send", "group")}  # noqa: E731
-            out[f"chats[{name}]"] = {"before": strip(bc.get(name)), "after": strip(ac.get(name))}
+            out[f"chats[{name}]"] = {
+                "before": _permissions(bc.get(name)),
+                "after": _permissions(ac.get(name)),
+            }
     return out

@@ -1,6 +1,7 @@
 # 030: Let an Agent see attachments (photos, video covers, stickers)
 
-Status: planned, reviewed (Opus, 2026-12-28; findings folded in), not implemented.
+Status: planned, reviewed (Opus, 2026-12-28; findings folded in). Release A is
+done (for 2.9.0, reviewed); Release B is not started.
 
 ## Context
 UI Automation exposes only a placeholder for a photo, video or sticker, so an Agent cannot answer
@@ -75,8 +76,8 @@ Older servers forbid unknown keys, inside `chats[]` too, and would report `confi
   GUI. Preserving needs work in two places that rebuild a rule from known columns and would silently
   drop it: `gui/model.build` (take `attachments` from `base` by chat name when the form lacks it; a value in the
   form always wins, or Release B could not turn it off) and `set_chat_permission`.
-  `config.dump` leaves the key out of a chat while it is false. This can go into 2.9.0 if that is not
-  cut yet.
+  `config.dump` leaves the key out of a chat while it is false. It goes into 2.9.0 (user,
+  2026-12-28).
 - **Release B**: the tool, the GUI column and the docs. The key is written only for chats where it is
   true, so a User who never turns it on keeps a file that any older server reads. With it on, servers
   older than A report `config_invalid` (no send, no data loss); the changelog says to update them.

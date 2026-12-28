@@ -53,7 +53,12 @@ def build(base: Settings, form: dict[str, Any]) -> Settings:
     if "rate_limit" in form:
         data["rate_limit"] = {**data["rate_limit"], **form["rate_limit"]}
     if "chats" in form:
-        data["chats"] = form["chats"]
+        # The table has no column for `attachments` yet: keep it, unless Read is off (plan/030).
+        granted = {c.name for c in base.chats if c.attachments}
+        data["chats"] = [
+            {"attachments": c["name"] in granted and bool(c.get("read", True)), **c}
+            for c in form["chats"]
+        ]
     data["agent_changes_to_review"] = list(base.agent_changes_to_review)
     try:
         return Settings.model_validate(data)
