@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-28
+
 ### Added
 - The agent can see photos, video covers and stickers with the new tool `view_attachment` (plan/030):
   LINE's thumbnail of one message, captured in the background. It is off for every chat until you turn on
