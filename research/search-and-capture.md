@@ -59,6 +59,12 @@ stickers, all sent by the user; LINE in the background at 96 DPI. The foreground
 The crop shows the quoted sender's name, picture and text above the sticker, so an image of a reply can carry
 text that redaction never saw. Its Name differs (research/line-uia-tree.md): replies get no number.
 
+### Someone else's photo (2026-12-28)
+One photo in a popped-out group at 150 %, read-only at the user's request; the image was deleted.
+- `<sender>, Photos, <time>`, no file name. The crop shows the sender's picture and name, the photo and LINE's
+  Save / Share / Send to Keep Memo labels.
+- UIA rects can lie 1 px outside the window at 150 % (list left 931, client left 932): allow for it.
+
 ### Several photos sent together (Keep Memo, 2026-12-28)
 Three photos sent at once are **one** list item, `Photos, <one file name>, <time>` (nothing says there are more),
 drawn as a collage: each is cropped to its tile (one wide on top, two below; 375 px high at 150 %).

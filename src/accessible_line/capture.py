@@ -13,6 +13,7 @@ from PIL import Image
 from .errors import LineError
 
 Rect = tuple[int, int, int, int]  # screen (left, top, right, bottom)
+ROUND_PX = 2  # UIA rects can lie 1 px outside the window at a display scale of 150 % (live)
 
 
 @dataclass(frozen=True)
@@ -37,13 +38,13 @@ def cut(image: Image.Image, client: Rect, area: Rect, row: Rect) -> Shot | None:
     None: nothing visible, or one single colour (not painted)."""
     size = (client[2] - client[0], client[3] - client[1])
     inside = (
-        client[0] <= area[0] and client[1] <= area[1]
-        and area[2] <= client[2] and area[3] <= client[3]
+        client[0] - ROUND_PX <= area[0] and client[1] - ROUND_PX <= area[1]
+        and area[2] <= client[2] + ROUND_PX and area[3] <= client[3] + ROUND_PX
     )  # fmt: skip
     if image.size != size or not inside:  # e.g. another display scale than expected
         raise LineError("ui_not_recognized")
-    left, top = max(row[0], area[0]), max(row[1], area[1])
-    right, bottom = min(row[2], area[2]), min(row[3], area[3])
+    left, top = max(row[0], area[0], client[0]), max(row[1], area[1], client[1])
+    right, bottom = min(row[2], area[2], client[2]), min(row[3], area[3], client[3])
     if right <= left or bottom <= top:
         return None
     dx, dy = client[0], client[1]

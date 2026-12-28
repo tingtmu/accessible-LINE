@@ -298,6 +298,15 @@ def test_cut_refuses_a_list_outside_the_window() -> None:
     assert capture.cut(im, (0, 0, 100, 100), (0, 0, 100, 100), (0, 200, 100, 250)) is None
 
 
+def test_cut_allows_for_rounding_at_the_window_edge() -> None:
+    """Live at 150 %: a list reported 1 px left of the window it is in."""
+    im = Image.new("RGB", (100, 100), "red")
+    im.putpixel((0, 20), (0, 0, 255))
+    shot = capture.cut(im, (50, 0, 150, 100), (49, 10, 149, 90), (49, 20, 149, 40))
+    assert shot is not None and (shot.width, shot.height) == (99, 20)
+    assert picture(shot).getpixel((0, 0)) == (0, 0, 255)  # cut at the window, no black edge
+
+
 @pytest.mark.parametrize("number", [0, -1, 2, 99])
 def test_unknown_number(number: int) -> None:
     assert code(memo(PHOTO), number) == "attachment_not_found"
