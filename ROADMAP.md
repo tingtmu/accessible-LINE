@@ -1,12 +1,12 @@
 # Roadmap
 
-Status: **2.9.0 released** (PyPI `accessible-line-mcp`). Read (also by date), send
-(also several lines, and while LINE is in the foreground, behind the input guard), scroll for older messages, settings tray app,
+Status: **2.10.0 released** (PyPI `accessible-line-mcp`). Read (also by date), send
+(also several lines, and while LINE is in the foreground, behind the input guard), scroll for older messages, view photos, video covers and stickers, settings tray app,
 auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `plan/` (not repeated here).
 
 ## Open
 Wanted by the user:
-- **View images** (plan/030): done, to be released as 2.10.0. Open checks: a photo
+- **View images** (plan/030, released in 2.10.0), open checks: a photo
   LINE has not downloaded, a message arriving while scrolled up, others' videos, bot cards.
   The full-size photo and file contents stay out: saving needs a file dialog or the clipboard, and
   LINE's photo viewer is expected to take the foreground (not tested).

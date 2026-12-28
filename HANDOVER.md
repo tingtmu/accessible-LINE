@@ -5,17 +5,16 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-28)
-- **2.9.0 is released** (PyPI, tag, GitHub Release, MCP registry).
-- **View images (plan/030, Release B) is committed locally for 2.10.0, not pushed**: `view_attachment`, the
-  Images column in the settings app, docs, tests. Checked live on Keep Memo with the smoke test, Claude
-  Code and Codex. "As built" in the plan has the results and the open checks.
+- **2.10.0 is released** (PyPI, tag, GitHub Release, MCP registry): viewing images (plan/030). `view_attachment`,
+  and the Images column in the settings app, off per chat. "As built" in the plan has the results.
 - `.tmp/private-terms.txt` exists on the dev PC (real group name only).
 
 ## Next
-1. **Release 2.10.0**: ask the user before push, tag and publish (`docs/RELEASING.md`). Tell them that every
-   client must run 2.9.0 or newer before they turn Images on.
-2. View images, open checks (plan/030, "Live results"): most need a second account, which the user does
-   not have. Probe scripts: `.tmp/t030/` (`live.py <numbers>`, `agents.py`).
+1. The user updates and restarts every client (and the tray), then may turn Images on for a chat: servers
+   older than 2.9.0 report `config_invalid` once it is on.
+2. View images, open checks (plan/030, "Live results"): others' videos, a photo LINE has not downloaded, bot
+   cards, the zh-TW reply form. The user has no second account. Probe scripts: `.tmp/t030/` (`live.py
+   <numbers>`, `agents.py`, `other_photo.py`).
 3. Then keyword search or the open checks in ROADMAP.
 
 ## Known limits / not verified

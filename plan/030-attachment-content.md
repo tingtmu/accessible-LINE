@@ -1,6 +1,6 @@
 # 030: Let an Agent see attachments (photos, video covers, stickers)
 
-Status: Release A shipped in 2.9.0. Release B is implemented (2026-12-28), not released.
+Status: Release A shipped in 2.9.0. Release B in 2.10.0 (2026-12-28).
 "As built" at the end lists what differs from the plan.
 
 ## Context
