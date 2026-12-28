@@ -13,7 +13,7 @@ and keep it under 100 lines.
 ## Next
 1. **View images (plan/030, Release B): not started; ask the user first.** The feature is a capture of
    LINE's own thumbnail (at most about 267x338 px), not the full-size photo
-   (whether LINE's photo viewer takes the foreground is not tested).
+   (the user: the thumbnail is enough, do not probe LINE's photo viewer).
    - User's decisions (2026-12-28): permission per chat, off by default, never through MCP; photos,
      video covers and stickers; the agent's own copy on disk is acceptable if the settings app says so.
    - 2.9.0 already reads and keeps `chats[].attachments`, so Release B may write it.

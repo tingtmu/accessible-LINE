@@ -14,6 +14,7 @@ Code and Codex pass an image from an MCP tool to the model (research/mcp-image-r
   most), and the User finds even a video's cover better than nothing.
 - **Consent per Chat**: off by default; only the User can turn it on, never through MCP.
 - **Scope**: photos, videos (cover frame only) and stickers. Viewing only; sending stickers stays out.
+- **The thumbnail is enough**: LINE's photo viewer is not probed or used.
 - **Agent-side copies are acceptable** because the User decides per Chat, but the settings app must
   say so briefly when it is turned on.
 
