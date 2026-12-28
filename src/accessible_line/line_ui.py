@@ -10,10 +10,10 @@ import logging
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, NoReturn, Protocol
 
-from . import dates, parsing, redact
+from . import capture, dates, parsing, redact
 from .dates import DateRange
 from .errors import LineError
 from .nodes import Node, find_first
@@ -36,6 +36,13 @@ SCROLL_BUDGET = 20.0  # to scroll up for older messages; the same again to scrol
 SCROLL_UP_BY = 26.0  # up ends by this long after the read began (a pop-out may be slow)
 SCROLL_BACK_BY = 40.5  # and the way back by this
 EDGE_PX = 2
+# Viewing an Attachment (plan/030):
+NOTCH_PX = 250  # a wheel notch scrolls less than this; a larger one is measured on the way
+NEWEST = 10  # messages compared to see that none arrived
+CAPTURE_TRIES = 3
+SETTLE_WAIT = 2.0  # for a row to stop moving after a scroll
+PAINT_WAIT = 0.3  # for LINE to draw it
+ALL_ITEMS = 1_000_000
 HAND_BACK_WAIT = 2.0  # how long LINE may take to activate a new popped-out window
 HAND_BACK_SETTLE = 0.3
 _POPPED_SOURCES = ("popped_out_window", "popped_out_now")
@@ -59,6 +66,8 @@ class Desktop(Protocol):
     def keys_down(self) -> bool: ...
 
     def root_at(self, screen_x: int, screen_y: int) -> int: ...
+
+    def client_rect(self, hwnd: int) -> tuple[int, int, int, int]: ...
 
     def window_shown(self, hwnd: int) -> bool: ...
 
@@ -125,6 +134,16 @@ class InputGuard:
 class Window:
     info: TopWindow
     root: Node | None  # None when minimized/hidden (tree not read)
+
+
+@dataclass(frozen=True)
+class Attachment:
+    message: parsing.Message = field(repr=False)
+    kind: parsing.AttachmentKind
+    source: Source
+    shot: capture.Shot
+    clipped: bool
+    scrolled: bool
 
 
 WindowsProvider = Callable[[], list[Window]]
@@ -229,7 +248,9 @@ class LineUi:
         desktop: Desktop | None = None,
         hand_back_focus: bool = False,
         grow_wait: float = 2.0,
+        grab: Callable[[int], Any] = capture.grab,
     ) -> None:
+        self._grab = grab
         self._windows = windows
         self._desktop: Desktop = desktop or LiveDesktop()
         self._switch_timeout = switch_timeout
@@ -386,13 +407,19 @@ class LineUi:
         return list(out.values())
 
     def _locate(
-        self, name: str, allow_switch: bool, strict: bool, group: bool, allow_popout: bool = False
+        self,
+        name: str,
+        allow_switch: bool,
+        strict: bool,
+        group: bool,
+        allow_popout: bool = False,
+        popout_only: bool = False,
     ) -> tuple[Window, Node, Source]:
         """(window, chat panel, source) for `name`. `strict` (sends) refuses any ambiguity.
 
         `allow_popout` (`auto_popout`, on by default since plan/020): a chat that is not popped out is popped out
         first, which brings LINE to the front; the call goes on (a send behind its input
-        guard).
+        guard). `popout_only` (Attachments): never the main window, whose chat can change.
         """
         main, others = self._snapshot()
         popped = self._popped(others, name, group)
@@ -405,6 +432,11 @@ class LineUi:
                 raise LineError("ambiguous")
         if popped:
             return popped[0][0], popped[0][1], "popped_out_window"
+        if popout_only:
+            if not allow_popout:
+                raise LineError("chat_not_popped_out")
+            win, panel = self._popout(name, group, strict)
+            return win, panel, "popped_out_now"
         # A 1:1 chat already open in the main window is used there: popping it out would
         # bring LINE forward for nothing (root is only read while visible, not minimized).
         if main is not None and not group and shows_chat(root, open_main, name, False):
@@ -688,10 +720,13 @@ class LineUi:
         allow_popout: bool = False,
         redact_text: bool = True,
         days: DateRange | None = None,
+        attachments: bool = False,
     ) -> MessagesRead:
         """`redact_text`: message text is redacted (plan/016) unless the user turned it off.
         `days`: only messages of these days, before `limit` (plan/029).
-        The one place message text leaves this module."""
+        `attachments`: the agent may view this chat's Attachments, so keep their numbers.
+        Message text leaves this module only here; `view_attachment` is the one other place where
+        content does."""
         started = time.monotonic()
         win, panel, source = self._locate(
             name, allow_switch, strict=False, group=group, allow_popout=allow_popout
@@ -708,11 +743,156 @@ class LineUi:
                 win, panel, limit, result, days, started,
                 still=lambda: shows_chat(root, _chat_panel(root), name, group),
             )  # fmt: skip
-        if not redact_text:
-            return result
-        msgs = [m.model_copy(update={"untrusted_text": redact.redact(m.untrusted_text)})
-                for m in result.messages]  # fmt: skip
+        msgs = [
+            m.model_copy(
+                update={
+                    "untrusted_text": _clean(m.untrusted_text, redact_text),
+                    "attachment_number": m.attachment_number if attachments else None,
+                }
+            )
+            for m in result.messages
+        ]
         return result.model_copy(update={"messages": msgs})
+
+    def view_attachment(
+        self, name: str, number: int, group: bool = False, allow_popout: bool = False
+    ) -> Attachment:
+        """The Attachment `number` (1: the newest, as numbered by `read`) as an image of its row,
+        out of a popped-out window only (plan/030). Scrolls to it and back if needed."""
+        started = time.monotonic()
+        win, panel, source = self._locate(
+            name, False, strict=True, group=group, allow_popout=allow_popout, popout_only=True
+        )
+        if source not in _POPPED_SOURCES:
+            raise LineError("chat_not_popped_out")
+        self._read_stable(panel, name, ALL_ITEMS, source)  # a new window may still be loading
+        lst = _message_list(panel)
+        items = _texts(lst)
+        messages = parsing.parse_messages([i.name for i in items])
+        message = next((m for m in messages if m.attachment == number), None)
+        kind = message and parsing.attachment_kind(message)
+        if message is None or kind is None:
+            raise LineError("attachment_not_found")
+        row = items[message.item]
+
+        def still() -> bool:
+            return shows_chat(win.root, _chat_panel(win.root), name, group)  # type: ignore[arg-type]
+
+        newest = _newest(items)
+        guard: InputGuard | None = None
+        if not _in_view(row, lst):
+            guard = self._scroll_guard(win, lst)
+            if guard is None:
+                raise LineError("attachment_not_in_view")
+        try:
+            if guard is not None:
+                self._scroll_to(win, lst, row, guard, started, still)
+            shot, clipped = self._capture_row(win, lst, row, message, guard, still)
+            # A message that arrived while the chat was scrolled up may have put a banner with its
+            # text over the row.
+            if guard is not None and _newest(_texts(lst)) != newest:
+                raise LineError("capture_failed")
+        finally:
+            if guard is not None and _quiet(still):
+                left, top, right, bottom = lst.rect()
+                cx, cy = (left + right) // 2, (top + bottom) // 2
+                self._scroll_back(
+                    lst, win.info.hwnd, cx, cy, bottom, guard, started, lambda: _quiet(still)
+                )
+        return Attachment(message, kind, source, shot, clipped, scrolled=guard is not None)
+
+    def _scroll_to(
+        self, win: Window, lst: Node, row: Node, guard: InputGuard, started: float,
+        still: Callable[[], bool],
+    ) -> None:  # fmt: skip
+        """Wheel up from the bottom until the top of `row` is shown, near the top of the list:
+        LINE's own overlays (scroll-down button, new-message banner) sit at the bottom. Never
+        back down: a row about as high as the list would be missed by a notch each way, so its
+        lower end may be cut (`clipped`). Only if that leaves little of it in view, one back."""
+        deadline = min(time.monotonic() + SCROLL_BUDGET, started + SCROLL_UP_BY)
+        notches, step = (
+            1,
+            0,
+        )  # the first notch measures how far one goes (display scale, mouse settings)
+        while (above := lst.rect()[1] - row.rect()[1]) > EDGE_PX:
+            if not guard.ok():
+                raise LineError("line_in_use")
+            if time.monotonic() >= deadline or not still():
+                raise LineError("attachment_not_in_view")
+            left, top, right, bottom = lst.rect()
+            if step:
+                notches = max(1, min(SCROLL_BURST, above // step))
+            self._poster.wheel(win.info.hwnd, (left + right) // 2, (top + bottom) // 2, notches)
+            time.sleep(0.1)
+            self._wait_still(row, 0.5)  # a scroll still running would add a needless notch
+            step = step or max(NOTCH_PX, above - (lst.rect()[1] - row.rect()[1]))
+        if not _mostly_shown(row.rect(), lst.rect()):  # a low window: the last notch passed it
+            left, top, right, bottom = lst.rect()
+            self._poster.wheel(win.info.hwnd, (left + right) // 2, (top + bottom) // 2, -1)
+
+    def _capture_row(
+        self, win: Window, lst: Node, row: Node, message: parsing.Message, guard: InputGuard | None,
+        still: Callable[[], bool],
+    ) -> tuple[capture.Shot, bool]:  # fmt: skip
+        """(image, clipped). The capture counts only if nothing moved or changed around it: the
+        same chat, row, list and number of items before and after, and the row still is `message`
+        (LINE may give the item another text, e.g. when the message is unsent)."""
+
+        def state() -> tuple:
+            return row.rect(), lst.rect(), row.name, len(_texts(lst))
+
+        hwnd = win.info.hwnd
+        for _ in range(CAPTURE_TRIES):
+            self._wait_still(row, SETTLE_WAIT)
+            before = state()
+            time.sleep(PAINT_WAIT)  # after `before`: a move from here on means a retry
+            now = parsing.parse_messages([before[2]])
+            if not now or (now[0].text, now[0].time) != (message.text, message.time):
+                raise LineError("attachment_not_found")
+            if not _mostly_shown(before[0], before[1]):
+                break
+            try:
+                image = self._grab(hwnd)
+            except OSError:
+                raise LineError("capture_failed") from None
+            client = self._desktop.client_rect(hwnd)
+            same = still() and state() == before
+            if guard is not None and not guard.ok():
+                raise LineError("line_in_use")
+            if not same:
+                continue
+            rect, area = before[0], before[1]
+            shot = capture.cut(image, client, area, rect)
+            if shot is not None:
+                return shot, shot.height < rect[3] - rect[1] - EDGE_PX
+        raise LineError("capture_failed")
+
+    @staticmethod
+    def _wait_still(row: Node, timeout: float) -> None:
+        last: list[tuple[int, int, int, int]] = []
+
+        def stopped() -> bool:
+            last.append(row.rect())
+            return len(last) > 1 and last[-1] == last[-2]
+
+        _wait_until(stopped, timeout, 0.1)
+
+    def _scroll_guard(self, win: Window, lst: Node) -> InputGuard | None:
+        """A begun input guard if this chat's list may be scrolled up now, else None: the user
+        has scrolled up to read something (never move their place), another LINE window is under
+        the list (Qt would give it the wheel), or the user is busy in LINE."""
+        left, top, right, bottom = lst.rect()
+        if not _at_bottom(lst):
+            return None
+        hit = self._desktop.root_at((left + right) // 2, (top + bottom) // 2)
+        if hit != win.info.hwnd and hit in {w.info.hwnd for w in self._windows()}:
+            return None
+        guard = InputGuard(self._desktop, self._line_in_foreground)
+        try:
+            guard.begin(wait=1.0)
+        except LineError:
+            return None
+        return guard
 
     def _read_stable(
         self, panel: Node, name: str, limit: int, source: Source, days: DateRange | None = None
@@ -766,9 +946,7 @@ class LineUi:
         the budget runs out (it also counts from `started`, the start of the read); read;
         scroll back to the bottom.
 
-        Skipped (the loaded messages are returned, scrolled false) when the user has scrolled up to read
-        something (never move their place), when another LINE window is under the list
-        (Qt would give it the wheel), or when the user is busy in LINE (input guard).
+        Skipped (the loaded messages are returned, scrolled false) when `_scroll_guard` refuses.
         research/line-behaviors.md, plan/008.
         """
 
@@ -780,20 +958,10 @@ class LineUi:
 
         lst = _message_list(panel)
         left, top, right, bottom = lst.rect()
-        items = _texts(lst)
-        if right - left < 4 or bottom - top < 4 or not items:
+        guard = self._scroll_guard(win, lst)
+        if guard is None:
             return loaded
-        if items[-1].rect()[3] > bottom + EDGE_PX:
-            return loaded  # not at the bottom: the user is reading older messages
         cx, cy, hwnd = (left + right) // 2, (top + bottom) // 2, win.info.hwnd
-        hit = self._desktop.root_at(cx, cy)
-        if hit != hwnd and hit in {w.info.hwnd for w in self._windows()}:
-            return loaded
-        guard = InputGuard(self._desktop, self._line_in_foreground)
-        try:
-            guard.begin(wait=1.0)
-        except LineError:
-            return loaded
         up = 0
         reached_top = False
 
@@ -1137,6 +1305,36 @@ def _at_bottom(lst: Node) -> bool:
     return items[-1].rect()[3] <= bottom + EDGE_PX
 
 
+def _newest(items: list[Node]) -> list[tuple[str, str | None]]:
+    """Text and time of the newest messages (the item names also hold a changing "Read")."""
+    messages = parsing.parse_messages([i.name for i in items[-NEWEST:]])
+    return [(m.text, m.time) for m in messages]
+
+
+def _in_view(row: Node, lst: Node) -> bool:
+    """The whole row is shown; for a row taller than the list, its top part is."""
+    top, bottom = row.rect()[1], row.rect()[3]
+    _, first, _, last = lst.rect()
+    if top < first - EDGE_PX:
+        return False
+    if bottom - top <= last - first + 2 * EDGE_PX:
+        return bottom <= last + EDGE_PX
+    return top <= first + (last - first) // 4
+
+
+def _mostly_shown(row: capture.Rect, area: capture.Rect) -> bool:
+    """At least half of what the list could show of the row is in it."""
+    shown = min(row[3], area[3]) - max(row[1], area[1])
+    return shown * 2 >= min(row[3] - row[1], area[3] - area[1])
+
+
+def _quiet(check: Callable[[], bool]) -> bool:
+    try:
+        return check()
+    except Exception:  # noqa: BLE001 - a vanished tree: treat as changed
+        return False
+
+
 def _wants_older(result: MessagesRead, limit: int) -> bool:
     if result.coverage is None:  # no date filter
         return result.count < limit
@@ -1169,7 +1367,14 @@ def _messages(
         source=source,
         count=len(picked),
         messages=[
-            Message(untrusted_text=m.text, time=m.time, date=m.date, read=m.read, media=m.media)
+            Message(
+                untrusted_text=m.text,
+                time=m.time,
+                date=m.date,
+                read=m.read,
+                media=m.media,
+                attachment_number=m.attachment,
+            )
             for m in picked
         ],
         **extra,

@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import re
+import zlib
 from collections.abc import Callable
+
+from PIL import Image
 
 from accessible_line.line_ui import MAIN_CLASS, LineUi, Window
 from accessible_line.nodes import DictNode
@@ -19,6 +22,7 @@ SEARCH_RECT = (10, 40, 300, 60)  # the chat list's search field (main window)
 SEARCH = "<search>"  # FakeLine.focus value: the search field has Qt focus
 LIST_RECT = (400, 100, 900, 200)  # shows 10 message items of ITEM_H
 ITEM_H = 10
+CLIENT_RECT = (390, 50, 910, 760)  # a popped-out window's client area on the screen
 LOAD_PAGE = 5  # older items LINE loads per scroll at the top
 
 
@@ -35,6 +39,25 @@ class LiveNode(DictNode):
 
     def value(self) -> str:
         return self._value_fn() if self._value_fn else super().value()
+
+
+class Row(DictNode):
+    """A message item whose rect follows the list as it scrolls, like a live UIA element. It
+    keeps its place from the bottom when older items load, and is found by name after new ones."""
+
+    def __init__(self, fake: FakeLine, title: str, name: str, from_end: int) -> None:
+        super().__init__("Text", "", name)
+        self._at = (fake, title, from_end)
+
+    def rect(self) -> tuple[int, int, int, int]:
+        fake, title, from_end = self._at
+        msgs = fake.chats[title]
+        if msgs[-1 - from_end] != self.name:
+            from_end = len(msgs) - 1 - msgs.index(self.name)
+        left, _, right, bottom = LIST_RECT
+        h = fake.item_h
+        b = bottom + (fake.scroll.get(title, 0) - from_end) * h
+        return (left, b - h, right, b)
 
 
 class Aliased:
@@ -80,13 +103,7 @@ def chat_panel(fake: FakeLine, title: str) -> DictNode:
 
     def items() -> list[DictNode]:
         msgs = fake.chats[title]
-        n, s = len(msgs), fake.scroll.get(title, 0)
-        left, _, right, bottom = LIST_RECT
-        out = []
-        for i, m in enumerate(msgs):  # item i's bottom: the list bottom + scroll, stacked up
-            b = bottom + s * ITEM_H - (n - 1 - i) * ITEM_H
-            out.append(DictNode("Text", "", m, bounds=(left, b - ITEM_H, right, b)))
-        return out
+        return [Row(fake, title, m, len(msgs) - 1 - i) for i, m in enumerate(msgs)]
 
     msg_list = LiveNode("List", "LcListView", kids_fn=items)
     msg_list.bounds = LIST_RECT
@@ -204,14 +221,14 @@ class FakePoster:
             return
         f = self.fake
         for _ in range(abs(notches)):
-            top = max(0, len(f.chats[chat]) - (LIST_RECT[3] - LIST_RECT[1]) // ITEM_H)
+            top = max(0, len(f.chats[chat]) - (LIST_RECT[3] - LIST_RECT[1]) // f.item_h)
             s = f.scroll.get(chat, 0)
             if notches > 0 and s >= top and f.older.get(chat):
                 page = f.older[chat][-LOAD_PAGE:]
                 f.older[chat] = f.older[chat][: -len(page)]
                 f.chats[chat] = page + f.chats[chat]
             elif notches > 0:
-                f.scroll[chat] = min(top, s + 1)
+                f.scroll[chat] = min(top, s + f.items_per_notch)
             else:
                 f.scroll[chat] = max(0, s - 1)
             f.wheel_total += 1 if notches > 0 else -1
@@ -287,6 +304,12 @@ class FakeLine:
         self.older: dict[str, list[str]] = {}
         self.scroll: dict[str, int] = {}
         self.wheel_total = 0
+        self.item_h = ITEM_H
+        self.items_per_notch = 1  # up; one item a notch down
+        self.captures: list[int] = []  # captured window handles
+        self.on_capture: Callable[[], None] | None = None  # runs after each capture
+        self.client = CLIENT_RECT
+        self.blank = False  # LINE has not painted the window
         self.typing_filter: Callable[[str], str] = lambda t: t
         self.after_chars: Callable[[], None] | None = None
         self.poster = FakePoster(self)
@@ -370,6 +393,22 @@ class FakeLine:
         """A main root whose children are re-built on every access (reflects switches)."""
         return LiveNode("Window", MAIN_CLASS, kids_fn=lambda: self.main_root().children())
 
+    def capture(self, hwnd: int) -> Image.Image:
+        """The client area: white, each message row in `row_color`."""
+        self.captures.append(hwnd)
+        x, y, right, bottom = CLIENT_RECT
+        im = Image.new("RGB", (right - x, bottom - y), "white")
+        chat = self.popped[hwnd - 10]
+        n = len(self.chats[chat])
+        for i, name in enumerate(self.chats[chat]):
+            left, t, r, b = Row(self, chat, name, n - 1 - i).rect()
+            if not self.blank and b > LIST_RECT[1] and t < LIST_RECT[3]:
+                im.paste(row_color(name), (left - x, t - y, r - x, b - y))
+                im.putpixel((left - x, max(t, LIST_RECT[1]) - y), (0, 0, 0))  # not one colour
+        if self.on_capture:
+            self.on_capture()
+        return im
+
     def ui(self, hand_back_focus: bool = False) -> LineUi:
         return LineUi(
             self.windows,
@@ -378,7 +417,13 @@ class FakeLine:
             desktop=FakeDesktop(self),
             hand_back_focus=hand_back_focus,
             grow_wait=0.1,
+            grab=self.capture,
         )
+
+
+def row_color(name: str) -> tuple[int, int, int]:
+    n = zlib.crc32(name.encode())
+    return (n & 0x7F, n >> 8 & 0x7F, 128 + (n >> 16 & 0x7F))
 
 
 PREV_HWND = 777  # the user's own window, in front before LINE jumped
@@ -417,6 +462,9 @@ class FakeDesktop:
 
     def root_at(self, screen_x: int, screen_y: int) -> int:
         return self.f.root_at
+
+    def client_rect(self, hwnd: int) -> tuple[int, int, int, int]:
+        return self.f.client
 
     def window_shown(self, hwnd: int) -> bool:
         return True

@@ -33,7 +33,12 @@ _BOOL_KEYS = (
 # Everything that brings LINE to the front, grouped in one card (plan/020).
 _ADVANCED_KEYS = ("auto_popout", "hand_back_focus", "read_opens_chat", "switch_main_chat")
 _TEXT_KEYS = ("message_prefix", "max_length", "min_interval", "per_hour")
-_CHAT_COLS = ("read", "send", "group")  # the permission columns: the user toggles these
+_CHAT_COLS = (
+    "read",
+    "send",
+    "group",
+    "attachments",
+)  # the permission columns: the user toggles these
 _WATCH_COL = "watch"  # read-only: who is being watched right now (watches.json)
 _PICK_COL = "pick"  # view-only tick for batch Remove (plan/026): never saved
 _TREE_COLS = (_PICK_COL, "name", *_CHAT_COLS, _WATCH_COL)
@@ -42,9 +47,9 @@ TEXT_SAVE_DELAY_MS = 700
 REVIEW_MAX_LINES = 8
 
 
-def row_values(chat: dict, send: bool) -> tuple[str, str, str, str]:
-    """Settings-table row for a newly added chat: read on, send as the user chose."""
-    return (chat["name"], _mark(True), _mark(send), _mark(chat.get("group", False)))
+def row_values(chat: dict, send: bool) -> tuple[str, ...]:
+    """Settings-table row for a newly added chat: read on, send as the user chose, images off."""
+    return (chat["name"], _mark(True), _mark(send), _mark(chat.get("group", False)), _mark(False))
 
 
 class SettingsWindow:
@@ -486,7 +491,37 @@ class SettingsWindow:
             return
         if key not in _CHAT_COLS:  # the Watching column is never toggled
             return
-        self.tree.set(item, key, _mark(self.tree.set(item, key) != _mark(True)))
+        on = self.tree.set(item, key) != _mark(True)
+        if key == "attachments" and on:
+            self._allow_attachments(item)
+            return
+        self.tree.set(item, key, _mark(on))
+        if key == "read" and not on:  # images need Read; turning Read on again asks anew
+            self.tree.set(item, "attachments", _mark(False))
+        self._schedule(0)
+
+    def _allow_attachments(self, item: str) -> None:
+        """Images cannot be redacted, so this is confirmed (plan/030). As in
+        `_confirm_redaction_off`, the cell stays off and a pending edit is saved first."""
+        if self.snapshot is None:
+            return
+        if self.tree.set(item, "read") != _mark(True):
+            self._set_status(t("attachments_need_read"), "error")
+            return
+        if self._pending is not None:
+            self.top.after_cancel(self._pending)
+            self._autosave()
+        # The save may have found a changed file and reloaded the table, or an invalid one.
+        if self.snapshot is None or not self.tree.exists(item):
+            return
+        shown = self.snapshot
+        text = t("attachments_confirm", name=self.tree.set(item, "name"))
+        if not ask_yes_no(self.top, t("app_title"), text, t("attachments_yes"), t("cancel")):
+            return
+        if self.snapshot is not shown or not self.tree.exists(item):
+            self._set_status(t("stale"), "error")
+            return
+        self.tree.set(item, "attachments", _mark(True))
         self._schedule(0)
 
     def set_watching(self, entries: tuple[watch.Watch, ...]) -> None:

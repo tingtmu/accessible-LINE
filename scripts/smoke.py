@@ -38,7 +38,8 @@ from accessible_line.inspect_cli import shape
 
 ROOT = Path(__file__).resolve().parent.parent
 TMP = ROOT / ".tmp"
-POPOUT_TOOLS = ("read_messages", "send_message")
+POPOUT_TOOLS = ("read_messages", "send_message", "view_attachment")
+IMAGE_TOOL = "view_attachment"  # an image block, no structuredContent (plan/030)
 
 
 def background_state() -> tuple:
@@ -71,7 +72,9 @@ async def run(
                 "start_tray": False,  # no tray for a throwaway config
                 "auto_popout": popout,
                 "hand_back_focus": hand_back,
-                "chats": [{"name": chat, "read": True, "send": True, "group": group}],
+                "chats": [
+                    {"name": chat, "read": True, "send": True, "group": group, "attachments": True}
+                ],
             }
         )
     )
@@ -91,7 +94,8 @@ async def run(
         listed = (await session.list_tools()).tools
         tools = sorted(t.name for t in listed)
         print("tools:", tools)
-        no_schema = [t.name for t in listed if not (t.output_schema or {}).get("properties")]
+        no_schema = [t.name for t in listed if not (t.output_schema or {}).get("properties")
+                     and t.name != IMAGE_TOOL]  # fmt: skip
         if no_schema:  # plan/013: every tool publishes an outputSchema
             failures += 1
             print("!! tools without an outputSchema:", no_schema)
@@ -116,6 +120,9 @@ async def run(
             ),
             ("read_messages", {"chat_name": chat, "since": "yesterday"}, True),
             ("read_messages", {"chat_name": bad}, True),
+            # The newest photo, video or sticker, if one is loaded (plan/030). Not saved.
+            (IMAGE_TOOL, {"chat_name": chat}, False),
+            (IMAGE_TOOL, {"chat_name": bad}, True),
             ("send_message", {"chat_name": chat, "text": text, "dry_run": True}, False),
             ("send_message", {"chat_name": bad, "text": text}, True),
             ("send_message", {"chat_name": chat, "text": "two\nlines", "dry_run": True}, False),
@@ -139,7 +146,18 @@ async def run(
             after = background_state()
             payload: Any = result.structured_content
             raw = "".join(getattr(c, "text", "") for c in result.content)
-            if not result.is_error:  # plan/013: structuredContent mirrors the text JSON
+            if name == IMAGE_TOOL and not expect_error:
+                if result.is_error and "attachment_not_found:" in raw:
+                    print(f"\n== {name}: nothing to view in this chat, SKIPPED")
+                    if before[:2] != after[:2] and not popout:
+                        failures += 1
+                        print("!! foreground window or clipboard changed")
+                    continue
+                kinds = [c.type for c in result.content]
+                if not result.is_error and (payload is not None or kinds != ["text", "image"]):
+                    failures += 1
+                    print(f"!! {name}: expected one text and one image block, got", kinds)
+            elif not result.is_error:  # plan/013: structuredContent mirrors the text JSON
                 try:
                     same = payload is not None and payload == json.loads(raw)
                 except json.JSONDecodeError:

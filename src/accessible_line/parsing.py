@@ -17,8 +17,10 @@ against allowlisted names.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Literal
+
+from . import redact
 
 # Kept verbatim by the redacting inspector: they reveal format, not content.
 SHAPE_KEEP_TOKENS: tuple[str, ...] = tuple(
@@ -146,6 +148,7 @@ def parse_row(row_name: str, chat_name: str) -> RowInfo:
 
 
 MediaKind = Literal["photo", "video", "file", "other"]
+AttachmentKind = Literal["photo", "video", "sticker"]
 # What LINE's UIA exposes for media (plan/022, research/line-uia-tree.md): a placeholder text,
 # never the content. Own items are "<kind>[, <file name>]", others' "<sender>, <kind>...".
 # English and zh-TW UI verified (zh-TW video not yet); the text can be imitated by a message,
@@ -158,14 +161,31 @@ _MEDIA = (
 
 
 def media_kind(text: str) -> MediaKind | None:
-    """The media placeholder a message body shows, if any. An empty body is an own sticker
-    or another item without text ("other"); others' stickers are not verified."""
+    """The media placeholder a message body shows, if any. An empty body is a sticker or another
+    item without text ("other")."""
     if not text.strip():
         return "other"
-    for kind, pattern in _MEDIA:
-        if pattern.search(text):
-            return kind  # type: ignore[return-value]
-    return None
+    # The first placeholder counts: a file name can hold another one ("Files, a, Photos, b.pdf").
+    found = [(m.start(), kind) for kind, pattern in _MEDIA if (m := pattern.search(text))]
+    return min(found)[1] if found else None  # type: ignore[return-value]
+
+
+_REPLY = re.compile(r"A reply (?:to|from) ")  # English UI; the zh-TW form is not known
+
+
+def attachment_kind(m: Message) -> AttachmentKind | None:
+    """The kind of Attachment (plan/030) a message is: what an Agent may view as an image.
+
+    Not a file (LINE shows no content), and not a reply: LINE draws the quoted message above it,
+    and names it differently ("A reply to ..."). A text can imitate a placeholder, and an image of
+    it would get past redaction, so a text that redaction would change never counts, whatever
+    `redact_messages` says."""
+    kind = m.media
+    if m.time is None or kind is None or kind == "file" or _REPLY.match(m.text):
+        return None
+    if redact.redact(m.text) != m.text:
+        return None
+    return "sticker" if kind == "other" else kind
 
 
 @dataclass(frozen=True)
@@ -174,24 +194,38 @@ class Message:
     time: str | None
     date: str | None
     read: bool | None = None  # True: an own message LINE marks as read
+    item: int = field(default=-1, compare=False)  # its index in the list `parse_messages` got
+    attachment: int | None = field(default=None, compare=False)  # 1: the newest Attachment
 
     @property
     def media(self) -> MediaKind | None:
+        # Someone else's sticker: "<sender>, " before the time (live, 2026-12-28). A reply also ends
+        # with ", ", but after its time, so none is parsed from it.
+        if self.time is not None and self.text.endswith(", "):
+            return "other"
         return media_kind(self.text)
 
 
 def parse_messages(items: list[str]) -> list[Message]:
-    """Turn message-list item Names into messages, attaching date separators."""
+    """Turn message-list item Names into messages, attaching date separators and numbering the
+    Attachments from the newest."""
     out: list[Message] = []
     date: str | None = None
-    for raw in items:
+    for i, raw in enumerate(items):
         if DATE_RE.fullmatch(raw.strip()):
             date = raw.strip()
             continue
         m = _MSG_TIME_SUFFIX.match(raw)
         if m:
             read = True if m.group("read") else None
-            out.append(Message(text=m.group("body"), time=m.group("time"), date=date, read=read))
+            out.append(
+                Message(text=m.group("body"), time=m.group("time"), date=date, read=read, item=i)
+            )
         else:
-            out.append(Message(text=raw, time=None, date=date))
+            out.append(Message(text=raw, time=None, date=date, item=i))
+    number = 0
+    for k in reversed(range(len(out))):
+        if attachment_kind(out[k]) is not None:
+            number += 1
+            out[k] = replace(out[k], attachment=number)
     return out

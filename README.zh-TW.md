@@ -130,6 +130,7 @@ tool_timeout_sec = 120
 | `get_status` | 設定（含允許清單和等待你審查的 agent 變更）、config／稽核紀錄路徑、LINE 狀態、什麼擋住了傳送 |
 | `list_allowed_chats` | 聊天列表中看得到的允許清單聊天室（未讀數、預覽）。**不會**把任何訊息標為已讀 |
 | `read_messages(chat_name, limit, since, until)` | 允許清單中某個聊天室的最新訊息，或某幾天的訊息（最多 300 則；彈出的聊天室或主視窗的聊天室會捲動以讀取較舊的訊息） |
+| `view_attachment(chat_name, attachment_number)` | 一張照片、影片封面或貼圖的圖片，僅限你開啟「看圖片」的聊天室 |
 | `send_message(chat_name, text, dry_run)` | 傳送訊息（可多行）到允許傳送的聊天室 |
 | `schedule_message(chat_name, text, send_at, window_minutes)` | 排程稍後傳送的訊息；由系統匣 app 送出（預設需要你核准） |
 | `list_scheduled_messages` / `cancel_scheduled_message(id)` | 查看或取消排程訊息 |
@@ -155,11 +156,17 @@ separate window* 按鈕）。這會**讓 LINE 每個聊天室跳到前景一次*
 之後才允許這麼做，所以 server 會做一次零像素的滑鼠「移動」（游標不會動，也不會點擊任何
 東西）。它需要 LINE 主視窗開著（不能最小化或縮到系統匣），而且該聊天室要出現在聊天列表中。
 
-**照片、影片、貼圖。** 圖片和影片的內容無法讀取：LINE 只提供佔位文字，而讀圖需要用到剪貼簿或
-儲存檔案，這個 server 絕不這麼做。`read_messages` 的訊息會有一個選用的 `media` 欄位（`photo`、
-`video`、`file`，或 `other`，例如你自己傳的貼圖，文字為空）；文字是 LINE 的佔位文字（例如
-"照片, <檔名>"）。它是從該文字解析出來的（已驗證英文與繁體中文 LINE 介面；中文版的影片佔位文字尚未驗證），所以訊息可以假冒：
-和任何訊息文字一樣，視為不可信。
+**照片、影片、貼圖。** `read_messages` 只會顯示 LINE 的佔位文字（例如 "照片, <檔名>"）和選用的 `media`
+欄位：`photo`、`video`、`file`，或 `other`（例如你自己傳的貼圖，文字為空）。它是從該文字解析出來的
+（已驗證英文與繁體中文 LINE 介面；中文版的影片佔位文字尚未驗證），所以訊息可以假冒：和任何訊息文字一樣，視為不可信。
+
+要讓 agent 看到內容，請在設定 app 為該聊天室開啟**看圖片**。它預設關閉、開啟時會要求你確認，而且 agent
+無法自己打開。之後 `view_attachment` 會在背景擷取 LINE 視窗，回傳那一則訊息的圖片：
+- 它是 LINE 在聊天室裡顯示的縮圖，不是完整照片；影片只看得到封面。照片裡的小字可能看不清楚。檔案和回覆訊息無法查看。
+- 聊天室必須在獨立視窗中（開啟 `auto_popout` 時會自動彈出）。圖片比視窗高時只會回傳一部分（`clipped`）：請把視窗拉高。
+- **圖片不會遮蔽**，會原樣送到你的 AI 服務商，也會帶到傳送者的名稱和大頭貼。這個 server 不留副本，但 agent
+  的程式可能會（Claude Code：在 `.claude` 資料夾）。
+- 請先更新並重新啟動所有用戶端：2.9.0 以前的 server 看到這個權限就會拒絕讀取 `config.json`。
 
 **較舊的訊息。** 在彈出的聊天室或 LINE 主視窗開著的聊天室中，如果 `read_messages` 的 `limit` 比 LINE 已載入的訊息多，
 它會在背景把聊天室往上捲（像打字一樣送視窗訊息給 LINE：你的滑鼠和鍵盤都不受影響）、讀取，
@@ -281,7 +288,7 @@ accessible-line-mcp accessible-line-settings`）。如果不想要它，可以�
 `驗證碼為 482913`、`my password is hunter2`）。時間、日期、電話號碼和金額不會被遮蔽，除非
 它們緊接在這類關鍵字後面。這是盡力而為：寫法特殊的機密（例如驗證碼寫在關鍵字前面，
 `482913 is your code`），或在聊天列表預覽中被截斷的機密，仍可能漏出；偶爾也會有看起來像卡號
-的一般長數字被換掉。
+的一般長數字被換掉。圖片（`view_attachment`）不會遮蔽。
 
 遮蔽預設開啟，只有你能關閉：在設定 app 取消勾選「對 AI agent 隱藏訊息中疑似機密的內容」
 （會要求你確認），或在 `config.json` 設定 `"redact_messages": false`。agent 無法更改它，

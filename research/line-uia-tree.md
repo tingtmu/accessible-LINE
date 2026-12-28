@@ -90,6 +90,10 @@ Synthetic examples of the Names (sender, file names and times invented):
 - someone else's video: `Alice, Video message, Video duration 12 seconds, 9:13 AM`
 - own sticker: `, 5:51 PM, Read 1` (empty body)
 - someone else's sticker: `Alice, , 9:14 AM` (sender, then an empty body; one group item, 2026-12-28)
+- a reply (Keep Memo, a sticker as the reply, 2026-12-28; zh-TW form unknown):
+  `A reply to <name>'s message. <name>'s original message: <text>. Reply: ., 7:35 PM, `. It ends in
+  ", " after the time, so no time is parsed from it. The row draws the quoted sender's name, picture and
+  text above the sticker.
 No thumbnail, alt text or content is exposed; reading the media itself would need the
 clipboard or saving files (hard rules). `parsing.media_kind` maps these to `media`. zh-TW
 UI (checked the same day): own photo `照片, <file name>`, file `檔案, <file name>`,

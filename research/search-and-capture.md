@@ -55,10 +55,18 @@ stickers, all sent by the user; LINE in the background at 96 DPI. The foreground
 - Two captures 0.4 s apart were identical for some items and not for others (the overlays, or a
   scroll still moving), so equal captures cannot be the test for "ready".
 
+### A reply (Keep Memo, a sticker as the reply, 2026-12-28)
+The crop shows the quoted sender's name, picture and text above the sticker, so an image of a reply can carry
+text that redaction never saw. Its Name differs (research/line-uia-tree.md): replies get no number.
+
+### Display scale 150 % (2026-12-28)
+At 144 DPI rows are 1.5 times as high in pixels (photo 576, video 321, stickers 270 and 255) and
+thumbnails have more pixels: the 267x338 cap is for 100 %. Capture and crop work unchanged. In a list only
+369 px high, a photo row does not fit and is captured in part.
+
 ### Someone else's sticker (2026-12-28)
 One group item, read-only at the user's request; masked shapes only, the crop was deleted.
-- Name `<sender>, , <time>`: an empty body after the sender, so it can be told from text. Today's
-  `parsing.media_kind` returns `None` for it.
+- Name `<sender>, , <time>`: an empty body after the sender, so it can be told from text.
 - The row was 339 px high (a large sticker). The crop shows the sender's picture and name, the sticker,
   clearly, and LINE's reaction button.
 - The last row ended 1 px below the list while at the bottom: "fully in view" needs the `EDGE_PX` tolerance.
@@ -114,7 +122,7 @@ apply before the 300 cap; how far repeated or longer scrolling reaches is not me
 ## Not verified
 - A long chat; more than a few results in a group; read marks after a jump; zh-TW labels.
 - Capture of a minimized window; someone else's photo or video; photos sent together; a
-  thumbnail LINE has not downloaded; a display scale other than 100%.
+  thumbnail LINE has not downloaded.
 - A captured image cannot go through `redact.py`: decide consent and default before building.
 
 Probe scripts (gitignored): `.tmp/date_probe.py`, `search_probe.py`, `search2_probe.py`,

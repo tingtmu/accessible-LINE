@@ -52,7 +52,7 @@ EN: dict[str, str] = {
     "switch_main_chat": "Allow switching the main window's chat",
     "subtitle": "What your AI agent may read and send in LINE",
     "chats_title": "Chats the agent may use",
-    "chats_hint": "Click a Read / Send / Group cell to switch it. Click a chat's name or ○\n"
+    "chats_hint": "Click a Read / Send / Group / Images cell to switch it. Click a chat's name or ○\n"
     "(or press Space) to select it for removal.",
     "pick_from_line": "Pick from LINE…",
     "picker_title": "Pick chats from LINE",
@@ -77,6 +77,14 @@ EN: dict[str, str] = {
     "col_read": "Read",
     "col_send": "Send",
     "col_group": "Group",
+    "col_attachments": "Images",
+    "attachments_confirm": "Let the AI agent see photos, video covers and stickers in "
+    "\u201c{name}\u201d?\n\nImages go to the AI provider as they are: passwords, ID cards and faces in "
+    "them cannot be hidden. An image also shows the sender\u2019s name and picture, and sometimes "
+    "message text.\n\nThe agent\u2019s app may keep a copy on this PC (Claude Code: in its .claude "
+    "folder).",
+    "attachments_yes": "Allow images",
+    "attachments_need_read": "Turn on Read for this chat first.",
     "col_watch": "Watching",
     "watch_until": "until {time}",
     "watch_until_day": "until {date} {time}",
@@ -236,7 +244,7 @@ ZH: dict[str, str] = {
     "switch_main_chat": "允許切換主視窗的聊天",
     "subtitle": "設定 AI agent 可以在 LINE 讀取與傳送什麼",
     "chats_title": "agent 可以使用的聊天",
-    "chats_hint": "點「讀取 / 傳送 / 群組」格子即可切換。\n點聊天名稱或 ○（或按空白鍵）可選取要移除的聊天。",
+    "chats_hint": "點「讀取 / 傳送 / 群組 / 看圖片」格子即可切換。\n點聊天名稱或 ○（或按空白鍵）可選取要移除的聊天。",
     "pick_from_line": "從 LINE 挑選…",
     "picker_title": "從 LINE 挑選聊天",
     "picker_hint": "以下是 LINE 目前顯示的聊天（聊天清單與個別視窗）。\n"
@@ -260,6 +268,12 @@ ZH: dict[str, str] = {
     "col_read": "讀取",
     "col_send": "傳送",
     "col_group": "群組",
+    "col_attachments": "看圖片",
+    "attachments_confirm": "要讓 AI agent 看「{name}」裡的照片、影片封面和貼圖嗎？\n\n圖片會原樣送到 AI "
+    "服務商：圖中的密碼、證件和人臉無法隱藏。圖片也會帶到傳送者的名稱和大頭貼，有時還有訊息文字。\n\n"
+    "agent 的程式可能會在這台電腦留一份副本（Claude Code：在 .claude 資料夾）。",
+    "attachments_yes": "允許看圖片",
+    "attachments_need_read": "請先開啟這個聊天室的「讀取」。",
     "col_watch": "監看中",
     "watch_until": "到 {time}",
     "watch_until_day": "到 {date} {time}",

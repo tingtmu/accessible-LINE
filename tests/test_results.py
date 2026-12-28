@@ -32,6 +32,9 @@ TOOLS = {
     "set_chat_permission": results.SettingsChange,
 }
 
+# Returns an image, so no structured content (plan/030); covered by tests/test_attachments.py.
+IMAGE_TOOL = "view_attachment"
+
 
 @pytest.fixture
 def env(tmp_path):
@@ -96,8 +99,11 @@ def nulls(node: Any, path: str = "") -> list[str]:
 
 def test_every_tool_publishes_a_plain_object_schema(env):
     tools = run_client(lambda c: c.list_tools()).tools
-    assert {t.name for t in tools} == set(TOOLS)
+    assert {t.name for t in tools} == {*TOOLS, IMAGE_TOOL}
     for tool in tools:
+        if tool.name == IMAGE_TOOL:
+            assert tool.output_schema is None
+            continue
         schema = tool.output_schema
         assert schema is not None, tool.name
         assert schema["type"] == "object" and schema["properties"], tool.name

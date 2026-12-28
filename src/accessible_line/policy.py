@@ -28,6 +28,14 @@ def require_read(settings: Settings, chat_name: str) -> ChatRule:
     return rule
 
 
+def require_attachments(settings: Settings, chat_name: str) -> ChatRule:
+    """The Read permission first: a chat the agent may not read looks as it always did."""
+    rule = require_read(settings, chat_name)
+    if not rule.attachments:
+        raise LineError("attachments_not_allowed")
+    return rule
+
+
 def require_send(settings: Settings, chat_name: str) -> None:
     rule = settings.rule(chat_name)
     if rule is None or not rule.send:

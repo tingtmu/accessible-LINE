@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- The agent can see photos, video covers and stickers with the new tool `view_attachment` (plan/030):
+  LINE's thumbnail of one message, captured in the background. It is off for every chat until you turn on
+  **Images** for it in the settings app; no agent can. Images are not redacted.
+- `read_messages` gives such messages an `attachment_number`, and `list_allowed_chats` lists the
+  `attachments` permission.
+
+### Changed
+- Servers older than 2.9.0 report `config_invalid` once Images is on for a chat: update and restart
+  every client first.
+- A file whose name contains "Photos" is no longer reported as a photo, and someone else's sticker
+  now has `media: "other"`.
+
 ## [2.9.0] - 2026-12-28
 
 ### Added

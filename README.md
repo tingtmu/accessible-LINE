@@ -139,6 +139,7 @@ Read (M1) and send (M2). See [ROADMAP.md](ROADMAP.md).
 | `get_status` | Settings (with the allowlist and agent changes awaiting your review), config/audit paths, LINE state, what blocks a send |
 | `list_allowed_chats` | Allowlisted chats as seen in the chat list (unread count, preview). Does **not** mark anything read |
 | `read_messages(chat_name, limit, since, until)` | Latest messages of an allowlisted chat, or those of certain days (up to 300; scrolls the chat for older ones) |
+| `view_attachment(chat_name, attachment_number)` | A picture of one photo, video cover or sticker, in chats where you turned on Images |
 | `send_message(chat_name, text, dry_run)` | Send a message (one or more lines) to a chat allowed to send |
 | `schedule_message(chat_name, text, send_at, window_minutes)` | Schedule a message for later; the tray app sends it (needs your approval by default) |
 | `list_scheduled_messages` / `cancel_scheduled_message(id)` | See or cancel scheduled messages |
@@ -172,12 +173,24 @@ pixels (the cursor does not move, nothing is clicked). It needs LINE's main wind
 (not minimized or hidden to the tray), and the
 chat visible in the chat list.
 
-**Photos, videos, stickers.** The content of an image or video cannot be read: LINE exposes
-only a placeholder text, and reading the picture would need the clipboard or saving files,
-which this server never does. A `read_messages` message gets an optional `media` field
-(`photo`, `video`, `file`, or `other`, for example your own sticker, which has empty text); the text is
-LINE's placeholder (for example "Photos, <file name>"). It is parsed from that text (English
-and zh-TW LINE UI verified; the zh-TW video placeholder not yet), so a message can imitate it: treat it as untrusted like any message text.
+**Photos, videos, stickers.** `read_messages` shows only LINE's placeholder text (for example
+"Photos, <file name>") and an optional `media` field: `photo`, `video`, `file`, or `other` (for
+example your own sticker, which has empty text). It is parsed from that text (English and zh-TW LINE
+UI verified; the zh-TW video placeholder not yet), so a message can imitate it: treat it as untrusted
+like any message text.
+
+To let the agent see them, turn on **Images** for that chat in the settings app. It is off by
+default, asks you to confirm, and no agent can turn it on. `view_attachment` then returns a picture
+of that one message, captured from LINE's window in the background:
+- It is the thumbnail LINE shows in the chat, not the full photo; a video shows only its cover. Small
+  text in a photo may not be readable. Files and replies cannot be viewed.
+- The chat must be in its own window (popped out for you with `auto_popout`). If the picture is
+  taller than the window, only a part is returned (`clipped`): make the window taller.
+- **Images are not redacted**, and go to your AI provider as they are. They also show the sender's
+  name and picture. This server keeps no copy, but the agent's app may (Claude Code: in its
+  `.claude` folder).
+- Update and restart every client first: servers older than 2.9.0 refuse a `config.json` with this
+  permission in it.
 
 **Older messages.** In a popped-out chat or the chat open in LINE's main window, `read_messages` with a `limit` larger than what
 LINE has loaded scrolls the chat up in the background (window messages to LINE, like
@@ -330,7 +343,8 @@ Before message text and chat-list previews reach the agent, likely secrets are r
 hunter2`). Times, dates, phone numbers and amounts are left alone unless they follow such a
 keyword. It is best effort: a secret written in an unusual way (a code before its keyword,
 `482913 is your code`) or cut off in a chat-list preview can get through, and now and then
-an ordinary long number that looks like a card number is replaced.
+an ordinary long number that looks like a card number is replaced. Images (`view_attachment`) are
+never redacted.
 
 Redaction is on by default and only you can turn it off: untick "Hide likely secrets in
 messages from the AI agent" in the settings app (it asks you to confirm), or set

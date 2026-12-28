@@ -125,6 +125,73 @@ def test_reload_during_the_confirm_is_stale_and_saves_nothing(win, root, monkeyp
     assert w.vars["redact_messages"].get() is True
 
 
+def _images(w) -> str:
+    (item,) = w.tree.get_children()
+    return w.tree.set(item, "attachments")
+
+
+def _click(w, key: str) -> None:
+    """A click on the one chat's `key` cell."""
+    w.top.update()
+    (item,) = w.tree.get_children()
+    x, y, width, height = w.tree.bbox(item, key)
+    w.tree.event_generate("<Button-1>", x=x + width // 2, y=y + height // 2)
+    w.top.update()
+
+
+@pytest.fixture
+def chat_win(win):
+    w, store = win
+    w._add_rows([{"name": "A"}])
+    w.top.update()
+    return w, store
+
+
+def test_allowing_images_asks_and_turning_it_off_does_not(chat_win) -> None:
+    """plan/030: images cannot be redacted, so turning them on is confirmed."""
+    w, store = chat_win
+    _click(w, "attachments")
+    assert w.asked == [strings.t("attachments_confirm", name="A")]
+    assert _file(store)["chats"][0]["attachments"] is True
+    assert w.snapshot.settings.agent_changes_to_review == []
+    _click(w, "attachments")
+    assert len(w.asked) == 1
+    assert "attachments" not in _file(store)["chats"][0]
+
+
+def test_declining_images_saves_nothing(chat_win) -> None:
+    w, store = chat_win
+    w.answer["yes"] = False
+    _click(w, "attachments")
+    assert len(w.asked) == 1 and _images(w) == window._mark(False)
+    assert "attachments" not in _file(store)["chats"][0]
+
+
+def test_images_need_read(chat_win) -> None:
+    w, store = chat_win
+    _click(w, "attachments")
+    _click(w, "read")  # off: takes images along
+    saved = _file(store)["chats"][0]
+    assert saved["read"] is False and "attachments" not in saved
+    _click(w, "attachments")
+    assert len(w.asked) == 1  # refused without asking
+    assert w.status.cget("text") == strings.t("attachments_need_read")
+    _click(w, "read")
+    assert _images(w) == window._mark(False)  # Read back on does not bring images back
+
+
+def test_reload_during_the_images_question_saves_nothing(chat_win, monkeypatch) -> None:
+    w, store = chat_win
+
+    def reload_then_yes(*_a) -> bool:
+        w.reload()
+        return True
+
+    monkeypatch.setattr(window, "ask_yes_no", reload_then_yes)
+    _click(w, "attachments")
+    assert "attachments" not in _file(store)["chats"][0]
+
+
 def test_picker_filter_drops_names_over_the_cap() -> None:
     chats = [{"name": "ok"}, {"name": "z" * (MAX_CHAT_NAME + 1)}, {"name": "z" * MAX_CHAT_NAME}]
     assert [len(c["name"]) for c in picker.addable(chats)] == [2, MAX_CHAT_NAME]

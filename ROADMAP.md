@@ -6,11 +6,10 @@ auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `pla
 
 ## Open
 Wanted by the user:
-- **View images** (photos, video covers, stickers; next up): plan/030, reviewed, not started. The
-  agent gets LINE's own thumbnail (at most about 267x338 px), per chat, off by default, only the user
-  can turn it on; redaction cannot cover images. 2.9.0 already accepts the config key. Four live
-  checks come first. The full-size photo and file contents stay out: saving needs a file
-  dialog or the clipboard, and LINE's photo viewer is expected to take the foreground (not tested).
+- **View images** (plan/030): done, to be released as 2.10.0. Open checks: several photos sent at once, a photo
+  LINE has not downloaded, a message arriving while scrolled up, others' photos and videos, bot cards.
+  The full-size photo and file contents stay out: saving needs a file dialog or the clipboard, and
+  LINE's photo viewer is expected to take the foreground (not tested).
 - **Read by date, open checks** (plan/029, "Live checks"): a chat long enough to use the
   whole 20 s climb, and a fresh pop-out with unread messages (is it at the bottom? `read` does
   not scroll if not; without unread messages it was).

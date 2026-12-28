@@ -5,28 +5,23 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-28)
-- **2.9.0 is released** (PyPI, tag, GitHub Release, MCP registry): multi-line send (plan/028), read
-  by date (plan/029) and the config step for viewing images (plan/030, Release A).
-- `scripts/smoke.py --send` passed on 2.9.0 with Keep Memo popped out and LINE in the background.
+- **2.9.0 is released** (PyPI, tag, GitHub Release, MCP registry).
+- **View images (plan/030, Release B) is committed locally for 2.10.0, not pushed**: `view_attachment`, the
+  Images column in the settings app, docs, tests. Checked live on Keep Memo with the smoke test, Claude
+  Code and Codex. "As built" in the plan has the results and the open checks.
 - `.tmp/private-terms.txt` exists on the dev PC (real group name only).
 
 ## Next
-1. **View images (plan/030, Release B): not started; ask the user first.** The feature is a capture of
-   LINE's own thumbnail (at most about 267x338 px), not the full-size photo
-   (the user: the thumbnail is enough, do not probe LINE's photo viewer).
-   - User's decisions (2026-12-28): permission per chat, off by default, never through MCP; photos,
-     video covers and stickers; the agent's own copy on disk is acceptable if the settings app says so.
-   - 2.9.0 already reads and keeps `chats[].attachments`, so Release B may write it.
-   - Others' stickers can be told apart (checked). The user has no second account: checks 2 to 4 of
-     the plan use Keep Memo where possible; replies and bot cards stay unchecked, so the dialog says so.
-   - Probe and synthetic images: `.tmp/t030/` (`probe.py <label> --scroll`, items after the text
-     "T030 START" in a popped-out Keep Memo). Results: research/search-and-capture.md.
-   - Return images without `structuredContent` (research/mcp-image-results.md).
-2. Then keyword search or the open checks in ROADMAP.
+1. **Release 2.10.0**: ask the user before push, tag and publish (`docs/RELEASING.md`). Tell them that every
+   client must run 2.9.0 or newer before they turn Images on.
+2. View images, open checks: the user can send several photos **at once** to Keep Memo. They have no second
+   account. Probe scripts: `.tmp/t030/` (`live.py <numbers>`, `agents.py`).
+3. Then keyword search or the open checks in ROADMAP.
 
 ## Known limits / not verified
 - Not checked live: `@` at a line start in a group (refused, assumed); a dated read that uses the
   whole 20 s climb; a fresh pop-out with unread messages; the welcome toast (plan/025).
+- Images: replies and files have no number; `clipped` when the chat window is lower than the picture.
 - `read` does not scroll while another LINE window overlaps the chat's list: move them apart.
 - Multi-line cleanup: if the user moves the caret to another line mid-send, part of our text stays
   (`input_changed`).

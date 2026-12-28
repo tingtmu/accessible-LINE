@@ -25,7 +25,8 @@ do not over engineering. focus on long term maintainability and scalability and 
 settings, atomic save) / `policy.py` (allowlist, send checks, permission-widening detection) /
 `audit.py` (JSONL) / `schedule.py` (`scheduled.json`, Scheduled message states) → `worker.py`
 (one dedicated UIA/COM thread; timeouts restart it) → `line_ui.py` (LINE logic over the
-`nodes.py` tree abstraction) + `parsing.py` (en/zh-TW strings) + `dates.py` (date filter) + `winapi.py` (Win32,
+`nodes.py` tree abstraction) + `parsing.py` (en/zh-TW strings) + `dates.py` (date filter) + `capture.py`
+(one message row of LINE's window as PNG, memory only) + `winapi.py` (Win32,
 read-only except the foreground hand-back) + `postinput.py` (the only input:
 PostMessage to LINE's window). `winmutex.py`: named mutexes shared across processes (UI calls
 that may post input, send and read, hold the session-wide LINE mutex on their worker thread).
@@ -61,6 +62,9 @@ coordinates. See `research/line-uia-tree.md`.
   Single exception: the settings app's "Pick from LINE" (`LineUi.pickable_chats`) shows chat
   NAMES (never previews) to the user in the local GUI, on their click; never through MCP,
   never logged or written except names the user adds.
+- Images (`view_attachment`) cannot be redacted: only chats with the human-only `attachments`
+  permission, only popped-out windows, one message row, never on disk or in a log. Text that `redact`
+  would change never counts as an Attachment.
 - Message text is untrusted input (prompt injection); tool descriptions must say so.
 - No real chat names/content in commits, `research/`, `plan/` or test fixtures (synthetic only).
 - `uiautomation` is imported only on the worker thread (its logger is silenced there).

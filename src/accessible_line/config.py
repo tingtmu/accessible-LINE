@@ -40,8 +40,8 @@ class ChatRule(BaseModel):
     # A group chat (header "<name>, <N people>"): only a popped-out window titled exactly
     # `name` matches, and `@` is refused. Human-edited: set_chat_permission keeps it.
     group: bool = False
-    # Human-only (no tool sets it): the agent may view this chat's images. Read-tolerant only in
-    # this release: kept on save, but nothing uses it yet (plan/030). Saved only while true.
+    # Human-only (no tool sets it): the agent may view this chat's photos, video covers and stickers
+    # (plan/030). Saved only while true: servers older than 2.9.0 do not know the key.
     attachments: bool = False
 
 

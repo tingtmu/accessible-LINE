@@ -1,7 +1,7 @@
 """Typed tool results: the MCP output contract (plan/013).
 
-Every tool returns one of the `*Result` models below, so the SDK publishes an `outputSchema` and
-returns `structuredContent` next to the same JSON as text. The producers (`line_ui.py`,
+Every tool but `view_attachment` returns one of the `*Result` models below, so the SDK publishes an
+`outputSchema` and returns `structuredContent` next to the same JSON as text. The producers (`line_ui.py`,
 `sending.py`, `compat.py`, `server.py`) build these models directly.
 
 Rules for `Result` models:
@@ -56,6 +56,8 @@ class Message(Result):
     date: str | None = None
     read: bool | None = None  # True: an own message LINE marks as read
     media: Literal["photo", "video", "file", "other"] | None = None  # a placeholder, no content
+    # Only in a chat whose Attachments the agent may view (plan/030): 1 is the newest one.
+    attachment_number: int | None = None
 
 
 class MessagesRead(Result):
@@ -75,6 +77,24 @@ class ReadMessagesResult(MessagesRead):
     note: str
 
 
+class AttachmentInfo(Result):
+    """The text part of a `view_attachment` result; the image is a second content block. Sent
+    without `structuredContent`: with both, each agent drops a different one
+    (research/mcp-image-results.md)."""
+
+    chat_name: str
+    attachment_number: int
+    kind: Literal["photo", "video", "sticker"]
+    untrusted_text: str
+    time: str | None = None
+    date: str | None = None
+    width: int
+    height: int
+    clipped: bool  # the row is taller than the window: only a part is in the image
+    scrolled: bool
+    note: str
+
+
 # -- chats ----------------------------------------------------------------------
 
 
@@ -82,6 +102,7 @@ class ChatPermissions(Result):
     read: bool
     send: bool
     group: bool
+    attachments: bool
 
 
 class ChatState(Result):

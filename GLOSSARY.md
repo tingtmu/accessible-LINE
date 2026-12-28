@@ -145,6 +145,19 @@ Returning the **Foreground** to the window the **User** had before an **Auto pop
 LINE forward.
 _Avoid_: focus restore, refocus
 
+## Attachments
+
+**Attachment**:
+A photo, video or sticker **Message** whose thumbnail the **Agent** may view as an image (a video: its
+cover). Files and replies are not Attachments.
+_zh-TW_: 圖片
+_Avoid_: media (the `media` field also covers files), full photo
+
+**Attachment permission**:
+The per-**Chat** right to view **Attachments**; needs **Read permission**. Only the **User** can turn
+it on, in the settings app.
+_zh-TW_: 看圖片
+
 ## Scheduling
 
 **Scheduled message**:

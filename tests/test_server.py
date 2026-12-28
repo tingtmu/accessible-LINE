@@ -84,7 +84,9 @@ def test_list_never_leaks_other_chats(env):
     text = out.model_dump_json()
     assert SECRET_CHAT not in text and "secret plans" not in text
     assert {c.name for c in out.chats} == {"Keep Memo", "Family"}
-    assert out.chats[1].permissions == ChatPermissions(read=True, send=False, group=False)
+    assert out.chats[1].permissions == ChatPermissions(
+        read=True, send=False, group=False, attachments=False
+    )
 
 
 def test_read_not_allowed(env):

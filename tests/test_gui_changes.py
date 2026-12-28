@@ -214,5 +214,5 @@ def test_left_click_target() -> None:
 
 def test_added_rows_read_on_send_as_chosen() -> None:
     on, off = window._mark(True), window._mark(False)
-    assert window.row_values({"name": "A"}, False) == ("A", on, off, off)
-    assert window.row_values({"name": "G", "group": True}, True) == ("G", on, on, on)
+    assert window.row_values({"name": "A"}, False) == ("A", on, off, off, off)
+    assert window.row_values({"name": "G", "group": True}, True) == ("G", on, on, on, off)

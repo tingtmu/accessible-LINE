@@ -1,7 +1,7 @@
 # 030: Let an Agent see attachments (photos, video covers, stickers)
 
-Status: planned, reviewed (Opus, 2026-12-28; findings folded in). Release A is
-done (for 2.9.0, reviewed); Release B is not started.
+Status: Release A shipped in 2.9.0. Release B is implemented (2026-12-28), not released.
+"As built" at the end lists what differs from the plan.
 
 ## Context
 UI Automation exposes only a placeholder for a photo, video or sticker, so an Agent cannot answer
@@ -238,3 +238,25 @@ After it is written:
 2. Live checks 1 to 4; fold the results into this plan.
 3. Extract the climb helper; then capture, tool and policy; then the GUI and docs.
 4. Verifier (Sonnet): unit tests and live checks 5 to 7. Diff review (Opus). Privacy check, commit.
+
+## As built (2026-12-28)
+- **Replies are left out.** The User sent a sticker as a reply in Keep Memo: the row draws the quoted text,
+  and its Name has its own form with no parsed time, so it gets no number. The zh-TW form is unknown.
+- The redaction predicate always applies, whatever `redact_messages` says: simpler, and it cannot be
+  widened by a second setting.
+- `media` is `other` for someone else's sticker, and the first placeholder in a name decides the kind.
+- Scrolling stops once the row's top is shown and does not go back down: a photo about as high as the list was
+  missed by one notch each way (live, 150 % scale, list 369 px high). It may then be `clipped`.
+- The settings column is called **Images** / 看圖片.
+
+- Diff review (Opus): no leak from another chat, no way for an agent to grant the permission; 8 findings
+  fixed. The captured row must still be the message that was checked; a message that arrives while the chat is
+  scrolled up means `capture_failed` (its banner could cover the row); a wheel notch is measured.
+
+### Live results (Keep Memo, LINE in the background, 150 % scale)
+- `view_attachment` 1 to 6 (2 stickers, a video cover, 3 photos): all correct, 2 to 3 s each, foreground and
+  clipboard unchanged. `scripts/smoke.py`: OK, with the new step.
+- Claude Code 2.1.358 and Codex 0.180.0 each described the synthetic photo and a sticker correctly and
+  read the JSON block.
+- Still open: several photos sent at once; a photo LINE has not downloaded; a new message while scrolled up
+  (gives no image today); others' photos and videos; bot cards; the zh-TW reply.

@@ -274,6 +274,18 @@ GA_ROOT = 2
 _GUARD_KEYS = (0x10, 0x11, 0x12, 0x5B, 0x5C, 0x01, 0x02)
 
 
+def client_rect(hwnd: int) -> tuple[int, int, int, int]:
+    """The window's client area in screen coordinates (all 0 if the window is gone)."""
+    rc, pt = wintypes.RECT(), wintypes.POINT(0, 0)
+    if (
+        _user32 is None
+        or not _user32.GetClientRect(wintypes.HWND(hwnd), ctypes.byref(rc))
+        or not _user32.ClientToScreen(wintypes.HWND(hwnd), ctypes.byref(pt))
+    ):
+        return (0, 0, 0, 0)
+    return (pt.x, pt.y, pt.x + rc.right, pt.y + rc.bottom)
+
+
 class LiveDesktop:
     """The user's desktop as `line_ui` sees it (worker thread). See `line_ui.Desktop`."""
 
@@ -304,6 +316,9 @@ class LiveDesktop:
         """Top-level window under a screen point (0 if none)."""
         hwnd = _user32.WindowFromPoint(wintypes.POINT(screen_x, screen_y))
         return int(_user32.GetAncestor(hwnd, GA_ROOT) or 0) if hwnd else 0
+
+    def client_rect(self, hwnd: int) -> tuple[int, int, int, int]:
+        return client_rect(hwnd)
 
     def window_shown(self, hwnd: int) -> bool:
         return bool(_user32.IsWindow(hwnd) and _user32.IsWindowVisible(hwnd))

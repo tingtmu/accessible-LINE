@@ -45,6 +45,16 @@ MESSAGES: dict[str, str] = {
     "(e.g. in an email address) is sent.",
     "group_not_popped_out": "Group chats (group: true in config.json) can only be used in a "
     "popped-out chat window titled exactly with the chat name.",
+    "attachments_not_allowed": "The user has not allowed viewing images in this chat. Only the user "
+    "can, with the Images column in the accessible-LINE settings app (tray icon or Start menu).",
+    "attachment_not_found": "No photo, video or sticker with this number is loaded. Call "
+    "read_messages again and use its attachment_number (messages without one cannot be viewed).",
+    "attachment_not_in_view": "The image is not in view and the chat could not be scrolled to it: the "
+    "user is using LINE or has scrolled the chat up, or another LINE window overlaps it. Retry in a "
+    "few seconds, or ask the user to scroll it into view.",
+    "chat_not_popped_out": "Images are only read from a popped-out chat window. Ask the user to pop "
+    "the chat out into its own window, or to turn on auto_popout in the accessible-LINE settings.",
+    "capture_failed": "LINE's window could not be captured, or it kept changing. Retry once.",
     "too_long": "The message (with message_prefix) is longer than max_length.",
     "rate_limited": "Send rate limit reached (rate_limit in config.json).",
     "line_in_use": "The user is using the keyboard or mouse (in LINE, or anywhere before LINE "
