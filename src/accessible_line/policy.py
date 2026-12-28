@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 import unicodedata
 from datetime import datetime
 
@@ -16,9 +17,8 @@ MENTION_CHARS = "@\uff20"  # ASCII and full-width (CJK IMEs) at sign
 # Zero-width marks that do not separate characters: skipped when looking at what is before "@".
 # (Of Cf, only U+200D gets here: `final_text` refuses the rest.)
 _INVISIBLE_CATEGORIES = ("Mn", "Me", "Cf")
-# Every line break: LF, CR, VT, FF, NEL, LS, PS. A posted Return sends the message, so a
-# multi-line text cannot be typed.
-_LINE_BREAKS = frozenset("\n\r\v\f\x85\u2028\u2029")
+# Every line break: LF, CR, VT, FF, NEL, LS, PS (Unicode's mandatory breaks); CRLF is one.
+_LINE_BREAK = re.compile("\r\n|[\n\r\v\f\x85\u2028\u2029]")
 
 
 def require_read(settings: Settings, chat_name: str) -> ChatRule:
@@ -38,17 +38,22 @@ def require_send(settings: Settings, chat_name: str) -> None:
         raise LineError("pending_review")
 
 
+def normalize_breaks(text: str) -> str:
+    """`text` with "\\n" as its only line break, and none at its start or end. So the typed text
+    never ends with a break, and one LINE adds on Return can be told apart (plan/028)."""
+    return _LINE_BREAK.sub("\n", text).strip("\n")
+
+
 def final_text(settings: Settings, text: str) -> str:
-    """The exact text to type: prefix + text, validated. Single line only (a posted Return
-    sends, and LINE drops a posted line feed): any line break is `multiline_text`."""
+    """The exact text to type: prefix + text, validated; "\\n" is its only line break."""
     if not text.strip():
         raise LineError("empty_message")
-    if any(ch in _LINE_BREAKS for ch in settings.message_prefix):
-        raise LineError("multiline_text", "message_prefix")  # name the cause: it is a setting
-    if any(ch in _LINE_BREAKS for ch in text):  # a trailing line break counts: never stripped
-        raise LineError("multiline_text")
-    final = settings.message_prefix + text
+    if _LINE_BREAK.search(settings.message_prefix):
+        raise LineError("invalid_text", "message_prefix")  # name the cause: it is a setting
+    final = settings.message_prefix + normalize_breaks(text)
     for ch in final:
+        if ch == "\n":
+            continue
         cat = unicodedata.category(ch)
         bad_format = cat == "Cf" and ch not in _ALLOWED_FORMAT
         if cat in ("Cc", "Cs", "Zl", "Zp") or bad_format:
@@ -60,17 +65,18 @@ def final_text(settings: Settings, text: str) -> str:
 
 def mention_trigger(final: str) -> bool:
     """True if an "@"/"＠" in `final` would open LINE's mention suggestions: one at the start
-    of the input or after a space (Zs), ignoring zero-width marks in between. Observed live
+    of the input or a line, or after a space (Zs), ignoring zero-width marks in between. The line
+    start is assumed, not probed (plan/028). The rest was observed live
     (2026-12-11, LINE 26.6, zh-TW UI, plan/005): the list opens there and not after a
     letter, CJK character or punctuation. Re-check on a LINE update or another UI language.
-    `final_text` has already refused control characters and line/paragraph separators."""
+    `final_text` leaves "\\n" as the only line break."""
     for i, ch in enumerate(final):
         if ch not in MENTION_CHARS:
             continue
         j = i - 1
         while j >= 0 and unicodedata.category(final[j]) in _INVISIBLE_CATEGORIES:
             j -= 1
-        if j < 0 or unicodedata.category(final[j]) == "Zs":
+        if j < 0 or final[j] == "\n" or unicodedata.category(final[j]) == "Zs":
             return True
     return False
 

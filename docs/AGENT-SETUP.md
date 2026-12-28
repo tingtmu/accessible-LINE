@@ -128,7 +128,7 @@ own window.
 - **After updating, restart every agent** so all run the same version. With `uvx`, each host
   (for example the Claude desktop app) has its own uv cache; the tray's one-click update only
   updates the host that started the tray.
-- One-line messages only; send is rate limited; the audit log never holds message text.
+- Messages may have several lines; send is rate limited; the audit log never holds message text.
 
 ## Troubleshooting
 | Symptom | What to do |

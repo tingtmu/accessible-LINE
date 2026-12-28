@@ -24,6 +24,9 @@ from .winapi import LiveDesktop, TopWindow, ZWindow
 MAIN_CLASS = "AllInOneWindow"
 TYPE_CHUNK = 250  # code points per posted batch (<= 500 UTF-16 units)
 _NEWLINES = "\r\n\u2029"
+# Posted for "\n": LINE inserts a line break, which reads back as "\n". It ignores a posted LF, and
+# Return would send (research/multiline.md).
+LINE_SEPARATOR = "\u2028"
 IDLE_MS = 1500  # with LINE in front: no user input for this long before typing or scrolling
 IDLE_WAIT = 5.0  # how long to wait for that
 SCROLL_BURST = 20  # wheel notches per step (one posted message each)
@@ -905,11 +908,14 @@ class LineUi:
             time.sleep(0.15)
         time.sleep(0.3)
 
+    def _post_text(self, hwnd: int, text: str) -> None:
+        self._poster.chars(hwnd, text.replace("\n", LINE_SEPARATOR))
+
     def _type(self, job: _Job, abort: threading.Event) -> None:
         edit, final = job.edit, job.final
         job.guard.check()
         self._focus(job.hwnd, edit)
-        self._poster.chars(job.hwnd, final[0])
+        self._post_text(job.hwnd, final[0])
         if not _wait_until(lambda: edit.value() == final[0], 1.0):
             if edit.value() == "":
                 raise LineError("input_focus_failed")
@@ -921,7 +927,7 @@ class LineUi:
                 self._fail(job, "line_in_use")
             chunk = final[pos : pos + TYPE_CHUNK]
             pos += len(chunk)
-            self._poster.chars(job.hwnd, chunk)
+            self._post_text(job.hwnd, chunk)
             typed = self._wait_typed(edit, final[:pos], len(chunk))
             if abort.is_set():
                 self._fail(job, "send_unknown")
@@ -988,8 +994,9 @@ class LineUi:
         whether to abort, never whether to clean up: our text left in the box would be sent
         by the user's next Enter. The caret goes to the end (posted End), then Backspaces in
         batches, each read back (small batches while LINE is in front, where the user may
-        start typing); stop when a batch did not shrink the value or stopped being ours.
-        Anything left is reported as input_changed (the user must check LINE).
+        start typing). End reaches only the end of the caret's line: enough, as typing left the
+        caret at the end of the text, unless the user moved it. Stop when a batch did not
+        shrink the value or it stopped being ours. Anything left is reported as input_changed (the user must check LINE).
         """
         edit, final = job.edit, job.final
 
@@ -1077,12 +1084,17 @@ def input_edit(panel: Node) -> Node:
     return edit
 
 
+def _one_line(text: str) -> str:
+    """Whitespace collapsed: LINE's item Name joins lines with spaces and drops empty ones."""
+    return " ".join(text.split())
+
+
 def _is_new_last(panel: Node, before: list[str], final: str) -> bool:
     after = message_names(panel)
     if not after or after == before:
         return False
     msgs = parsing.parse_messages(after[-1:])
-    return bool(msgs) and msgs[-1].text == final
+    return bool(msgs) and _one_line(msgs[-1].text) == _one_line(final)
 
 
 def _messages(panel: Node, chat_name: str, limit: int, source: Source) -> MessagesRead:

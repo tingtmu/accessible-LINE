@@ -26,7 +26,7 @@ Not verified: a popped-out group;
 the main window; long multi-line text across `TYPE_CHUNK` chunks; `End` + Backspace cleanup of
 many lines (it cleared the two-line probes).
 
-Implications for `send_message`:
+Implications for `send_message` (implemented in plan/028):
 - Type U+2028 for each `\n`; compare the input read-back with `\n`.
 - `_is_new_last` must compare with whitespace collapsed, or every multi-line send is `unconfirmed`.
 - `policy.mention_trigger` must treat a line start like a space.

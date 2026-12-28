@@ -130,7 +130,7 @@ tool_timeout_sec = 120
 | `get_status` | 設定（含允許清單和等待你審查的 agent 變更）、config／稽核紀錄路徑、LINE 狀態、什麼擋住了傳送 |
 | `list_allowed_chats` | 聊天列表中看得到的允許清單聊天室（未讀數、預覽）。**不會**把任何訊息標為已讀 |
 | `read_messages(chat_name, limit)` | 允許清單中某個聊天室的最新訊息（最多 300 則；彈出的聊天室或主視窗的聊天室會捲動以讀取較舊的訊息） |
-| `send_message(chat_name, text, dry_run)` | 傳送一行訊息到允許傳送的聊天室 |
+| `send_message(chat_name, text, dry_run)` | 傳送訊息（可多行）到允許傳送的聊天室 |
 | `schedule_message(chat_name, text, send_at, window_minutes)` | 排程稍後傳送的訊息；由系統匣 app 送出（預設需要你核准） |
 | `list_scheduled_messages` / `cancel_scheduled_message(id)` | 查看或取消排程訊息 |
 | `watch_chat(chat_name, hours)` / `list_watches(wait_seconds)` / `cancel_watch(watch_id)` | 聊天收到下一則訊息時由系統匣 app 通知；不顯示內容，請用 `read_messages` 讀取 |
@@ -209,8 +209,8 @@ accessible-line-mcp accessible-line-settings`）。如果不想要它，可以�
   傳送會等到你 1.5 秒沒碰鍵盤或滑鼠（而且沒有按住 Shift/Ctrl/Alt/Win 鍵或滑鼠按鍵），你一動
   就停止；接著它會刪掉自己打的字並回傳 `line_in_use`，所以不會和你打的字混在一起。聊天室的
   訊息框必須是空的：草稿絕不會被動到（`input_not_empty`）。聊天室必須已經開在 LINE 主視窗中
-  或已彈出：傳送絕不切換聊天室。只能一行：任何換行（即使在結尾）都會被拒絕
-  （`multiline_text`），而且什麼都不會打，因為送出的 Return 就會傳送。
+  或已彈出：傳送絕不切換聊天室。換行會保留，包括空行；最前面和最後面的換行會
+  去掉，`message_prefix` 不能含換行。`read_messages` 會把這種訊息顯示成一行，因為 LINE 就是這樣提供的。
 - **限制：** `max_length`、`rate_limit`（從稽核紀錄計算：每一次進行到打字的傳送都算，包括
   失敗的；在打字前就被拒絕的不算），以及 `message_prefix`（加在每則訊息前面，例如
   `"[bot] "`）。`dry_run_default: true` 會讓每次傳送都是試跑，除非 agent 傳入
@@ -221,7 +221,8 @@ accessible-line-mcp accessible-line-settings`）。如果不想要它，可以�
   有檔案存取權的 coding agent 可以直接改，有螢幕控制（computer-use / UI Automation）工具的
   agent 也可以按下 *全部核准*。
 - **結果：** `sent`（在聊天室中看到了）或 `unconfirmed`（LINE 收下了，但還沒看到）。遇到
-  `send_unknown`、`send_failed` 或 `input_changed` 時，請先檢查 LINE 再重試。如果你在傳送
+  `send_unknown`、`send_failed` 或 `input_changed` 時，請先檢查 LINE 再重試；`input_changed` 之後，請清掉
+  訊息框中殘留的、由本工具輸入的文字，否則你下次按 Enter 就會把它送出。如果你在傳送
   進行的同一瞬間在同一個聊天室打字，兩者仍可能混在一起。
 - 稽核紀錄會記下每次嘗試（聊天室、長度、結果），絕不記錄文字。
 
@@ -300,7 +301,7 @@ app 看到這個 key 就會拒絕讀取 `config.json`，所以關閉遮蔽前請
   （名叫 `Family, 4 people` 的聯絡人，視窗標題是完整名稱，會被拒絕）。LINE 主視窗中的群組會被
   拒絕（`group_not_popped_out`）。沒有 `group` 的項目維持精確比對。聊天室是以名稱識別的：另一個
   被改成同名的群組也會符合。
-- 不支援提及（mention）：在群組中，訊息開頭或空格後面的 `@`（或 `＠`）會被拒絕
+- 不支援提及（mention）：在群組中，每一行的開頭或空格後面的 `@`（或 `＠`）會被拒絕
   （`mention_text`），因為它會開啟 LINE 的提及建議，可能改變 Return 送出的內容。其他的 `@`，
   例如 `me@example.com` 中的或接在中日韓文字後面的，會照常送出。
 

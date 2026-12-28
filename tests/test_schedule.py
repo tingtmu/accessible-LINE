@@ -352,11 +352,20 @@ def test_schedule_message_refusals(senv):
         server.schedule_message("Family", "hi", soon())
     assert str(e.value).startswith("not_allowed")
     with pytest.raises(ToolError) as e:
-        server.schedule_message("Keep Memo", "two\nlines", soon())
-    assert str(e.value).startswith("multiline_text")
+        server.schedule_message("Keep Memo", "two\tcells", soon())
+    assert str(e.value).startswith("invalid_text")
     with pytest.raises(ToolError) as e:
         server.schedule_message("Keep Memo", "hi", "tomorrow at nine")
     assert str(e.value).startswith("invalid_schedule")
+
+
+def test_schedule_message_stores_normalized_line_breaks(senv):
+    _, app = senv
+    out = server.schedule_message("Keep Memo", "\r\ntwo\r\nlines\r\n", soon())
+    assert out.text == "two\nlines" and out.length == 9
+    assert app.schedule.load().entries[0].text == "two\nlines"
+    events = [e for e in app.audit.entries() if e["event"] == "schedule_created"]
+    assert events[0]["length"] == 9
 
 
 def test_naive_send_at_is_local_time(senv):

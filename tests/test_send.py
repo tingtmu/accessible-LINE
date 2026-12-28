@@ -6,6 +6,7 @@ import pytest
 from accessible_line import policy
 from accessible_line.config import Settings
 from accessible_line.errors import LineError
+from accessible_line.line_ui import TYPE_CHUNK
 from accessible_line.postinput import utf16_units
 from tests.fakes import LINE_PID, SECRET_CHAT, FakeLine
 
@@ -56,30 +57,34 @@ def test_final_text_rejects(text, code):
     assert code_of(lambda: policy.final_text(settings(), text)) == code
 
 
-@pytest.mark.parametrize(
-    "text",
-    [
-        "a\nb",  # LF
-        "a\r\nb",  # CRLF
-        "a\rb",  # lone CR
-        "hello\n",  # trailing LF (never stripped)
-        "\nhello",  # leading LF
-        "hello\r\n",
-        "a\vb",  # vertical tab
-        "a\fb",  # form feed
-        "a\x85b",  # NEL
-        "a\u2028b",  # line separator
-        "a\u2029b",  # paragraph separator
-    ],
-)
-def test_final_text_refuses_any_line_break(text):
-    assert code_of(lambda: policy.final_text(settings(), text)) == "multiline_text"
+@pytest.mark.parametrize("br", ["\n", "\r\n", "\r", "\v", "\f", "\x85", "\u2028", "\u2029"])
+def test_final_text_makes_every_line_break_one_lf(br):
+    assert policy.final_text(settings(), f"a{br}b") == "a\nb"
+    assert policy.final_text(settings(), f"a{br}{br}b") == "a\n\nb"  # an empty line stays
+    s = settings(message_prefix="[bot] ")
+    assert policy.final_text(s, f"{br}a b {br}{br}") == "[bot] a b "  # edges: breaks only
 
 
-def test_final_text_line_break_in_prefix_names_the_setting():
+def test_final_text_line_breaks_count_once_for_the_length():
+    s = settings(max_length=3)
+    assert policy.final_text(s, "a\r\nb\r\n") == "a\nb"
+    assert code_of(lambda: policy.final_text(s, "a\r\n\r\nb")) == "too_long"
+
+
+@pytest.mark.parametrize("prefix", ["[bot]\n", "\u2028[bot]", "a\r\nb"])
+def test_final_text_line_break_in_prefix_names_the_setting(prefix):
     with pytest.raises(LineError) as e:
-        policy.final_text(settings(message_prefix="[bot]\n"), "hi")
-    assert e.value.code == "multiline_text" and e.value.detail == "message_prefix"
+        policy.final_text(settings(message_prefix=prefix), "hi")
+    assert e.value.code == "invalid_text" and e.value.detail == "message_prefix"
+
+
+@pytest.mark.parametrize("text", ["hi\n@x", "hi\n\n\uff20x", "hi\n\u200d@x", "@x\nhi"])
+def test_mention_trigger_at_a_line_start(text):
+    assert policy.mention_trigger(text)
+
+
+def test_no_mention_trigger_inside_a_later_line():
+    assert not policy.mention_trigger("hi\nme@example.com\n(@x")  # privacy-check: allow
 
 
 def test_final_text_prefix_and_length():
@@ -382,3 +387,66 @@ def test_cleanup_stops_when_a_key_is_pressed_midway():
     fake.after_chars = user_moves_mouse
     assert code_of(lambda: send(fake, text="a" * 300)) == "input_changed"
     assert fake.poster.backspaces == [5]  # no Backspace posted while Ctrl is held
+
+
+# -- multi-line (plan/028) --------------------------------------------------------------
+
+
+@pytest.mark.parametrize("text", ["one\ntwo\n\nfour", "a \n  b\n中文 😀", "x\n9:05 PM"])
+def test_send_multiline_is_typed_exactly_and_confirmed(text):
+    fake = opened()
+    assert send(fake, text=text)[0] == "sent"
+    assert fake.sent == [("Keep Memo", text)] and fake.inputs["Keep Memo"] == ""
+
+
+@pytest.mark.parametrize("pad", [TYPE_CHUNK - 1, TYPE_CHUNK, TYPE_CHUNK + 1])
+def test_send_multiline_breaks_around_a_chunk_boundary(pad):
+    fake = opened()
+    text = "😀" * pad + "\n\n\n" + "b" * TYPE_CHUNK + "\nend"
+    assert send(fake, text=text)[0] == "sent"
+    assert fake.sent == [("Keep Memo", text)]
+
+
+def test_send_multiline_other_new_message_is_not_a_confirmation():
+    fake = opened()
+    orig = fake.poster.enter
+
+    def enter_then_other_message(hwnd):
+        orig(hwnd)
+        fake.chats["Keep Memo"][-1] = "one, 9:10 PM"
+
+    fake.poster.enter = enter_then_other_message
+    assert send(fake, text="one\ntwo")[0] == "unconfirmed"
+
+
+@pytest.mark.parametrize("flag,code", [("enter_sends", "send_failed"),
+                                       ("send_key_enter", "send_key_not_enter")])  # fmt: skip
+def test_send_multiline_failure_clears_many_lines(flag, code):
+    fake = opened()
+    setattr(fake, flag, False)
+    assert code_of(lambda: send(fake, text="line\n\n" * 60 + "end")) == code
+    assert fake.inputs["Keep Memo"] == "" and fake.sent == []
+
+
+def test_send_multiline_caret_moved_to_another_line_is_reported():
+    # End reaches only that line's end: what is left is no longer provably ours.
+    fake = opened()
+    fake.enter_sends = False
+    orig = fake.poster.enter
+
+    def user_clicks_first_line(hwnd):
+        orig(hwnd)
+        fake.poster.caret = 1
+
+    fake.poster.enter = user_clicks_first_line
+    assert code_of(lambda: send(fake, text="one\ntwo\nthree")) == "input_changed"
+    assert fake.inputs["Keep Memo"] == "\ntwo\nthree"
+
+
+def test_send_multiline_mention_refused_in_a_group():
+    fake = FakeLine()
+    fake.popped, fake.groups = ["Family"], {"Family": "4 people"}
+    ui = fake.ui()
+    abort = threading.Event()
+    assert code_of(lambda: ui.send("Family", "hi\n@x", False, abort, True)) == "mention_text"
+    assert fake.poster.log == []

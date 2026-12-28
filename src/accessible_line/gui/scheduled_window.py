@@ -21,6 +21,8 @@ from . import model, theme
 from .rounded import RoundButton, RoundCard
 from .strings import t
 
+TEXT_MAX_LINES = 20  # a longer message gets a scrollbar and a note
+
 
 def row_title(e: schedule.ScheduledMessage) -> str:
     when = e.due.astimezone().strftime("%Y-%m-%d %H:%M")
@@ -111,13 +113,20 @@ class ScheduledWindow:
         text = shown_text(e, prefix)
         if text:
             # A Text, not a Label: Tk labels wrap only at spaces, not inside CJK runs.
-            box = tk.Text(body, height=min(6, 1 + len(text) // 60), wrap="char",
+            area = ttk.Frame(body, style="Card.TFrame")
+            area.pack(fill="x")
+            box = tk.Text(area, height=1, width=1, wrap="char",
                           font="TkDefaultFont", background=theme.CARD, foreground=theme.TEXT,
                           relief="flat", borderwidth=0, highlightthickness=0, padx=4, pady=4,
                           cursor="arrow", takefocus=0)  # fmt: skip
             box.insert("1.0", text)
             box.configure(state="disabled")
-            box.pack(fill="x")
+            bar = ttk.Scrollbar(area, orient="vertical", command=box.yview)
+            box.configure(yscrollcommand=bar.set)
+            box.pack(side="left", fill="x", expand=True)
+            note = ttk.Label(body, style="Muted.Card.TLabel")
+            # The number of displayed lines depends on the width, known only after layout.
+            box.bind("<Configure>", lambda _e: self._fit_text(area, box, bar, note))
         if e.attempts:
             ttk.Label(body, text=t("sched_tries", n=e.attempts, code=e.last_code or "-"),
                       style="Muted.Card.TLabel").pack(anchor="w")  # fmt: skip
@@ -131,6 +140,22 @@ class ScheduledWindow:
             RoundButton(row, t("sched_cancel"), lambda: self._act("cancel", e.id, seen),
                         "soft").pack(side="right")  # fmt: skip
         return card
+
+    @staticmethod
+    def _fit_text(area: ttk.Frame, box: tk.Text, bar: ttk.Scrollbar, note: ttk.Label) -> None:
+        """Show every line, up to TEXT_MAX_LINES; beyond it a scrollbar and a note say that there
+        is more: the User must not approve lines they cannot tell are there."""
+        lines = (box.count("1.0", "end", "displaylines") or (1,))[0]
+        height = max(1, min(lines, TEXT_MAX_LINES))
+        if int(box.cget("height")) != height:
+            box.configure(height=height)
+        if lines > TEXT_MAX_LINES:
+            bar.pack(side="right", fill="y", before=box)
+            note.configure(text=t("sched_more", n=lines))
+            note.pack(anchor="w", after=area)
+        else:
+            bar.pack_forget()
+            note.pack_forget()
 
     def _act(self, action: str, entry_id: str, seen: str) -> None:
         now = datetime.now(UTC)

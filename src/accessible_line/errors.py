@@ -37,10 +37,8 @@ MESSAGES: dict[str, str] = {
     "Review changes and approve them (or run accessible-line-settings).",
     "empty_message": "The message text is empty.",
     "invalid_text": "The message text contains characters that cannot be sent.",
-    "multiline_text": "The message has more than one line. LINE's Return key sends, and a line "
-    "break cannot be posted. Send one line per message.",
-    "mention_text": "The chat is a group and the message has '@' at its start or after a "
-    "space, which opens LINE's mention suggestions: they could change the message when it is "
+    "mention_text": "The chat is a group and the message has '@' at the start of a "
+    "line or after a space, which opens LINE's mention suggestions: they could change the message when it is "
     "sent, so nothing was typed. Mentions are not supported; an '@' right after other text "
     "(e.g. in an email address) is sent.",
     "group_not_popped_out": "Group chats (group: true in config.json) can only be used in a "
@@ -59,8 +57,9 @@ MESSAGES: dict[str, str] = {
     "input_focus_failed": "Could not put the cursor in LINE's message box (LINE's own focus is "
     "elsewhere). Nothing was sent, but one character may have gone into another LINE field.",
     "input_rejected": "The typed text did not read back exactly; it was removed. Nothing was sent.",
-    "input_changed": "LINE's message box changed while sending (the user may be typing). It was "
-    "left as is: check LINE. Do NOT retry; call read_messages to check.",
+    "input_changed": "LINE's message box changed while sending (the user may be typing). Part "
+    "or all of our text may still be in it: ask the user to check LINE and clear our text, or "
+    "their next Enter sends it. Do NOT retry; call read_messages to check.",
     "send_key_not_enter": "LINE's send key is not Enter. Set Settings > Chats > send method to "
     "Enter in LINE. Nothing was sent; the text was removed.",
     "send_failed": "LINE did not take the message; the text was removed. It may still have been "

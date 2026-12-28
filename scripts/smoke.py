@@ -100,6 +100,7 @@ async def run(
         text = "accessible-LINE smoke " + datetime.now().isoformat(timespec="seconds")
         if group:  # "@" spots that do not open LINE's mention list (plan/005)
             text += f" a@{at} 你好@{at} (@{at} ,@{at} [x]@{at} a＠{at}"
+        text += "\nline two\n\nline four"  # plan/028
         calls = [  # (tool, args, expect_error)
             ("get_status", {}, False),
             ("list_allowed_chats", {}, False),
@@ -109,11 +110,13 @@ async def run(
             ("read_messages", {"chat_name": bad}, True),
             ("send_message", {"chat_name": chat, "text": text, "dry_run": True}, False),
             ("send_message", {"chat_name": bad, "text": text}, True),
-            ("send_message", {"chat_name": chat, "text": "two\nlines", "dry_run": True}, True),
+            ("send_message", {"chat_name": chat, "text": "two\nlines", "dry_run": True}, False),
+            ("send_message", {"chat_name": chat, "text": "a\ttab", "dry_run": True}, True),
         ]
         if group:
-            calls.append(("send_message", {"chat_name": chat, "text": f"hi @{at}",
-                                           "dry_run": True}, True))  # fmt: skip
+            for refused in (f"hi @{at}", f"hi\n@{at}"):
+                calls.append(("send_message", {"chat_name": chat, "text": refused,
+                                               "dry_run": True}, True))  # fmt: skip
         if send:
             calls.append(("send_message", {"chat_name": chat, "text": text}, False))
         calls += [
@@ -163,10 +166,9 @@ async def run(
                 err = "".join(getattr(c, "text", "") for c in result.content)
                 print("   error code:", next((c for c in MESSAGES if f"{c}:" in err), "?"))
             if name == "send_message" and not expect_error and not args.get("dry_run"):
-                wanted = ("sent",) if group else ("sent", "unconfirmed")
-                if result.is_error or payload.get("status") not in wanted:
+                if result.is_error or payload.get("status") != "sent":
                     failures += 1
-                    print(f"!! real send did not report {'/'.join(wanted)}")
+                    print("!! real send did not report sent")
             if result.is_error != expect_error:
                 failures += 1
                 print("!! unexpected error state")
