@@ -1,16 +1,16 @@
 # Roadmap
 
-Status: **2.8.0 released** (PyPI `accessible-line-mcp`). Read, send (also while LINE is in
-the foreground, behind the input guard), scroll for older messages, settings tray app,
+Status: **2.9.0 released** (PyPI `accessible-line-mcp`). Read (also by date), send
+(also several lines, and while LINE is in the foreground, behind the input guard), scroll for older messages, settings tray app,
 auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `plan/` (not repeated here).
 
 ## Open
-On `main`, not released: multi-line send (plan/028) and read by date (plan/029).
-
 Wanted by the user:
-- **Attachment content** (photos, video covers, stickers): plan/030, reviewed. 2.9.0 only
-  reads and keeps the config key; the feature itself is not started. A thumbnail of at most about 267x338 px, per chat, off by default, only the user can turn
-  it on; redaction cannot cover images. File contents stay out: LINE shows only name, size and expiry.
+- **View images** (photos, video covers, stickers; next up): plan/030, reviewed, not started. The
+  agent gets LINE's own thumbnail (at most about 267x338 px), per chat, off by default, only the user
+  can turn it on; redaction cannot cover images. 2.9.0 already accepts the config key. Four live
+  checks come first. The full-size photo and file contents stay out: saving needs a file
+  dialog or the clipboard, and LINE's photo viewer is expected to take the foreground (not tested).
 - **Read by date, open checks** (plan/029, "Live checks"): a chat long enough to use the
   whole 20 s climb, and a fresh pop-out with unread messages (is it at the bottom? `read` does
   not scroll if not; without unread messages it was).

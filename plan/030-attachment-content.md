@@ -18,7 +18,8 @@ Code and Codex pass an image from an MCP tool to the model (research/mcp-image-r
   say so briefly when it is turned on.
 
 ### Out of scope
-The full-size photo (LINE's viewer takes the foreground; saving needs a dialog or the clipboard),
+The full-size photo (LINE's viewer is expected to take the foreground, not tested; saving needs a
+dialog or the clipboard),
 file contents, video playback, OCR, sending anything, and redacting images.
 
 ## Terms (add to `GLOSSARY.md`)
