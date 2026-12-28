@@ -8,11 +8,10 @@ auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `pla
 On `main`, not released: multi-line send (plan/028) and read by date (plan/029).
 
 Wanted by the user:
-- **Attachment content** (photos, files, stickers): UIA exposes placeholders only
-  (research/line-uia-tree.md, "Media items"). Background capture of a covered window works on
-  text, photo (small thumbnail) and file (name, size and expiry only) bubbles
-  (research/search-and-capture.md). Redaction cannot cover
-  images, so decide that first.
+- **Attachment content** (photos, video covers, stickers): planned and reviewed in plan/030, not
+  implemented. A thumbnail of at most about 267x338 px, per chat, off by default, only the user can turn
+  it on; redaction cannot cover images. Two releases: first the config key is only read, then the
+  feature. File contents stay out: LINE shows only name, size and expiry.
 - **Read by date, open checks** (plan/029, "Live checks"): a chat long enough to use the
   whole 20 s climb, and a fresh pop-out with unread messages (is it at the bottom? `read` does
   not scroll if not; without unread messages it was).

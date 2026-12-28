@@ -20,7 +20,7 @@ LINE was in the background; the foreground window never changed.
 - "Close search bar" failed once right after the calendar closed and worked on a retry.
 
 ## Background capture
-- `PIL.ImageGrab.grab(window=hwnd)` (Pillow 13.0, `PrintWindow`) captured the covered window at
+- `PIL.ImageGrab.grab(window=hwnd)` (Pillow 13.0, a `BitBlt` of the client area, research/mcp-image-results.md) captured the covered window at
   full size. A crop to our message item's UIA rect showed the text and line breaks correctly.
 - Only that crop was saved (`.tmp/capture_ours.png`); the rest was dropped in memory.
 
@@ -28,6 +28,32 @@ LINE was in the background; the foreground window never changed.
 - A photo's thumbnail is captured, but small (about 225x95 px in a 375 px wide window): large
   shapes are visible, small text is barely readable.
 - A file bubble shows name, size and expiry only, never its content.
+
+## Photos, a video and stickers (Keep Memo, 2026-12-28)
+`.tmp/t030/probe.py`, with the user's approval: three synthetic photos, a short video and two
+stickers, all sent by the user; LINE in the background at 96 DPI. The foreground never changed.
+
+| Item | Row height, list 375x273 | Row height, list 620x699 | Shown at |
+|---|---|---|---|
+| portrait 1080x1440 | 384 | 384 | about 254x338 |
+| landscape 1440x1080 | 236 | 245 | about 255x190, 266x199 |
+| tall 1080x2340 | 384 | 384 | about 155x338 |
+| video, 5 s | 214 | 221 | about 256x158, 267x166 |
+| stickers | 170, 180 | 170, 180 | clear at both sizes |
+
+- LINE caps the thumbnail at about 267x338, so a wider window gains nothing. A **taller** one
+  matters: a list lower than the row (384) cuts a portrait photo.
+- Text 32 px high in a 1080 px wide photo was still readable. The earlier "barely readable" came
+  from one very wide screenshot.
+- A video shows a darkened cover frame with a play mark and its length, never its content.
+- Names: `Video message, Video duration 5 seconds, <file name>, <time>` for an own video; an own
+  sticker has an empty body, still or animated alike.
+- Rows touch (gap 0) and do not overlap. LINE draws over them: a round scroll-down button at the
+  lower right while scrolled up, and a date chip at the top that fades out.
+- Scrolling with posted wheel messages brought every item into view (10 to 15 notches), then the
+  list went back to the bottom. One capture took 2 to 8 ms.
+- Two captures 0.4 s apart were identical for some items and not for others (the overlays, or a
+  scroll still moving), so equal captures cannot be the test for "ready".
 
 ## Calendar date jump
 - A posted click on a day cell scrolled the list to that date (visible dates went from the latest
@@ -79,7 +105,8 @@ apply before the 300 cap; how far repeated or longer scrolling reaches is not me
 
 ## Not verified
 - A long chat; more than a few results in a group; read marks after a jump; zh-TW labels.
-- Capture of a sticker; a minimized window; items outside the viewport.
+- Capture of a minimized window; someone else's sticker, photo or video; photos sent together; a
+  thumbnail LINE has not downloaded; a display scale other than 100%.
 - A captured image cannot go through `redact.py`: decide consent and default before building.
 
 Probe scripts (gitignored): `.tmp/date_probe.py`, `search_probe.py`, `search2_probe.py`,
