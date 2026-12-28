@@ -23,7 +23,8 @@ Probe scripts (gitignored, dev PC): `.tmp/multiline_probe.py` (input only, no se
 `.tmp/multiline_send.py` (one real send to Keep Memo); both need Keep Memo popped out.
 
 Verified live 2026-12-28 (plan/028): a popped-out group; long multi-line text across `TYPE_CHUNK`
-chunks; `End` + Backspace cleanup of 48 line breaks. Not verified: the main window.
+chunks; `End` + Backspace cleanup of 48 line breaks. The main window too (send
+and cleanup of 40 breaks).
 
 Implications for `send_message` (implemented in plan/028):
 - Type U+2028 for each `\n`; compare the input read-back with `\n`.

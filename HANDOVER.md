@@ -8,11 +8,10 @@ and keep it under 100 lines.
 - **Multi-line send (plan/028) and read by date (plan/029) are merged into local main**, not
   pushed, not released. 2.8.0 is the released version (PyPI, tag, GitHub Release, MCP registry).
 - Checked live: multi-line `sent` in Keep Memo and the test group (popped out), a 617-character text
-  with breaks at the chunk edge, cleanup of 48 breaks after an abort; dated reads in both chats
-  (`covered`, empty day, `limit_reached`, `history_start`).
-- Not checked live: multi-line send in LINE's main window; `@` at a line start (refused, assumed);
-  dated reads in a long chat, a zh-TW UI and a fresh pop-out with unread messages
-  (plan/029 "Live checks"). Since 2.7.0: the first-run welcome toast (plan/025).
+  with breaks at the chunk edge, cleanup after an abort, Keep Memo in the main window; dated reads
+  in both chats, a real group (109 messages, 12.3 s) and the zh-TW UI (plan/029 "Live results").
+- Not checked live: `@` at a line start (refused, assumed); a dated read that uses the whole 20 s
+  climb; a fresh pop-out with unread messages. Since 2.7.0: the first-run welcome toast (plan/025).
 - `read` does not scroll while another LINE window overlaps the chat's list (seen with two
   pop-outs): move them apart, or a dated read says `not_reached`.
 - The search calendar takes the foreground: never click it.

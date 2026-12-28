@@ -13,8 +13,9 @@ Wanted by the user:
   text, photo (small thumbnail) and file (name, size and expiry only) bubbles
   (research/search-and-capture.md). Redaction cannot cover
   images, so decide that first.
-- **Read by date, open checks** (plan/029, "Live checks"): a long chat, a zh-TW UI, and why a fresh
-  pop-out may not be at the bottom, where `read` does not scroll.
+- **Read by date, open checks** (plan/029, "Live checks"): a chat long enough to use the
+  whole 20 s climb, and a fresh pop-out with unread messages (is it at the bottom? `read` does
+  not scroll if not; without unread messages it was).
 - **Search by keyword in a chat**: the search bar and its result jumps work in the background
   (research/search-and-capture.md); not known is which visible message matched. Never the calendar.
 

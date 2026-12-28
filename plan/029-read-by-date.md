@@ -140,3 +140,17 @@ dated read, one invalid), tests: `test_dates.py` (new), `test_scroll.py`, `test_
    Also whether the item count or the newest date grows when scrolling down.
 5. Which items have no time (plain text among them, or only media)? Masked shapes only.
 6. zh-TW UI: one dated read. A message sent today and yesterday: is the separator a full date?
+
+## Live results (2026-12-28, LINE 26.6)
+Read-only; counts, dates and seconds only. The foreground never changed during a dated read.
+- Keep Memo, the test group and a real group: one day, an empty day and `limit_reached` as expected.
+  Check 3: the loaded items always began with a separator, `undated` was 0 everywhere.
+- Real group, `since` far back: 31 loaded messages grew to 109, `history_start`, 12.3 s, back at the
+  bottom. With the budget cut to 3 s in the test process: `not_reached`, 5.5 s, back at the bottom.
+- Check 4, without unread messages: at the bottom at 0, 0.5, 1, 2 and 3 s after the pop-out.
+- Check 5: 5 of 109 messages had no time, none of them recognized as media.
+- Check 6, zh-TW UI: separators are full dates (`2026年12月28日` for today); 53 messages,
+  `covered`, empty day and `history_start` right. A "yesterday" separator was not seen.
+- With another LINE window over the list, `read` does not scroll (`not_reached`); the tool
+  description now says so.
+- Open: a climb that uses the whole 20 s; a pop-out with unread messages.
