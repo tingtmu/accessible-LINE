@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-28
+
 ### Added
 - `send_message` and `schedule_message` accept several lines (plan/028). Line breaks at the
   start and end of the text are dropped. The Scheduled messages window shows every line.
