@@ -5,8 +5,9 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-29)
-- **2.10.0 is released** (PyPI, tag, GitHub Release, MCP registry): viewing images (plan/030). `view_attachment`,
-  and the Images column in the settings app, off per chat. "As built" in the plan has the results.
+- **2.11.0 is released** (PyPI, tag, GitHub Release, MCP registry): keyword search (`search_messages`, plan/032),
+  `may_miss_newest` (plan/031), and a covered chat is scrolled to its bottom before a read (plan/033). "As built" /
+  "Live results" in the plans have the results.
 - `.tmp/private-terms.txt` exists on the dev PC (real group name only).
 
 ## Next
@@ -15,11 +16,8 @@ and keep it under 100 lines.
 2. View images, open checks (plan/030, "Live results"): others' videos, a photo LINE has not downloaded,
    the zh-TW reply form. The user has no second account. Probe scripts: `.tmp/t030/` (`live.py
    <numbers>`, `agents.py`, `other_photo.py`).
-3. Done, not released (next release): plan/031 (`may_miss_newest` on reads of a chat that is not at its bottom) and
-   plan/033 (such a chat is first scrolled to its bottom when another program covers it; live script `.tmp/t032/cov.py`).
-4. plan/032 (`search_messages`, keyword search in one chat) is done and checked live (English and zh-TW UI), not released.
-   - Open: a chat of thousands of messages, where the way back may not fit the time budget.
-   - Probe scripts: `.tmp/t032/`: `live.py memo|group`; `fresh.py` pops the test group out again and searches history that is not loaded.
+3. Keyword search, open check: a chat of thousands of messages, where the way back may not fit the time budget.
+   Scripts: `.tmp/t032/` (`live.py memo|group`; `fresh.py` searches history that is not loaded; `cov.py` for plan/033).
 
 ## Known limits / not verified
 - Not checked live: `@` at a line start in a group (refused, assumed); a fresh pop-out with

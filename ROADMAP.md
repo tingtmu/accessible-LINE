@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: **2.10.0 released** (PyPI `accessible-line-mcp`). Read (also by date), send
+Status: **2.11.0 released** (PyPI `accessible-line-mcp`). Read (also by date), search a chat by keyword, send
 (also several lines, and while LINE is in the foreground, behind the input guard), scroll for older messages, view photos, video covers and stickers, settings tray app,
 auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `plan/` (not repeated here).
 
@@ -10,7 +10,7 @@ Wanted by the user:
   LINE has not downloaded, others' videos.
   The full-size photo and file contents stay out: saving needs a file dialog or the clipboard, and
   LINE's photo viewer is expected to take the foreground (not tested).
-- **Search by keyword in a chat** (plan/032, built, not released), open check: a chat of thousands of messages, where
+- **Search by keyword in a chat** (plan/032, released in 2.11.0), open check: a chat of thousands of messages, where
   the way back from an old hit may take too long.
 - **Read by date, open check** (plan/029): a fresh pop-out with more unread messages than fit on the screen
   (with 1 and 2 it is at the bottom).
