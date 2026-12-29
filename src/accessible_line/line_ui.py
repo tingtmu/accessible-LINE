@@ -898,7 +898,8 @@ class LineUi:
         self, panel: Node, name: str, limit: int, source: Source, days: DateRange | None = None
     ) -> MessagesRead:
         if source not in ("main_window_switched", "popped_out_now"):
-            return self._pick(panel, message_names(panel), name, limit, source, days)
+            names, at_bottom = _loaded(panel)
+            return _messages(names, name, limit, source, days, at_bottom)
         # Require two identical reads so a message list that lags behind the header (still
         # showing the previous chat, or still loading in a new window) is never returned.
         # A new window's message view may not be built yet: not ready, not unrecognized.
@@ -910,26 +911,20 @@ class LineUi:
         previous = None
         while True:
             names: list[str] = []
+            at_bottom = False
             try:
-                names = message_names(panel)
-                current = _messages(names, name, limit, source)
+                names, at_bottom = _loaded(panel)
+                current = _messages(names, name, limit, source, None, at_bottom)
             except LineError as exc:
                 if not new_window or exc.code != "ui_not_recognized":
                     raise
                 current = None
             if current is not None and current == previous:
-                return self._pick(panel, names, name, limit, source, days)
+                return _messages(names, name, limit, source, days, at_bottom)
             previous = current
             if time.monotonic() >= deadline:
                 raise LineError("popout_failed" if new_window else "switch_failed")
             time.sleep(0.15)
-
-    @staticmethod
-    def _pick(
-        panel: Node, names: list[str], name: str, limit: int, source: Source, days: DateRange | None
-    ) -> MessagesRead:
-        at_bottom = days is not None and _at_bottom(_message_list(panel))
-        return _messages(names, name, limit, source, days, at_bottom)
 
     def _read_older(
         self,
@@ -1305,6 +1300,16 @@ def _at_bottom(lst: Node) -> bool:
     return items[-1].rect()[3] <= bottom + EDGE_PX
 
 
+def _loaded(panel: Node) -> tuple[list[str], bool]:
+    """The loaded items' names, and whether the list was at its bottom both before and after they
+    were read: the user may scroll or jump in between. Not at the bottom, the newest messages may
+    not even be loaded (after a jump to a search result, plan/031)."""
+    lst = _message_list(panel)
+    before = _at_bottom(lst)
+    names = message_names(panel)
+    return names, before and _at_bottom(lst)
+
+
 def _newest(items: list[Node]) -> list[tuple[str, str | None]]:
     """Text and time of the newest messages (the item names also hold a changing "Read")."""
     messages = parsing.parse_messages([i.name for i in items[-NEWEST:]])
@@ -1346,14 +1351,16 @@ def _messages(
     chat_name: str,
     limit: int,
     source: Source,
-    days: DateRange | None = None,
-    at_bottom: bool = False,
+    days: DateRange | None,
+    at_bottom: bool,
     reached_top: bool = False,
 ) -> MessagesRead:
     extra: dict[str, Any] = {}
     if days is None:
         msgs = parsing.parse_messages(items)
         picked = msgs[-limit:] if limit > 0 else []
+        if items and not at_bottom:
+            extra = {"may_miss_newest": True}
     else:
         sel = dates.select(items, limit, days, at_bottom, reached_top)
         picked = sel.picked

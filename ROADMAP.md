@@ -10,10 +10,10 @@ Wanted by the user:
   LINE has not downloaded, others' videos.
   The full-size photo and file contents stay out: saving needs a file dialog or the clipboard, and
   LINE's photo viewer is expected to take the foreground (not tested).
-- **Read by date, open checks** (plan/029, "Live checks"): a fresh pop-out with unread
-  messages (is it at the bottom? `read` does not scroll if not; without unread messages it was).
-- **Search by keyword in a chat**: the search bar and its result jumps work in the background
-  (research/search-and-capture.md); not known is which visible message matched. Never the calendar.
+- **Search by keyword in a chat**: spike done, feasible (research/search-and-capture.md): the match is centred, or found by its text near
+  the bottom. Next: a plan. Not checked: zh-TW labels, the main window, a long chat. Never the calendar.
+- **Read by date, open check** (plan/029): a fresh pop-out with more unread messages than fit on the screen
+  (with 1 and 2 it is at the bottom).
 
 Other:
 - **Clicking a toast while no tray runs does nothing.** WinRT toasts reach the tray from the

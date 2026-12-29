@@ -54,6 +54,67 @@ def test_user_scrolled_up_is_left_alone():
     assert fake.scroll["Keep Memo"] == 1
 
 
+def jumped() -> FakeLine:
+    """The user jumped to an old message: LINE's list holds a slice without the newest ones."""
+    fake = memo_with_history(0)
+    fake.chats["Keep Memo"] = [f"slice {i}, 7:{i:02d} PM" for i in range(12)]
+    fake.scroll["Keep Memo"] = 4
+    return fake
+
+
+@pytest.mark.parametrize("limit", [5, 12, 100])
+def test_read_after_a_jump_says_the_newest_may_be_missing(limit):
+    fake = jumped()
+    out = read(fake, limit)
+    assert out.may_miss_newest is True and out.count == min(limit, 12) and not out.scrolled
+    assert fake.scroll["Keep Memo"] == 4 and "wheel" not in fake.poster.log  # their place is kept
+
+
+def test_read_after_a_jump_in_the_main_window_and_a_new_window():
+    fake = jumped()
+    fake.popped, fake.open_chat = [], "Keep Memo"
+    out = read(fake, 5)
+    assert out.source == "main_window" and out.may_miss_newest is True
+    fake = jumped()
+    fake.popped = []
+    out = fake.ui().read("Keep Memo", 5, allow_switch=False, allow_popout=True)
+    assert out.source == "popped_out_now" and out.may_miss_newest is True
+
+
+def test_read_at_the_bottom_or_of_an_empty_chat_is_not_marked():
+    fake = memo_with_history(30)
+    assert read(fake, 5).may_miss_newest is None
+    climbed = read(fake, 20)
+    assert climbed.scrolled and climbed.may_miss_newest is None
+    fake = memo_with_history(0)
+    fake.chats["Keep Memo"] = []
+    assert read(fake, 5).may_miss_newest is None
+
+
+@pytest.mark.parametrize(("before", "after"), [(4, 0), (0, 4)])
+def test_the_user_moves_the_list_while_it_is_read(monkeypatch, before, after):
+    """The names may come from the old slice: the bottom must hold before and after the read."""
+    fake = jumped()
+    fake.scroll["Keep Memo"] = before
+    orig = line_ui.message_names
+
+    def moves(panel):
+        names = orig(panel)
+        fake.scroll["Keep Memo"] = after
+        return names
+
+    monkeypatch.setattr(line_ui, "message_names", moves)
+    assert read(fake, 5).may_miss_newest is True
+    fake.scroll["Keep Memo"] = before
+    assert read_days(fake, "2026-12-01").coverage == "not_reached"
+
+
+def test_read_of_a_list_without_layout_is_marked(monkeypatch):
+    fake = memo_with_history(0)
+    monkeypatch.setattr("tests.fakes.LIST_RECT", (0, 0, 0, 0))
+    assert read(fake, 5).may_miss_newest is True
+
+
 def test_other_line_window_under_the_list_is_not_scrolled():
     fake = memo_with_history(30)
     fake.root_at = MAIN_HWND  # LINE's main window covers the list centre
@@ -273,6 +334,7 @@ def test_dated_read_when_the_user_scrolled_up():
     fake.scroll["Keep Memo"] = 1
     today = read_days(fake, "2026-12-09")  # newer messages may not be loaded
     assert today.coverage == "not_reached" and today.count == 10 and not today.scrolled
+    assert today.may_miss_newest is None  # `coverage` says it
     past = read_days(fake, "2026-12-09", "2026-12-09")
     assert past.coverage == "not_reached"
     fake.chats["Keep Memo"] = fake.older["Keep Memo"] + fake.chats["Keep Memo"]

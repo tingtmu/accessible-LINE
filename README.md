@@ -200,6 +200,9 @@ leaves the chat alone if you have scrolled it up yourself or are using LINE. In 
 window it also checks that the chat is still the one it started with, and stops if you click
 another chat.
 
+If the chat is not at its bottom, for example after you jumped to a search result, LINE may not have the
+newest messages loaded. The result then says `may_miss_newest: true`: scroll the chat down and ask again.
+
 **Messages of a date.** `since` and `until` (local days as `YYYY-MM-DD`, both inclusive, either
 may be left out) return only messages of those days, the newest `limit` of them. The chat is
 scrolled up until `since` is reached, for at most about 20 seconds. `coverage` says how complete

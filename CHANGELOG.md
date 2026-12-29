@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- `read_messages` could return old messages as the latest after you jumped to an old message in that chat
+  (LINE then drops the newest ones from its list). It now says `may_miss_newest: true` whenever
+  the chat is not at its bottom (plan/031). Reads with `since` or `until` say it through `coverage`.
+
 ## [2.10.0] - 2026-12-28
 
 ### Added

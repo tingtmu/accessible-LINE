@@ -4,7 +4,7 @@ Session relay for the next session: only what is needed to pick up the work.
 Rewrite it whole at the end of each session (never append), drop anything done or stale,
 and keep it under 100 lines.
 
-## State (2026-12-28)
+## State (2026-12-29)
 - **2.10.0 is released** (PyPI, tag, GitHub Release, MCP registry): viewing images (plan/030). `view_attachment`,
   and the Images column in the settings app, off per chat. "As built" in the plan has the results.
 - `.tmp/private-terms.txt` exists on the dev PC (real group name only).
@@ -15,11 +15,20 @@ and keep it under 100 lines.
 2. View images, open checks (plan/030, "Live results"): others' videos, a photo LINE has not downloaded,
    the zh-TW reply form. The user has no second account. Probe scripts: `.tmp/t030/` (`live.py
    <numbers>`, `agents.py`, `other_photo.py`).
-3. Then keyword search or the open checks in ROADMAP.
+3. plan/031 (`may_miss_newest` on reads of a chat that is not at its bottom) is done, not released: next release.
+4. Keyword search: spike done, write plan/032. Facts: research/search-and-capture.md, "Matching a result to its
+   message" and "A jump leaves a detached slice". For the plan:
+   - Match = the centred item; near the bottom its text decides. A few newest hits per call (about 4 s, then 1.5 s each).
+   - LINE's search misses some messages: "no result" must not read as "no such message".
+   - Always close the search bar and bring the list back to the bottom, also after an error; refuse if the user has the
+     search bar open or has scrolled up. Never click "Next" or "Calendar". Redact as `read` does.
+   - Still to probe: zh-TW labels (find buttons by structure), the main window, a long chat.
+   - Probe scripts: `.tmp/t031/` (`rules.py`, `jump.py`, `cleanup.py` if one leaves the search bar open). The test
+     group's bot answers a trigger once or twice in a burst, so more than about 2 unread needs the user.
 
 ## Known limits / not verified
-- Not checked live: `@` at a line start in a group (refused, assumed); a fresh pop-out with unread
-  messages; the welcome toast (plan/025).
+- Not checked live: `@` at a line start in a group (refused, assumed); a fresh pop-out with
+  more than 2 unread messages; the welcome toast (plan/025).
 - Images: replies and files have no number; `clipped` when the chat window is lower than the picture.
 - `read` does not scroll while another LINE window overlaps the chat's list: move them apart.
 - Multi-line cleanup: if the user moves the caret to another line mid-send, part of our text stays

@@ -101,7 +101,33 @@ foreground never changed to LINE.
 - Test group: the jump **loaded older history** (35 to 48 items, oldest date December 17 to
   December 10). Loaded items stayed after closing the bar and returning to the bottom.
 - The first "Previous" click was ignored both times: check that the counter moved.
-- Not known: which visible message is the matched one (compare the text with the keyword).
+- Which visible message is the match: see the next section.
+
+## Matching a result to its message (test group, popped out, LINE behind, English UI, 2026-12-29)
+Scripts `.tmp/t031/`. About 95 messages, own synthetic texts plus fixed bot replies. LINE never took the
+foreground during a search (a pop-out does, with hand-back).
+- **The match is centred**: its middle was exactly on the middle of the message list, also for a 619 px message
+  in a 311 px list. **Not near the bottom**, where the list cannot scroll that far (the newest messages): there the
+  text has to decide. The top end was not tested.
+- The counter counts from the oldest ("43/43" is the newest). Rank by text only works on the body: a sender name in
+  an item's text also contained the keyword and gave two false hits.
+- LINE's rules: case-insensitive; Latin words match from the start of a word ("Search" finds "SearchProbe",
+  "archPro" does not); Chinese matches inside a run; a phrase with a space works. No hit: no counter appears.
+- Not every message is found: a word in 1 of 9 own messages tried gave no result (cause unknown; an emoji precedes it).
+- Return jumps to the newest result. The first "Previous" click is often ignored (again seen). "Next" is disabled at the
+  newest result; clicking it there once made the counter and buttons vanish (not reproduced): do not click it.
+- Time: about 4 s from opening the bar to the first result, about 1.5 s per "Previous", with the probe's own waits.
+
+### A jump leaves a detached slice of history
+- A jump to a result that is not loaded **replaces** the list by a slice around it: 41 messages, numbers 22 to 62 of 95,
+  without the newest. It stays so after the bar is closed.
+- Way back: wheel down to the bottom loads the rest (1.7 s here); or close and reopen the window.
+- `read(limit=5)` in this state returns five old messages; since plan/031 it adds `may_miss_newest`. A user's own search in a popped-out chat leads there too.
+- Scrolling down, LINE loads the next part about 1,650 px before the end. A send brings the list back to the bottom.
+
+### Closing a popped-out window
+A posted Escape closes it in the background (tried with an empty input and no search bar), and the
+chat's unread badge drops to 0 about 2 s later.
 
 ## Why no calendar is needed
 Read messages carry dates, so "by date" is a filter. The calendar is only a shortcut past

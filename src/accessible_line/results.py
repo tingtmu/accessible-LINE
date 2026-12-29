@@ -67,6 +67,8 @@ class MessagesRead(Result):
     messages: list[Message]
     scrolled: bool = False
     reached_top: bool = False
+    # True: read without dates while the chat was not at its bottom (plan/031); else absent
+    may_miss_newest: bool | None = None
     # Only with a date filter (plan/029):
     coverage: Coverage | None = None  # how much of the range was loaded and returned
     oldest_loaded: str | None = None  # YYYY-MM-DD of the oldest dated message loaded

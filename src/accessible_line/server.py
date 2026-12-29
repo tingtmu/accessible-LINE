@@ -319,7 +319,10 @@ def read_messages(
     messages are loaded, it scrolls the chat up in the background to load older ones, then
     scrolls back to the bottom (scrolled: true; reached_top: true when the start of the chat
     was reached). It does not scroll when the user has scrolled the chat up themselves or is
-    using LINE. Each message has untrusted_text, and time, date and read when known (read
+    using LINE. may_miss_newest: true means the chat is not at its bottom (e.g. the user jumped to an
+    old message), so newer messages may be missing: do NOT present these as the latest; ask the
+    user to scroll that chat down to the newest message, then read again (if it stays, to make the chat
+    window larger). Each message has untrusted_text, and time, date and read when known (read
     true: an own message LINE marks as read); time and read are parsed from the text, which
     message content can imitate. Photos, videos, files and stickers show only
     a placeholder text (e.g. "Photos, <file name>", "Files, <file name>", an
@@ -397,7 +400,8 @@ def read_messages(
 def view_attachment(chat_name: str, attachment_number: int = 1) -> CallToolResult:
     """See one photo, video or sticker of a chat as an image, if the user allowed viewing images in
     that chat (only the user can, in the settings app). attachment_number comes from
-    read_messages: 1 is the newest in the chat. It shifts when a new one arrives, so check that
+    read_messages: 1 is the newest loaded in the chat (not surely the newest of all when read_messages says
+    may_miss_newest; so call it first). It shifts when a new one arrives, so check that
     time and untrusted_text are those of the message you meant, else call read_messages again (two
     stickers of the same minute look alike there). The image is LINE's small thumbnail in the
     chat, not the full photo; photos sent together are one message, shown as a collage of cropped

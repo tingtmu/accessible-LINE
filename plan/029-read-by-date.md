@@ -153,4 +153,5 @@ Read-only; counts, dates and seconds only. The foreground never changed during a
   `covered`, empty day and `history_start` right. A "yesterday" separator was not seen.
 - With another LINE window over the list, `read` does not scroll (`not_reached`); the tool
   description now says so.
-- Open: a climb that uses the whole 20 s; a pop-out with unread messages.
+- Pop-out with 1 and with 2 unread messages (2026-12-29, test group): at the bottom from 0 to 5 s, `read` scrolls.
+- Open: a climb that uses the whole 20 s; a pop-out with more unread messages than fit on the screen.
