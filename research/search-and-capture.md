@@ -119,7 +119,7 @@ foreground during a search (a pop-out does, with hand-back).
 - Time: about 4 s from opening the bar to the first result, about 1.5 s per "Previous", with the probe's own waits.
 
 ### The bar by structure, and how it takes input (2026-12-29, plan/032)
-Keep Memo and the test group, popped out, English UI. Scripts `.tmp/t032/`.
+Keep Memo and the test group, popped out, English UI; the zh-TW UI works the same. Scripts `.tmp/t032/`.
 - Bar: a child Group of `ChatMessageView` with `Group > Edit LcTextField`; its direct Buttons are, in order, "Open search
   result" (only with a result), "Calendar", "Close". In the inner Group a Group holds the counter (`LcText`) and the Buttons
   Previous and Next (disabled at the newest). The list's top moves down while the bar is open.

@@ -94,4 +94,5 @@ texts; a chat named like the button. Left as they are:
 - Keep Memo: 3 of 7 hits 5.2 s, all 7 in 7.5 s, no hit 5.9 s. Test group: 5 of 45 hits 6.4 s.
 - Fresh pop-out with 31 messages loaded: 16 of 16 and 15 of 15 hits, 100 messages loaded on the way, about 15 s with the
   pop-out; the newest messages were back. Every hit held the keyword.
+- zh-TW UI, Keep Memo and the test group: the same results without a change; 20 of 45 hits in 13.1 s.
 - A click needs a pause between move, press and release (`click(step=...)`); posted at once, LINE's search buttons ignore it.

@@ -17,10 +17,9 @@ and keep it under 100 lines.
    <numbers>`, `agents.py`, `other_photo.py`).
 3. Done, not released (next release): plan/031 (`may_miss_newest` on reads of a chat that is not at its bottom) and
    plan/033 (such a chat is first scrolled to its bottom when another program covers it; live script `.tmp/t032/cov.py`).
-4. plan/032 (`search_messages`, keyword search in one chat) is done and checked live in the English UI, not released.
-   - Open: the zh-TW UI (buttons are found by structure, so no change is expected; `.tmp/t032/live.py memo|group`),
-     and a chat of thousands of messages, where the way back may not fit the time budget.
-   - Probe scripts: `.tmp/t032/`; `fresh.py` pops the test group out again and searches history that is not loaded.
+4. plan/032 (`search_messages`, keyword search in one chat) is done and checked live (English and zh-TW UI), not released.
+   - Open: a chat of thousands of messages, where the way back may not fit the time budget.
+   - Probe scripts: `.tmp/t032/`: `live.py memo|group`; `fresh.py` pops the test group out again and searches history that is not loaded.
 
 ## Known limits / not verified
 - Not checked live: `@` at a line start in a group (refused, assumed); a fresh pop-out with
@@ -58,7 +57,8 @@ and keep it under 100 lines.
   the user runs `login github` right before `publish`. Ask before any tag, release or publish.
 - Live tests need LINE in the background and the user idle. `scripts/smoke.py` needs Keep Memo popped
   out, or `--auto-popout --hand-back`; it also fails when the user clicks another window. Its last step
-  expects `pending_review`: that is the check, not a failure.
+  expects `pending_review`: that is the check, not a failure. It also fails while LINE's main window covers
+  Keep Memo's list (a pop-out raises it): move them apart.
 - Watch E2E: `.tmp/watch_e2e_send.py <test group>` needs no phone (group popped out, LINE behind).
 - Local models (opencode, Codex with Ollama) report success after a failed call: read the audit log.
   Codex ignores `-c` MCP servers in an untrusted project.
