@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-29
+
 ### Added
 - The agent can search one chat by keyword with the new tool `search_messages` (plan/032). It uses LINE's own search bar
   in the chat's popped-out window, in the background, and returns up to 20 hits, newest first, each with the messages
