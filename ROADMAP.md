@@ -5,14 +5,11 @@ Status: **2.11.0 released** (PyPI `accessible-line-mcp`). Read (also by date), s
 auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `plan/` (not repeated here).
 
 ## Open
-Wanted by the user:
-- **View images** (plan/030, released in 2.10.0), open checks: a photo
-  LINE has not downloaded, others' videos.
-  The full-size photo and file contents stay out: saving needs a file dialog or the clipboard, and
-  LINE's photo viewer is expected to take the foreground (not tested).
-- **Search by keyword in a chat** (plan/032, released in 2.11.0), open check: a chat of thousands of messages, where
-  the way back from an old hit may take too long.
-- **Read by date, open check** (plan/029): a fresh pop-out with more unread messages than fit on the screen
+Checks still open on shipped features:
+- **View images** (plan/030, 2.10.0): a photo LINE has not downloaded, others' videos.
+- **Search by keyword in a chat** (plan/032, 2.11.0): a chat of thousands of messages, where the way
+  back from an old hit may take too long.
+- **Read by date** (plan/029, 2.9.0): a fresh pop-out with more unread messages than fit on the screen
   (with 1 and 2 it is at the bottom).
 
 Other:
@@ -29,11 +26,9 @@ Other:
 - macOS support (Accessibility API), if there is demand.
 
 ## Not planned
-- **Send files**: LINE's file button opens a Windows file dialog (takes the foreground),
-  drag and drop is OLE (cannot be posted) and the clipboard is banned; it would also let an
-  agent send any local file. Revisit only with a new mechanism and a user-chosen outbox.
-- **Calls**: an agent has no audio channel, and starting a call opens the microphone. LINE
-  already notifies the user of incoming calls.
+- **Full-size photos, file contents**: cannot be saved in the background.
+- **Send files**: cannot be done in the background, and would expose local files.
+- **Calls**: an agent has no audio.
 
 ## Known limitation (documented in README)
 Switching chats in the background is not possible (row Invoke and a posted row click both
