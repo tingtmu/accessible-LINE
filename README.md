@@ -139,6 +139,7 @@ Read (M1) and send (M2). See [ROADMAP.md](ROADMAP.md).
 | `get_status` | Settings (with the allowlist and agent changes awaiting your review), config/audit paths, LINE state, what blocks a send |
 | `list_allowed_chats` | Allowlisted chats as seen in the chat list (unread count, preview). Does **not** mark anything read |
 | `read_messages(chat_name, limit, since, until)` | Latest messages of an allowlisted chat, or those of certain days (up to 300; scrolls the chat for older ones) |
+| `search_messages(chat_name, keyword, limit, context)` | Find messages by keyword in one chat with LINE's own search (up to 20 hits, newest first, each with the messages around it) |
 | `view_attachment(chat_name, attachment_number)` | A picture of one photo, video cover or sticker, in chats where you turned on Images |
 | `send_message(chat_name, text, dry_run)` | Send a message (one or more lines) to a chat allowed to send |
 | `schedule_message(chat_name, text, send_at, window_minutes)` | Schedule a message for later; the tray app sends it (needs your approval by default) |
@@ -211,6 +212,18 @@ this PC), `limit_reached` (there may be more: raise `limit`) or `not_reached` (m
 `oldest_loaded` is how far back the read got. Messages whose date is not certain are left
 out and counted in `undated`. For a date that is too far back, scroll the chat up to it yourself, then
 ask again. For recent days, the chat must be at the bottom.
+
+**Search by keyword.** `search_messages` uses the search bar of the chat's own window (popped out for you
+with `auto_popout`) in the background: it opens the bar, types the word, steps from the newest hit to older ones,
+then closes the bar and scrolls the chat back to the bottom.
+- **LINE's search misses some messages**, so "no hit" does not mean there is no such message. If you roughly know
+  the date, read those days instead.
+- It ignores case. English words match from their start ("rep" finds "report"), Chinese anywhere.
+- It does nothing while you are using LINE, have scrolled that chat up, have its search bar open, or have a draft in
+  its message box.
+- A hit very far back can leave the chat in old history (`chat_not_restored: true`): scroll it down.
+- Results are redacted like other messages, and a hit inside a redacted secret is left out. The audit log does not hold
+  the keyword.
 
 ## Settings app (tray icon)
 The MCP server starts a small tray icon (`accessible-line-settings`) the first time it runs.

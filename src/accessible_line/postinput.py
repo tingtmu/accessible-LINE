@@ -10,27 +10,31 @@ from __future__ import annotations
 
 import ctypes
 import os
+import time
 from ctypes import wintypes
 from typing import Protocol
 
 WM_KEYDOWN, WM_KEYUP, WM_CHAR = 0x0100, 0x0101, 0x0102
 WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, MK_LBUTTON = 0x0200, 0x0201, 0x0202, 0x0001
 WM_MOUSEWHEEL, WHEEL_DELTA = 0x020A, 120
-VK_RETURN, VK_BACK, VK_END = 0x0D, 0x08, 0x23
+VK_RETURN, VK_BACK, VK_END, VK_ESCAPE = 0x0D, 0x08, 0x23, 0x1B
 # lParam: repeat count 1 + scan code; key-up adds the previous-state and transition bits.
 _RETURN_DOWN, _RETURN_UP = 0x001C0001, 0xC01C0001
 _BACK_DOWN, _BACK_UP = 0x000E0001, 0xC00E0001
 _END_DOWN, _END_UP = 0x014F0001, 0xC14F0001  # extended key
+_ESC_DOWN, _ESC_UP = 0x00010001, 0xC0010001
 
 
 class Poster(Protocol):
-    def click(self, hwnd: int, screen_x: int, screen_y: int) -> None: ...
+    def click(self, hwnd: int, screen_x: int, screen_y: int, step: float = 0) -> None: ...
 
     def chars(self, hwnd: int, text: str) -> None: ...
 
     def enter(self, hwnd: int) -> None: ...
 
     def end(self, hwnd: int) -> None: ...
+
+    def escape(self, hwnd: int) -> None: ...
 
     def backspace(self, hwnd: int, count: int) -> None: ...
 
@@ -57,7 +61,9 @@ class LivePoster:
             # e.g. UIPI (LINE running elevated), a closed window or a full message queue.
             raise OSError("PostMessage failed")
 
-    def click(self, hwnd: int, screen_x: int, screen_y: int) -> None:
+    def click(self, hwnd: int, screen_x: int, screen_y: int, step: float = 0) -> None:
+        """`step`: seconds between move, press and release. LINE's text boxes need none, its search
+        buttons ignore a click without (research/search-and-capture.md)."""
         pt = wintypes.POINT(screen_x, screen_y)
         if not self._u32.ScreenToClient(wintypes.HWND(hwnd), ctypes.byref(pt)):
             raise OSError("ScreenToClient failed")
@@ -67,7 +73,9 @@ class LivePoster:
             raise OSError("click point outside LINE's client area")  # e.g. DPI mismatch
         lparam = ((pt.y & 0xFFFF) << 16) | (pt.x & 0xFFFF)
         self._post(hwnd, WM_MOUSEMOVE, 0, lparam)
+        time.sleep(step)
         self._post(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lparam)
+        time.sleep(step)
         self._post(hwnd, WM_LBUTTONUP, 0, lparam)
 
     def wheel(self, hwnd: int, screen_x: int, screen_y: int, notches: int) -> None:
@@ -96,6 +104,11 @@ class LivePoster:
     def end(self, hwnd: int) -> None:
         self._post(hwnd, WM_KEYDOWN, VK_END, _END_DOWN)
         self._post(hwnd, WM_KEYUP, VK_END, _END_UP)
+
+    def escape(self, hwnd: int) -> None:
+        """Closes an open search bar. Without one it closes a popped-out window: check first."""
+        self._post(hwnd, WM_KEYDOWN, VK_ESCAPE, _ESC_DOWN)
+        self._post(hwnd, WM_KEYUP, VK_ESCAPE, _ESC_UP)
 
     def backspace(self, hwnd: int, count: int) -> None:
         for _ in range(count):

@@ -21,6 +21,7 @@ TOOLS = {
     "get_status": results.StatusResult,
     "list_allowed_chats": results.ChatListResult,
     "read_messages": results.ReadMessagesResult,
+    "search_messages": results.SearchMessagesResult,
     "send_message": results.SendResult,
     "schedule_message": results.ScheduleCreated,
     "list_scheduled_messages": results.ScheduledList,
@@ -132,6 +133,13 @@ def test_every_tool_returns_valid_structured_content(env):
         ]:
             # The SDK client validates structuredContent against the tool's outputSchema.
             out.setdefault(name, []).append(await client.call_tool(name, args))
+        env[0].popped, env[0].open_chat = ["Keep Memo"], None  # searched only popped out
+        found = await client.call_tool(
+            "search_messages", {"chat_name": "Keep Memo", "keyword": "second"}
+        )
+        assert not found.is_error, text_of(found)
+        assert found.structured_content["count"] == 1
+        out["search_messages"] = [found]
         sched = out["schedule_message"][0].structured_content
         out["cancel_scheduled_message"] = [
             await client.call_tool("cancel_scheduled_message", {"id": sched["id"]})

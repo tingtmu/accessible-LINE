@@ -38,7 +38,7 @@ from accessible_line.inspect_cli import shape
 
 ROOT = Path(__file__).resolve().parent.parent
 TMP = ROOT / ".tmp"
-POPOUT_TOOLS = ("read_messages", "send_message", "view_attachment")
+POPOUT_TOOLS = ("read_messages", "search_messages", "send_message", "view_attachment")
 IMAGE_TOOL = "view_attachment"  # an image block, no structuredContent (plan/030)
 
 
@@ -120,6 +120,9 @@ async def run(
             ),
             ("read_messages", {"chat_name": chat, "since": "yesterday"}, True),
             ("read_messages", {"chat_name": bad}, True),
+            # LINE's own search, then back to the bottom (plan/032).
+            ("search_messages", {"chat_name": chat, "keyword": "smoke", "limit": 2}, False),
+            ("search_messages", {"chat_name": bad, "keyword": "smoke"}, True),
             # The newest photo, video or sticker, if one is loaded (plan/030). Not saved.
             (IMAGE_TOOL, {"chat_name": chat}, False),
             (IMAGE_TOOL, {"chat_name": bad}, True),
@@ -183,6 +186,9 @@ async def run(
             if name == "read_messages" and args.get("limit") == 150 and not result.is_error:
                 print("   scrolled:", payload.get("scrolled"), "reached_top:",
                       payload.get("reached_top"), "count:", payload.get("count"))  # fmt: skip
+            if name == "search_messages" and not result.is_error:
+                print("   count:", payload["count"], "of", payload["total_hits"])
+                failures += bool(payload.get("chat_not_restored"))
             if name == "read_messages" and "until" in args and not result.is_error:
                 print("   coverage:", payload.get("coverage"), "count:", payload.get("count"),
                       "undated:", payload.get("undated"), "dates:",

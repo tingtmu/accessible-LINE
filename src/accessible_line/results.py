@@ -79,6 +79,28 @@ class ReadMessagesResult(MessagesRead):
     note: str
 
 
+class SearchHit(Result):
+    message: Message
+    before: list[Message]  # oldest first
+    after: list[Message]
+
+
+class MessagesFound(Result):
+    chat_name: str
+    source: Source
+    count: int
+    total_hits: int  # LINE's own counter
+    hits: list[SearchHit]  # newest first
+    # Only when there is something to say (plan/032):
+    not_located: int | None = None  # hits whose message could not be told
+    stopped_early: bool | None = None  # older hits were not looked at (time, or the user)
+    chat_not_restored: bool | None = None  # the search bar or an old place is left in LINE
+
+
+class SearchMessagesResult(MessagesFound):
+    note: str
+
+
 class AttachmentInfo(Result):
     """The text part of a `view_attachment` result; the image is a second content block. Sent
     without `structuredContent`: with both, each agent drops a different one

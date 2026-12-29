@@ -10,8 +10,8 @@ Wanted by the user:
   LINE has not downloaded, others' videos.
   The full-size photo and file contents stay out: saving needs a file dialog or the clipboard, and
   LINE's photo viewer is expected to take the foreground (not tested).
-- **Search by keyword in a chat**: spike done, feasible (research/search-and-capture.md): the match is centred, or found by its text near
-  the bottom. Next: a plan. Not checked: zh-TW labels, the main window, a long chat. Never the calendar.
+- **Search by keyword in a chat** (plan/032, built, not released), open check: a chat of thousands of messages, where
+  the way back from an old hit may take too long.
 - **Read by date, open check** (plan/029): a fresh pop-out with more unread messages than fit on the screen
   (with 1 and 2 it is at the bottom).
 

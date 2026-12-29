@@ -725,8 +725,7 @@ class LineUi:
         """`redact_text`: message text is redacted (plan/016) unless the user turned it off.
         `days`: only messages of these days, before `limit` (plan/029).
         `attachments`: the agent may view this chat's Attachments, so keep their numbers.
-        Message text leaves this module only here; `view_attachment` is the one other place where
-        content does."""
+        Message text leaves LINE's tree only here, in `view_attachment` and in `chat_search`."""
         started = time.monotonic()
         win, panel, source = self._locate(
             name, allow_switch, strict=False, group=group, allow_popout=allow_popout
@@ -1016,7 +1015,7 @@ class LineUi:
         try:
             deadline = min(time.monotonic() + SCROLL_BUDGET, started + SCROLL_BACK_BY)
             while time.monotonic() < deadline:
-                if self._line_in_foreground() and self._desktop.keys_down():
+                if self.user_in_line():
                     break
                 if not same_chat():  # the user switched chats: never scroll their new one
                     return
@@ -1160,6 +1159,10 @@ class LineUi:
     def _line_in_foreground(self) -> bool:
         pids = {w.info.pid for w in self._windows()}
         return self._desktop.foreground_pid() in pids
+
+    def user_in_line(self) -> bool:
+        """LINE is in front and a key or mouse button is held: post nothing, not even to clean up."""
+        return self._line_in_foreground() and self._desktop.keys_down()
 
     def _focus(self, hwnd: int, edit: Node) -> None:
         left, top, right, bottom = edit.rect()
@@ -1373,18 +1376,19 @@ def _messages(
         chat_name=chat_name,
         source=source,
         count=len(picked),
-        messages=[
-            Message(
-                untrusted_text=m.text,
-                time=m.time,
-                date=m.date,
-                read=m.read,
-                media=m.media,
-                attachment_number=m.attachment,
-            )
-            for m in picked
-        ],
+        messages=[to_message(m) for m in picked],
         **extra,
+    )
+
+
+def to_message(m: parsing.Message) -> Message:
+    return Message(
+        untrusted_text=m.text,
+        time=m.time,
+        date=m.date,
+        read=m.read,
+        media=m.media,
+        attachment_number=m.attachment,
     )
 
 

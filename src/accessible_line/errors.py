@@ -33,6 +33,15 @@ MESSAGES: dict[str, str] = {
     "for privacy; see the server's stderr for the error type).",
     "invalid_date_range": "Invalid since or until (see the detail). Both are optional local "
     "calendar days as YYYY-MM-DD, inclusive, and since must not be later than until.",
+    "invalid_keyword": "Invalid keyword: it must be one line of 1 to 50 characters.",
+    "search_unavailable": "The chat could not be searched now, and nothing was typed: the user is using "
+    "LINE, has scrolled this chat up or has its search bar open, or another LINE window overlaps it. "
+    "Retry in a few seconds, or ask the user to close the search bar and scroll the chat to the bottom.",
+    "search_failed": "The keyword could not be typed into LINE's search bar, or the chat changed "
+    "meanwhile. Nothing was sent and the search bar was closed again. Retry in a few seconds.",
+    "search_not_restored": "The search failed, and its search bar may still be open or the chat may not be "
+    "back at its newest message. Nothing was sent. Ask the user to close the search bar and scroll that "
+    "chat to the bottom; until then read_messages may return old messages as the latest.",
     "send_disabled": "Sending is disabled (send_enabled is false in config.json).",
     "pending_review": "Sending is blocked until the user reviews the agent permission changes "
     "(agent_changes_to_review). Ask the user to open the accessible-LINE tray icon > "
@@ -52,7 +61,7 @@ MESSAGES: dict[str, str] = {
     "attachment_not_in_view": "The image is not in view and the chat could not be scrolled to it: the "
     "user is using LINE or has scrolled the chat up, or another LINE window overlaps it. Retry in a "
     "few seconds, or ask the user to scroll it into view.",
-    "chat_not_popped_out": "Images are only read from a popped-out chat window. Ask the user to pop "
+    "chat_not_popped_out": "Images and search need the chat in a popped-out window. Ask the user to pop "
     "the chat out into its own window, or to turn on auto_popout in the accessible-LINE settings.",
     "capture_failed": "LINE's window could not be captured, or it kept changing. Retry once.",
     "too_long": "The message (with message_prefix) is longer than max_length.",

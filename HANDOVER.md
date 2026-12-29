@@ -16,15 +16,10 @@ and keep it under 100 lines.
    the zh-TW reply form. The user has no second account. Probe scripts: `.tmp/t030/` (`live.py
    <numbers>`, `agents.py`, `other_photo.py`).
 3. plan/031 (`may_miss_newest` on reads of a chat that is not at its bottom) is done, not released: next release.
-4. Keyword search: spike done, write plan/032. Facts: research/search-and-capture.md, "Matching a result to its
-   message" and "A jump leaves a detached slice". For the plan:
-   - Match = the centred item; near the bottom its text decides. A few newest hits per call (about 4 s, then 1.5 s each).
-   - LINE's search misses some messages: "no result" must not read as "no such message".
-   - Always close the search bar and bring the list back to the bottom, also after an error; refuse if the user has the
-     search bar open or has scrolled up. Never click "Next" or "Calendar". Redact as `read` does.
-   - Still to probe: zh-TW labels (find buttons by structure), the main window, a long chat.
-   - Probe scripts: `.tmp/t031/` (`rules.py`, `jump.py`, `cleanup.py` if one leaves the search bar open). The test
-     group's bot answers a trigger once or twice in a burst, so more than about 2 unread needs the user.
+4. plan/032 (`search_messages`, keyword search in one chat) is done and checked live in the English UI, not released.
+   - Open: the zh-TW UI (buttons are found by structure, so no change is expected; `.tmp/t032/live.py memo|group`),
+     and a chat of thousands of messages, where the way back may not fit the time budget.
+   - Probe scripts: `.tmp/t032/`; `fresh.py` pops the test group out again and searches history that is not loaded.
 
 ## Known limits / not verified
 - Not checked live: `@` at a line start in a group (refused, assumed); a fresh pop-out with

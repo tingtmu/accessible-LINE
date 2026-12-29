@@ -28,7 +28,8 @@ settings, atomic save) / `policy.py` (allowlist, send checks, permission-widenin
 `nodes.py` tree abstraction) + `parsing.py` (en/zh-TW strings) + `dates.py` (date filter) + `capture.py`
 (one message row of LINE's window as PNG, memory only) + `winapi.py` (Win32,
 read-only except the foreground hand-back) + `postinput.py` (the only input:
-PostMessage to LINE's window). `winmutex.py`: named mutexes shared across processes (UI calls
+PostMessage to LINE's window). `chat_search.py`
+drives the search bar of a popped-out chat (plan/032). `winmutex.py`: named mutexes shared across processes (UI calls
 that may post input, send and read, hold the session-wide LINE mutex on their worker thread).
 `gui/` is the settings tray app (tkinter + pystray), a separate process started by
 `server.py` via `gui/launch.py`; it hosts the Scheduler (`gui/scheduler.py`), which sends due

@@ -118,6 +118,22 @@ foreground during a search (a pop-out does, with hand-back).
   newest result; clicking it there once made the counter and buttons vanish (not reproduced): do not click it.
 - Time: about 4 s from opening the bar to the first result, about 1.5 s per "Previous", with the probe's own waits.
 
+### The bar by structure, and how it takes input (2026-12-29, plan/032)
+Keep Memo and the test group, popped out, English UI. Scripts `.tmp/t032/`.
+- Bar: a child Group of `ChatMessageView` with `Group > Edit LcTextField`; its direct Buttons are, in order, "Open search
+  result" (only with a result), "Calendar", "Close". In the inner Group a Group holds the counter (`LcText`) and the Buttons
+  Previous and Next (disabled at the newest). The list's top moves down while the bar is open.
+- Opener: the `LcButton` right before the header's only Group; "Start a call" (`LcImage`) and the rest come after it.
+- **The first click on each newly shown button is ignored**, at 0.05 to 0.3 s between move, press and release, also after
+  hovering or a cancelled press. The second works within 0.2 s, and so do later ones on that button. With no pause between
+  the three messages no click worked at all.
+- Opening the bar puts the caret in its field. Counter 0.4 s after Return; hit centred 0.2 s after a step. 44 "Previous" in
+  a row: no miss, at most 0.4 s each.
+- Return steps to the next older hit only after a click on "Previous"; else it stays on the same one.
+- A posted Escape closes the bar at once, also after "Previous". Without a bar it closes the window.
+- With no hit nothing appears.
+- Misses are whole messages, not words: of 13 words tried, all 8 not found were in two messages (one holds an emoji).
+
 ### A jump leaves a detached slice of history
 - A jump to a result that is not loaded **replaces** the list by a slice around it: 41 messages, numbers 22 to 62 of 95,
   without the newest. It stays so after the bar is closed.

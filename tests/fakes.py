@@ -23,6 +23,17 @@ SEARCH = "<search>"  # FakeLine.focus value: the search field has Qt focus
 LIST_RECT = (400, 100, 900, 200)  # shows 10 message items of ITEM_H
 ITEM_H = 10
 CLIENT_RECT = (390, 50, 910, 760)  # a popped-out window's client area on the screen
+BAR = "<bar>"  # FakeLine.focus value: a chat's search bar has Qt focus
+# Buttons of the header and the search bar, above the list. LINE ignores the first click on each.
+BAR_BUTTONS = {
+    "opener": (800, 60, 820, 80),
+    "call": (840, 60, 860, 80),
+    "previous": (700, 82, 720, 98),
+    "next": (725, 82, 745, 98),
+    "open_result": (750, 82, 770, 98),
+    "calendar": (800, 82, 820, 98),
+    "close": (850, 82, 870, 98),
+}
 LOAD_PAGE = 5  # older items LINE loads per scroll at the top
 
 
@@ -57,7 +68,7 @@ class Row(DictNode):
         left, _, right, bottom = LIST_RECT
         h = fake.item_h
         b = bottom + (fake.scroll.get(title, 0) - from_end) * h
-        return (left, b - h, right, b)
+        return (left, int(b - h), right, int(b))
 
 
 class Aliased:
@@ -95,6 +106,9 @@ def chat_panel(fake: FakeLine, title: str) -> DictNode:
         kids=[
             DictNode("Button", "LcButton"),
             DictNode("Button", "LcButton", shown),
+            bar_button("opener", fake.opener_name),
+            DictNode("Group", "LcWidget"),
+            bar_button("call", "Start a voice call", "LcImage"),
             DictNode("Button", "LcButton", POPOUT_BUTTON, on_invoke=lambda: fake.pop_out(title)),
             DictNode("Button", "LcButton", "Start a call", on_invoke=fake.call_started),
             DictNode("Button", "LcButton", "More"),
@@ -107,8 +121,9 @@ def chat_panel(fake: FakeLine, title: str) -> DictNode:
 
     msg_list = LiveNode("List", "LcListView", kids_fn=items)
     msg_list.bounds = LIST_RECT
-    view = DictNode(
-        "Group", "ChatMessageView", kids=[DictNode("Group", "LcWidget", kids=[msg_list])]
+    messages = DictNode("Group", "LcWidget", kids=[msg_list])
+    view = LiveNode(
+        "Group", "ChatMessageView", kids_fn=lambda: [messages, *search_bar(fake, title)]
     )
     edit = LiveNode("Edit", "AutoSuggestTextArea", value_fn=lambda: fake.inputs.get(title, ""))
     edit.bounds = EDIT_RECT
@@ -122,6 +137,29 @@ def chat_panel(fake: FakeLine, title: str) -> DictNode:
         kids=[DictNode("Custom", "LcSplitter", kids=[view, input_panel])],
     )
     return DictNode("Group", "ChatMessagePanel", kids=[header, DictNode("Group", "LcWidget"), body])
+
+
+def bar_button(key: str, name: str, class_name: str = "LcButton") -> DictNode:
+    return DictNode("Button", class_name, name, bounds=BAR_BUTTONS[key])
+
+
+def search_bar(fake: FakeLine, title: str) -> list[DictNode]:
+    """The bar as probed (plan/032): text field, counter with two buttons after a result, then
+    "Open search result" (after a result), "Calendar" and "Close"."""
+    if fake.bar_chat != title:
+        return []
+    nav = DictNode("Group", "LcWidget")
+    extra = []
+    if fake.bar_hits:
+        text = fake.counter_text or f"{fake.bar_at}/{len(fake.bar_hits)}"
+        nav.kids = [
+            DictNode("Text", "LcText", text), bar_button("previous", "x1"), bar_button("next", "x2"),
+        ]  # fmt: skip
+        extra = [bar_button("open_result", "x3")]
+    field = DictNode("Edit", "LcTextField", text=fake.bar_text)
+    box = DictNode("Group", "LcWidget", kids=[field, nav])
+    buttons = [*extra, bar_button("calendar", "x4"), bar_button("close", "x5")]
+    return [DictNode("Group", "LcWidget", kids=[box, *buttons]), DictNode("Group", "LcWidget")]
 
 
 def popout_root(fake: FakeLine, title: str) -> DictNode:
@@ -159,10 +197,15 @@ class FakePoster:
         i = hwnd - 10
         return self.fake.popped[i] if 0 <= i < len(self.fake.popped) else None
 
-    def click(self, hwnd: int, screen_x: int, screen_y: int) -> None:
+    def click(self, hwnd: int, screen_x: int, screen_y: int, step: float = 0) -> None:
         self.log.append("click")
         left, top, right, bottom = EDIT_RECT
         inside = left <= screen_x < right and top <= screen_y < bottom
+        for key, (bl, bt, br, bb) in BAR_BUTTONS.items():
+            if hwnd != MAIN_HWND and bl <= screen_x < br and bt <= screen_y < bb:
+                if step:  # live: these buttons ignore a click posted all at once
+                    self.fake.bar_click(key, self._chat_for(hwnd))
+                return
         sl, st, sr, sb = SEARCH_RECT
         if hwnd == MAIN_HWND and sl <= screen_x < sr and st <= screen_y < sb:
             if self.fake.search_works:  # else focus stays where it was
@@ -187,6 +230,11 @@ class FakePoster:
             f.search = f.search[: self.caret] + text + f.search[self.caret :]
             self.caret += len(text)
             return
+        if chat == BAR:
+            self.fake.bar_text += text
+            if self.fake.after_chars:
+                self.fake.after_chars()
+            return
         if chat is None or self._chat_for(hwnd) != chat:
             self.fake.stray += text
             return
@@ -201,6 +249,9 @@ class FakePoster:
         self.log.append("enter")
         chat = self.fake.focus
         if chat is None:
+            return
+        if chat == BAR:
+            self.fake.bar_search()
             return
         value = self.fake.inputs.get(chat, "")
         if not self.fake.send_key_enter:
@@ -229,9 +280,24 @@ class FakePoster:
                 f.chats[chat] = page + f.chats[chat]
             elif notches > 0:
                 f.scroll[chat] = min(top, s + f.items_per_notch)
+            elif s <= 0 and f.newer.get(chat) and f.newer_lag > 0:
+                f.newer_lag -= 1  # LINE is still loading: this looks like the bottom
+            elif s <= 0 and f.newer.get(chat):
+                f.newer_lag = f.newer_lag_each
+                page, f.newer[chat] = f.newer[chat][:LOAD_PAGE], f.newer[chat][LOAD_PAGE:]
+                f.chats[chat] = f.chats[chat] + page
+                f.scroll[chat] = len(page)
             else:
                 f.scroll[chat] = max(0, s - 1)
             f.wheel_total += 1 if notches > 0 else -1
+
+    def escape(self, hwnd: int) -> None:
+        self.log.append("escape")
+        f = self.fake
+        if f.bar_chat is None:
+            f.popped.remove(self._chat_for(hwnd))  # live: Escape closes the window
+        elif f.escape_works:
+            f.bar_chat, f.bar_hits, f.focus = None, [], None
 
     def end(self, hwnd: int) -> None:
         self.log.append("end")
@@ -304,6 +370,20 @@ class FakeLine:
         self.older: dict[str, list[str]] = {}
         self.scroll: dict[str, int] = {}
         self.wheel_total = 0
+        # searching in a chat: the bar's state, and newer items a jump unloaded
+        self.newer: dict[str, list[str]] = {}
+        self.newer_lag = self.newer_lag_each = 0  # notches before each part of `newer` loads
+        self.opener_name = "Search chat"
+        self.bar_chat: str | None = None
+        self.bar_text = ""
+        self.bar_hits: list[str] = []
+        self.bar_at = 0
+        self.bar_clicks: list[str] = []
+        self.bar_focuses = True  # opening the bar puts the caret in its field
+        self.escape_works = True
+        self.counter_text: str | None = None
+        self.search_misses: set[str] = set()  # items LINE's search does not find
+        self.on_jump: Callable[[], None] | None = None
         self.item_h = ITEM_H
         self.items_per_notch = 1  # up; one item a notch down
         self.captures: list[int] = []  # captured window handles
@@ -340,6 +420,51 @@ class FakeLine:
             if self.open_chat == title:
                 self.open_chat = None
             self.raise_(10 + len(self.popped) - 1)
+
+    def bar_click(self, key: str, chat: str | None) -> None:
+        first = key not in self.bar_clicks
+        self.bar_clicks.append(key)
+        if first or (self.bar_chat is None and key not in ("opener", "call")):
+            return
+        if key == "opener" and self.bar_chat is None:
+            self.bar_chat, self.bar_text = chat, ""
+            if self.bar_focuses:
+                self.focus = BAR
+        elif key == "previous" and self.bar_at > 1:
+            self.bar_at -= 1
+            self._jump()
+
+    def bar_search(self) -> None:
+        chat = self.bar_chat or ""
+        items = self.older.get(chat, []) + self.chats[chat] + self.newer.get(chat, [])
+        self.bar_hits = [
+            i for i in items  # live: a Latin word only from its start
+            if re.search(r"(?<![a-z0-9])" + re.escape(self.bar_text.casefold()), i.casefold())
+            and i not in self.search_misses
+        ]  # fmt: skip
+        self.bar_at = len(self.bar_hits)
+        if self.bar_hits:
+            self._jump()
+
+    def _jump(self) -> None:
+        """Centre the hit, as far as the list can scroll. A hit that is not loaded replaces the list
+        by a part of the history around it."""
+        chat = self.bar_chat or ""
+        item = self.bar_hits[self.bar_at - 1]
+        if item not in self.chats[chat]:
+            items = self.older.get(chat, []) + self.chats[chat] + self.newer.get(chat, [])
+            i = items.index(item)
+            a, b = max(0, i - 12), i + 12
+            self.older[chat], self.chats[chat], self.newer[chat] = items[:a], items[a:b], items[b:]
+        msgs = self.chats[chat]
+        same = self.bar_hits[self.bar_at - 1 :].count(item)  # of equal items: which one
+        at = [i for i, m in enumerate(msgs) if m == item][-same]
+        rows = (LIST_RECT[3] - LIST_RECT[1]) / self.item_h
+        top = max(0, len(msgs) - rows)
+        want = len(msgs) - 1 - at - rows / 2 + 0.5
+        self.scroll[chat] = min(top, max(0, want))  # type: ignore[assignment]
+        if self.on_jump:
+            self.on_jump()
 
     def call_started(self) -> None:
         self.calls += 1

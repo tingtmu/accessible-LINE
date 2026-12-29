@@ -130,6 +130,7 @@ tool_timeout_sec = 120
 | `get_status` | 設定（含允許清單和等待你審查的 agent 變更）、config／稽核紀錄路徑、LINE 狀態、什麼擋住了傳送 |
 | `list_allowed_chats` | 聊天列表中看得到的允許清單聊天室（未讀數、預覽）。**不會**把任何訊息標為已讀 |
 | `read_messages(chat_name, limit, since, until)` | 允許清單中某個聊天室的最新訊息，或某幾天的訊息（最多 300 則；彈出的聊天室或主視窗的聊天室會捲動以讀取較舊的訊息） |
+| `search_messages(chat_name, keyword, limit, context)` | 用 LINE 自己的搜尋，在一個聊天室中找出含關鍵字的訊息（最多 20 筆，由新到舊，各附前後的訊息） |
 | `view_attachment(chat_name, attachment_number)` | 一張照片、影片封面或貼圖的圖片，僅限你開啟「看圖片」的聊天室 |
 | `send_message(chat_name, text, dry_run)` | 傳送訊息（可多行）到允許傳送的聊天室 |
 | `schedule_message(chat_name, text, send_at, window_minutes)` | 排程稍後傳送的訊息；由系統匣 app 送出（預設需要你核准） |
@@ -180,6 +181,14 @@ separate window* 按鈕）。這會**讓 LINE 每個聊天室跳到前景一次*
 `covered`（範圍內全部，`undated` 除外）、`history_start`（這台電腦的 LINE 沒有更舊的訊息）、`limit_reached`
 （可能還有更多：請提高 `limit`）或 `not_reached`（可能有缺漏）。`oldest_loaded` 是這次讀到多久以前。
 日期不確定的訊息不會回傳，但會計入 `undated`。日期太久遠時，請自己把聊天室往上捲到那天再問一次；要讀最近幾天時，聊天室必須在最底部。
+
+**關鍵字搜尋。** `search_messages` 會在背景使用該聊天室獨立視窗裡的搜尋列（開啟 `auto_popout` 時會先幫你彈出）：
+打開搜尋列、輸入關鍵字、從最新的一筆往舊的逐筆找，最後關閉搜尋列並捲回最底部。
+- **LINE 的搜尋會漏掉一些訊息**，所以「沒有結果」不代表沒有這則訊息。如果大概知道日期，請改讀那幾天的訊息。
+- 不分大小寫。英文從字首開始比對（"rep" 找得到 "report"），中文則任何位置都可以。
+- 你正在使用 LINE、把該聊天室往上捲了、開著它的搜尋列，或輸入框裡有草稿時，它什麼都不做。
+- 很久以前的結果可能讓聊天室停在舊訊息（`chat_not_restored: true`）：請自己捲到最底部。
+- 結果和其他訊息一樣會遮蔽；只出現在被遮蔽的機密裡的結果會略去。稽核紀錄不會記下關鍵字。
 
 ## 設定 app（系統匣圖示）
 MCP server 第一次執行時會啟動一個小小的系統匣圖示（`accessible-line-settings`）。點它就能
