@@ -13,15 +13,15 @@ and keep it under 100 lines.
 ## Next
 1. The user updates and restarts every client (and the tray), then may turn Images on for a chat: servers
    older than 2.9.0 report `config_invalid` once it is on.
-2. View images, open checks (plan/030, "Live results"): others' videos, a photo LINE has not downloaded,
-   the zh-TW reply form. The user has no second account. Probe scripts: `.tmp/t030/` (`live.py
-   <numbers>`, `agents.py`, `other_photo.py`).
-3. Keyword search, open check: a chat of thousands of messages, where the way back may not fit the time budget.
-   Scripts: `.tmp/t032/` (`live.py memo|group`; `fresh.py` searches history that is not loaded; `cov.py` for plan/033).
+2. Nothing else is planned: pick from ROADMAP with the user.
 
 ## Known limits / not verified
-- Not checked live: `@` at a line start in a group (refused, assumed); a fresh pop-out with
-  more than 2 unread messages; the welcome toast (plan/025).
+- Not checked live: `@` at a line start in a group (refused, assumed); the welcome toast (plan/025).
+- Not checked live, and not to-dos (user's decision, 2026-12-29): look only if a problem is reported.
+  - Images: a photo LINE has not downloaded, others' videos, the zh-TW reply form. Scripts: `.tmp/t030/`.
+  - Search in a chat of thousands of messages: the way back may run out of time (the result says so).
+    Scripts: `.tmp/t032/`.
+  - A fresh pop-out with more unread messages than fit on the screen (with 1 and 2 it is at the bottom).
 - Images: replies and files have no number; `clipped` when the chat window is lower than the picture.
 - `read` does not scroll while another LINE window overlaps the chat's list: move them apart.
 - Multi-line cleanup: if the user moves the caret to another line mid-send, part of our text stays

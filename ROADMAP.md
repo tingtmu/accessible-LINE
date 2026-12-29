@@ -5,14 +5,6 @@ Status: **2.11.0 released** (PyPI `accessible-line-mcp`). Read (also by date), s
 auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `plan/` (not repeated here).
 
 ## Open
-Checks still open on shipped features:
-- **View images** (plan/030, 2.10.0): a photo LINE has not downloaded, others' videos.
-- **Search by keyword in a chat** (plan/032, 2.11.0): a chat of thousands of messages, where the way
-  back from an old hit may take too long.
-- **Read by date** (plan/029, 2.9.0): a fresh pop-out with more unread messages than fit on the screen
-  (with 1 and 2 it is at the bottom).
-
-Other:
 - **Clicking a toast while no tray runs does nothing.** WinRT toasts reach the tray from the
   notification center (plan/025), but only while it runs. Starting the tray from such a click
   needs a `LocalServer32` command, which would point into a uvx environment that moves
