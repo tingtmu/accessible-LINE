@@ -15,7 +15,8 @@ and keep it under 100 lines.
 2. View images, open checks (plan/030, "Live results"): others' videos, a photo LINE has not downloaded,
    the zh-TW reply form. The user has no second account. Probe scripts: `.tmp/t030/` (`live.py
    <numbers>`, `agents.py`, `other_photo.py`).
-3. plan/031 (`may_miss_newest` on reads of a chat that is not at its bottom) is done, not released: next release.
+3. Done, not released (next release): plan/031 (`may_miss_newest` on reads of a chat that is not at its bottom) and
+   plan/033 (such a chat is first scrolled to its bottom when another program covers it; live script `.tmp/t032/cov.py`).
 4. plan/032 (`search_messages`, keyword search in one chat) is done and checked live in the English UI, not released.
    - Open: the zh-TW UI (buttons are found by structure, so no change is expected; `.tmp/t032/live.py memo|group`),
      and a chat of thousands of messages, where the way back may not fit the time budget.

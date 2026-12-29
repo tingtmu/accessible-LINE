@@ -11,6 +11,11 @@ All notable changes to this project are documented here. The format follows
   in the chat's popped-out window, in the background, and returns up to 20 hits, newest first, each with the messages
   around it. LINE's search misses some messages, so "no hit" does not mean there is no such message.
 
+### Changed
+- `read_messages` scrolls a chat you had scrolled up back to its bottom before reading, if LINE is in the background and
+  another program's window covers the middle of the chat (plan/033). You lose your place there. A chat you can
+  see is still left alone.
+
 ### Fixed
 - `read_messages` could return old messages as the latest after you jumped to an old message in that chat
   (LINE then drops the newest ones from its list). It now says `may_miss_newest: true` whenever

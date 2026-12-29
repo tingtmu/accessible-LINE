@@ -24,6 +24,11 @@ def read(fake: FakeLine, limit: int) -> dict:
     return fake.ui().read("Keep Memo", limit, allow_switch=False)
 
 
+@pytest.fixture(autouse=True)
+def short_load_wait(monkeypatch):
+    monkeypatch.setattr(line_ui, "LOAD_WAIT", 0.5)
+
+
 def test_scrolls_up_for_more_and_back_down():
     fake = memo_with_history(30)
     out = read(fake, 20)
@@ -68,6 +73,79 @@ def test_read_after_a_jump_says_the_newest_may_be_missing(limit):
     out = read(fake, limit)
     assert out.may_miss_newest is True and out.count == min(limit, 12) and not out.scrolled
     assert fake.scroll["Keep Memo"] == 4 and "wheel" not in fake.poster.log  # their place is kept
+
+
+OTHER_APP = 4242
+
+
+@pytest.mark.parametrize("where", ["popped", "main"])
+def test_a_covered_chat_is_brought_to_its_bottom_first(where):
+    fake = jumped()
+    fake.root_at = OTHER_APP
+    if where == "main":
+        fake.popped, fake.open_chat = [], "Keep Memo"
+    out = read(fake, 5)
+    assert out.may_miss_newest is None and fake.scroll["Keep Memo"] == 0
+    assert out.messages[-1].untrusted_text == read(fake, 1).messages[0].untrusted_text
+
+
+@pytest.mark.parametrize("dated", [False, True])
+def test_a_covered_chat_waits_for_newer_messages_to_load(dated):
+    fake = jumped()
+    fake.root_at = OTHER_APP
+    fake.chats["Keep Memo"].insert(0, "December 9, 2026")
+    fake.newer["Keep Memo"] = [f"newer {i}, 9:{i:02d} PM" for i in range(12)]
+    fake.newer_lag = 3  # until then the end of the slice looks like the bottom
+    out = read_days(fake, "2026-12-09", "2026-12-09", limit=5) if dated else read(fake, 5)
+    assert out.messages[-1].untrusted_text == "newer 11" and out.may_miss_newest is None
+
+
+def test_a_covered_main_window_that_switches_chats_is_left_alone(monkeypatch):
+    monkeypatch.setattr(line_ui, "SCROLL_BURST", 1)
+    fake = jumped()
+    fake.root_at = OTHER_APP
+    fake.popped, fake.open_chat = [], "Keep Memo"
+    wheel = fake.poster.wheel
+
+    def switch(*a):
+        wheel(*a)
+        fake.open_chat = "Family"
+
+    fake.poster.wheel = switch
+    fake.ui().read("Keep Memo", 5, allow_switch=False)
+    assert fake.poster.log.count("wheel") == 1
+
+
+@pytest.mark.parametrize("why", ["line_in_front", "line_window_on_top", "nothing_there"])
+def test_a_chat_the_user_may_see_is_not_moved(why):
+    fake = jumped()
+    fake.root_at = {"line_in_front": OTHER_APP, "line_window_on_top": MAIN_HWND}.get(why, 0)
+    if why == "line_in_front":
+        fake.fg_pid = LINE_PID
+    assert read(fake, 5).may_miss_newest is True
+    assert fake.scroll["Keep Memo"] == 4 and "wheel" not in fake.poster.log
+
+
+def test_a_covered_chat_that_comes_into_view_stops_moving(monkeypatch):
+    monkeypatch.setattr(line_ui, "SCROLL_BURST", 1)
+    fake = jumped()
+    fake.root_at = OTHER_APP
+    wheel = fake.poster.wheel
+
+    def uncover(*a):
+        wheel(*a)
+        fake.root_at = 10
+
+    fake.poster.wheel = uncover
+    assert read(fake, 5).may_miss_newest is True
+    assert fake.scroll["Keep Memo"] == 3
+
+
+def test_a_covered_chat_that_does_not_reach_the_bottom_is_marked():
+    fake = jumped()
+    fake.root_at = OTHER_APP
+    fake.poster.wheel = lambda *_a: None
+    assert read(fake, 5).may_miss_newest is True
 
 
 def test_read_after_a_jump_in_the_main_window_and_a_new_window():

@@ -43,6 +43,7 @@ CAPTURE_TRIES = 3
 SETTLE_WAIT = 2.0  # for a row to stop moving after a scroll
 PAINT_WAIT = 0.3  # for LINE to draw it
 ALL_ITEMS = 1_000_000
+LOAD_WAIT = 2.0  # at the bottom: for LINE to load newer messages, if there are any
 HAND_BACK_WAIT = 2.0  # how long LINE may take to activate a new popped-out window
 HAND_BACK_SETTLE = 0.3
 _POPPED_SOURCES = ("popped_out_window", "popped_out_now")
@@ -730,6 +731,8 @@ class LineUi:
         win, panel, source = self._locate(
             name, allow_switch, strict=False, group=group, allow_popout=allow_popout
         )
+        if source in ("popped_out_window", "main_window"):  # a new one may still be loading
+            self._covered_to_bottom(win, panel, name, group, started)
         result = self._read_stable(panel, name, limit, source, days)
         more = _wants_older(result, limit)
         if more and source in _POPPED_SOURCES:
@@ -892,6 +895,52 @@ class LineUi:
         except LineError:
             return None
         return guard
+
+    def _covered(self, lst: Node) -> bool:
+        """LINE is behind and another program's window is over the centre of this list."""
+        left, top, right, bottom = lst.rect()
+        line_pids = {w.info.pid for w in self._windows()}
+        if self._desktop.foreground_pid() in line_pids:
+            return False
+        hit = self._desktop.root_at((left + right) // 2, (top + bottom) // 2)
+        return bool(hit) and self._desktop.window_pid(hit) not in line_pids
+
+    def _covered_to_bottom(
+        self, win: Window, panel: Node, name: str, group: bool, started: float
+    ) -> None:
+        """A chat left scrolled up is brought back to its newest messages, but only while the user
+        cannot see it (plan/033). Not reached: the read says so as usual."""
+        lst = _message_list(panel)
+        if not _texts(lst) or _at_bottom(lst) or not self._covered(lst):
+            return
+
+        def hidden() -> bool:
+            return _quiet(
+                lambda: (
+                    self._covered(lst) and shows_chat(win.root, _chat_panel(win.root), name, group)  # type: ignore[arg-type]
+                )
+            )
+
+        left, top, right, bottom = lst.rect()
+        deadline = min(time.monotonic() + SCROLL_BUDGET, started + SCROLL_UP_BY)
+        seen, moved = None, time.monotonic()
+        try:
+            # Until nothing moves any more: after a jump the end of what is loaded looks like the
+            # bottom while LINE is still loading the newer messages.
+            while time.monotonic() < deadline and hidden():
+                items = _texts(lst)
+                now = (len(items), items[-1].rect())
+                if now != seen:
+                    seen, moved = now, time.monotonic()
+                elif time.monotonic() - moved >= LOAD_WAIT:
+                    break
+                notches = 1 if _at_bottom(lst) else SCROLL_BURST
+                self._poster.wheel(
+                    win.info.hwnd, (left + right) // 2, (top + bottom) // 2, -notches
+                )
+                time.sleep(0.1)
+        except Exception as exc:  # noqa: BLE001 - the read goes on, and says so
+            log.error("scroll to bottom error: %s", type(exc).__name__)
 
     def _read_stable(
         self, panel: Node, name: str, limit: int, source: Source, days: DateRange | None = None

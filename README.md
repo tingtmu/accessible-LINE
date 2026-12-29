@@ -197,12 +197,14 @@ of that one message, captured from LINE's window in the background:
 **Older messages.** In a popped-out chat or the chat open in LINE's main window, `read_messages` with a `limit` larger than what
 LINE has loaded scrolls the chat up in the background (window messages to LINE, like
 typing: your mouse and keyboard are untouched), reads, and scrolls back to the bottom. It
-leaves the chat alone if you have scrolled it up yourself or are using LINE. In the main
+leaves the chat alone if you are using LINE, or have scrolled it up yourself and can see it. In the main
 window it also checks that the chat is still the one it started with, and stops if you click
 another chat.
 
 If the chat is not at its bottom, for example after you jumped to a search result, LINE may not have the
-newest messages loaded. The result then says `may_miss_newest: true`: scroll the chat down and ask again.
+newest messages loaded. If LINE is behind and another program's window covers the middle of that chat, it is
+scrolled to the bottom first, so you lose your place there. Otherwise nothing moves and the result says
+`may_miss_newest: true`: scroll the chat down and ask again.
 
 **Messages of a date.** `since` and `until` (local days as `YYYY-MM-DD`, both inclusive, either
 may be left out) return only messages of those days, the newest `limit` of them. The chat is
@@ -211,7 +213,7 @@ the result is: `covered` (everything in the range, apart from `undated`), `histo
 this PC), `limit_reached` (there may be more: raise `limit`) or `not_reached` (messages may be missing).
 `oldest_loaded` is how far back the read got. Messages whose date is not certain are left
 out and counted in `undated`. For a date that is too far back, scroll the chat up to it yourself, then
-ask again. For recent days, the chat must be at the bottom.
+ask again. For recent days, the chat must be at the bottom (or covered, as above).
 
 **Search by keyword.** `search_messages` uses the search bar of the chat's own window (popped out for you
 with `auto_popout`) in the background: it opens the bar, types the word, steps from the newest hit to older ones,

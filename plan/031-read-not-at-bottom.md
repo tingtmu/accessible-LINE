@@ -23,7 +23,7 @@ Tell, do not move. The hard rule of plan/008 stays: never scroll a chat the user
   to the bottom, then read again. `attachment_number` 1 is then the newest *loaded* one.
 
 ## Not done
-- Scrolling down for the user: it loses their place.
+- Scrolling down for the user: it loses their place. (Changed by plan/033 for a chat covered by another program.)
 - A new error code: the messages are real and may be what the user is looking at.
 - `view_attachment` in code: its tool text now says that 1 is the newest *loaded* one and to read first.
 - A second look after a short wait before setting the field: no false sample was seen live (below).

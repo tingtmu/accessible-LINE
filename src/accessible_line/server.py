@@ -327,8 +327,9 @@ def read_messages(
     chat already open in the main window. If fewer than `limit`
     messages are loaded, it scrolls the chat up in the background to load older ones, then
     scrolls back to the bottom (scrolled: true; reached_top: true when the start of the chat
-    was reached). It does not scroll when the user has scrolled the chat up themselves or is
-    using LINE. may_miss_newest: true means the chat is not at its bottom (e.g. the user jumped to an
+    was reached). It does not scroll when the user is using LINE, or has scrolled the chat up themselves
+    and can see it; a scrolled-up chat covered by another program's window is first brought back to the
+    bottom. may_miss_newest: true means the chat is not at its bottom (e.g. the user jumped to an
     old message), so newer messages may be missing: do NOT present these as the latest; ask the
     user to scroll that chat down to the newest message, then read again (if it stays, to make the chat
     window larger). Each message has untrusted_text, and time, date and read when known (read
