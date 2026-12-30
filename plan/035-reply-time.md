@@ -20,7 +20,11 @@ empty read marker (inferred). A reply that has the marker (`…, 7:35 PM, Read 1
   that message bodies can imitate, and the agent can read the wording itself.
 
 ## Not checked live
-- In the zh-TW UI, a photo reply with a filled read marker (`…, 已讀`) may still count as an Attachment, as before:
-  `_REPLY` knows only the English wording. Add the zh-TW wording once it is seen.
-- A text reply, someone else's reply, and any reply in the zh-TW UI: none was loaded in the two test chats, and
-  making one needs LINE's context menu (by hand). If such a row ends in some other way, its time stays absent as before.
+- In the zh-TW UI, a reply with a filled read marker (`…, 已讀`) whose text ends like a photo placeholder may still
+  count as an Attachment, as before: `_REPLY` knows only the English wording. Add the zh-TW wording once it is seen.
+- Any reply in the zh-TW UI. If such a row ends in some other way, its time stays absent as before.
+
+## Live results (2026-12-30, English UI, masked)
+Five replies in two groups, all with their time: own text and sticker replies end `<time>, Read N`, someone else's
+text replies end `<time>` (`A reply from <X> to <Y>'s message. …`). LINE does not offer a photo as a reply. So only an own
+reply nobody has read yet ends with the empty marker.

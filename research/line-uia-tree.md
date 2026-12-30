@@ -92,7 +92,9 @@ Synthetic examples of the Names (sender, file names and times invented):
 - someone else's sticker: `Alice, , 9:14 AM` (sender, then an empty body; one group item, 2026-12-28)
 - a reply (Keep Memo, a sticker as the reply, 2026-12-28; zh-TW form unknown):
   `A reply to <name>'s message. <name>'s original message: <text>. Reply: ., 7:35 PM, `. It ends in
-  ", " after the time: an empty read marker, it seems (seen again 2026-12-30, plan/035). The row draws the quoted sender's name, picture and
+  ", " after the time: an empty read marker, it seems (seen again 2026-12-30, plan/035).
+  Once read it ends `, Read N`; someone else's (`A reply from <X> to <Y>'s message. …`) ends with the time. A text reply
+  has the same form (groups, 2026-12-30). LINE does not offer a photo as a reply. The row draws the quoted sender's name, picture and
   text above the sticker.
 No thumbnail, alt text or content is exposed; reading the media itself would need the
 clipboard or saving files (hard rules). `parsing.media_kind` maps these to `media`. zh-TW

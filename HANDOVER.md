@@ -18,8 +18,8 @@ and keep it under 100 lines.
 1. The user updates and restarts every client (and the tray), then may turn Images on for a chat: servers
    older than 2.9.0 report `config_invalid` once it is on.
 2. Ask the user about releasing plan/034 and 035 (2.12.0): every agent and the tray must restart to be protected.
-3. Replies: a text reply, someone else's, and the zh-TW wording are unseen (plan/035). The user makes them by hand in
-   the test group, then run `.tmp/t034/replies.py` (masked).
+3. Replies work in the English UI (plan/035). Still unseen: the zh-TW wording. Once the user switches LINE to zh-TW,
+   run `.tmp/t034/replies.py` (masked; the test group has two replies), then add the wording to `_REPLY`.
 4. Set aside by the user (2026-12-30): separate sender / reply fields, continuous Watch.
 
 ## Known limits / not verified

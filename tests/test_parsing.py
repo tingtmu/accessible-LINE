@@ -159,11 +159,16 @@ def test_media_kind(text, kind):
             "A reply to Bob's message. Bob's original message: hi. Reply: .",
             "7:35 PM",
         ),
+        (  # someone else's: no marker (live shape, 2026-12-30)
+            "A reply from Al to Bob's message. Bob's original message: hi. Reply: yes., 7:35 PM",
+            "A reply from Al to Bob's message. Bob's original message: hi. Reply: yes.",
+            "7:35 PM",
+        ),
         ("回覆, 下午 7:35, ", "回覆", "下午 7:35"),  # no wording is needed (plan/035)
         # Typed text that ends the same way: LINE's own time still comes last.
         ("see you, 7:35 PM, , 8:00 PM", "see you, 7:35 PM, ", "8:00 PM"),
     ],
 )
-def test_reply_with_an_empty_read_marker_has_a_time(item, text, time) -> None:
+def test_an_unread_or_someone_elses_reply_has_a_time(item, text, time) -> None:
     (m,) = parsing.parse_messages([item])
     assert (m.text, m.time, m.read) == (text, time, None)
