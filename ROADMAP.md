@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: **2.11.0 released** (PyPI `accessible-line-mcp`). Read (also by date), search a chat by keyword, send
+Status: **2.12.0 released** (PyPI `accessible-line-mcp`). Read (also by date), search a chat by keyword, send
 (also several lines, and while LINE is in the foreground, behind the input guard), scroll for older messages, view photos, video covers and stickers, settings tray app,
 auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `plan/` (not repeated here).
 

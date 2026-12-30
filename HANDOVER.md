@@ -5,18 +5,19 @@ Rewrite it whole at the end of each session (never append), drop anything done o
 and keep it under 100 lines.
 
 ## State (2026-12-30)
-- **2.11.0 is released** (PyPI, tag, GitHub Release, MCP registry): keyword search (`search_messages`, plan/032),
-  `may_miss_newest` (plan/031), and a covered chat is scrolled to its bottom before a read (plan/033). "As built" /
-  "Live results" in the plans have the results.
-- On `main`, **not released**: an agent's own Read grant waits for the user's approval (plan/034), and replies get
-  their `time` (plan/035).
-- LINE on the dev PC is now 26.7.0.4043 with the zh-TW UI; smoke passes there. Watch and scheduler not run on 26.7.
+- **2.12.0 is released** (PyPI, tag, GitHub Release, MCP registry): an agent's own Read grant waits for the user's
+  approval (`read_pending_review`, plan/034), replies get their `time`, zh-TW replies are recognized (plan/035), and
+  LINE 26.7 is `supported`.
+- LINE on the dev PC is now 26.7.0.4043 with the zh-TW UI; smoke, Watch and the
+  scheduler pass there. Live scripts: `.tmp/t034/` (`watch_live.py <test group>`, `sched_live.py`, `close.py`).
 - `.tmp/private-terms.txt` exists on the dev PC (two real group names).
 
 ## Next
-1. The user updates and restarts every client (and the tray), then may turn Images on for a chat: servers
-   older than 2.9.0 report `config_invalid` once it is on.
-2. Ask the user about releasing plan/034 and 035 (2.12.0): every agent and the tray must restart to be protected.
+1. The user updates and restarts every client **and the tray**: older ones do not hold back an agent's Read grant.
+   In the zh-TW UI their allowlist needs `Keep筆記` (it has `Keep Memo`).
+2. Before calling it stable (PyPI classifier Beta -> Stable): a few weeks of real use, and a trial on another PC.
+   README could also say that only the English and zh-TW LINE UIs are supported, and that auto_popout takes the
+   foreground once (its first lines say "never steals focus").
 3. Set aside by the user (2026-12-30): separate sender / reply fields, continuous Watch.
 
 ## Known limits / not verified
@@ -62,7 +63,6 @@ and keep it under 100 lines.
   expects `pending_review`: that is the check, not a failure. It also fails while LINE's main window covers
   Keep Memo's list (a pop-out raises it), or another pop-out does: move them apart, or close the pop-outs with
   `.tmp/t034/close.py` first. In the zh-TW UI pass `--chat Keep筆記`.
-- Watch E2E: `.tmp/watch_e2e_send.py <test group>` needs no phone (group popped out, LINE behind).
 - Local models (opencode, Codex with Ollama) report success after a failed call: read the audit log.
   Codex ignores `-c` MCP servers in an untrusted project.
 - LINE facts: research/foreground.md, line-behaviors.md, line-uia-tree.md. The search calendar takes the
