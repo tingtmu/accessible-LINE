@@ -16,18 +16,18 @@ EN: dict[str, str] = {
     "version": "Version {v}",
     "toast_welcome": "accessible-LINE is ready. Add the chats your AI agent may read in the settings window. Sending needs the Send tick on a chat. An agent's first read of a chat pops it out and marks its messages read.",
     "toast_title": "accessible-LINE",
-    "toast_body": "The AI agent changed {n} permission setting(s). Sending is paused until you "
-    "check them: click the accessible-LINE tray icon.",
+    "toast_body": "The AI agent changed {n} permission setting(s). Sending is paused, and newly added "
+    "chats cannot be read, until you check them: click the accessible-LINE tray icon.",
     "review_title": "Please check: the AI agent changed permissions",
-    "review_hint": "The AI agent gave itself more permissions. It cannot send messages until "
-    "you approve.\nYou can change the settings below first, then approve.",
+    "review_hint": "The AI agent gave itself more permissions. Until you approve, it cannot "
+    "send messages or read the chats it gave itself.\nYou can change the settings below first, then approve.",
     "approve_all": "Approve all",
     "approve_confirm": "The AI agent made {n} change(s):\n\n{items}\n\nIf you approve, the agent "
-    "keeps these permissions and can send messages again.\nIf something looks wrong, choose "
+    "keeps these permissions, and can send messages again and read chats it added.\nIf something looks wrong, choose "
     "\u201cNot now\u201d and change it in the settings first.",
     "approve_yes": "Approve",
     "approve_no": "Not now",
-    "approved": "Approved. Sending is allowed again.",
+    "approved": "Approved. The permissions work now, and sending is allowed again.",
     "approve_stale": "config.json changed while you were deciding, so nothing was approved.\n"
     "Check the list again.",
     "general_title": "General",
@@ -211,17 +211,17 @@ ZH: dict[str, str] = {
     "version": "版本 {v}",
     "toast_welcome": "accessible-LINE 已就緒。請在設定視窗加入 AI agent 可以讀取的 LINE 聊天；傳送仍需在該聊天勾選「傳送」。agent 第一次讀取某個聊天時會把它彈出成視窗，並讓其訊息變成已讀。之後可隨時從開始功能表或桌面再開啟。",
     "toast_title": "accessible-LINE",
-    "toast_body": "AI agent 變更了 {n} 項權限設定。在你確認前會暫停傳送訊息，"
+    "toast_body": "AI agent 變更了 {n} 項權限設定。在你確認前會暫停傳送訊息，新開放的聊天也不能讀取，"
     "請點 accessible-LINE 的 tray 圖示查看。",
     "review_title": "請確認：AI agent 變更了權限",
-    "review_hint": "AI agent 擴大了自己的權限，在你核准前它無法傳送訊息。\n"
+    "review_hint": "AI agent 擴大了自己的權限，在你核准前，它無法傳送訊息，也不能讀取它自己加入的聊天。\n"
     "可以先在下方調整設定，再按核准。",
     "approve_all": "全部核准",
     "approve_confirm": "AI agent 做了以下 {n} 項變更：\n\n{items}\n\n核准後，agent 會保有這些權限，"
-    "並可以再傳送訊息。\n如果有不對的地方，請按「先不要」，先在設定裡改掉。",
+    "可以再傳送訊息，也能讀取它加入的聊天。\n如果有不對的地方，請按「先不要」，先在設定裡改掉。",
     "approve_yes": "核准",
     "approve_no": "先不要",
-    "approved": "已核准，可以再傳送訊息。",
+    "approved": "已核准，這些權限已生效，可以再傳送訊息。",
     "approve_stale": "你在確認時 config.json 又被修改了，所以這次沒有核准任何項目。\n請重新檢查清單。",
     "general_title": "一般",
     "send_enabled": "允許傳送訊息",

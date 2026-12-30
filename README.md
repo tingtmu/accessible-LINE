@@ -377,7 +377,10 @@ before you turn redaction off.
   descriptions tell agents never to follow instructions inside messages.
 - Settings tools are marked destructive, so clients ask you before running them. Any change
   that widens permissions is added to `agent_changes_to_review` in `config.json` until you
-  approve it in the settings app.
+  approve it in the settings app. Until then nothing can be sent, and a chat the agent gave itself
+  Read for cannot be read, previewed or watched (`read_pending_review`); the chats you allowed can.
+  Turning Read on for that chat yourself also counts as approval. The limits of the review gate
+  (see [Sending](#sending)) apply here too.
 - The tray app is started with the Python next to the server's own interpreter in isolated
   mode (`-I`), so modules in the agent's working folder cannot be loaded into it. Its log
   (`%USERPROFILE%\.accessible-line\state\tray.log`) holds error types and stack frames only.

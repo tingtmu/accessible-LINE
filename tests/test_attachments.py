@@ -90,6 +90,7 @@ def assert_shows(got: line_ui.Attachment, name: str) -> None:
             "A reply from Bob to Al's message. Al's original message: hi. Reply: x, Photos, 7:35 PM",
             None,
         ),
+        ("Alice 回覆了訊息：, 照片, 下午 7:35, ", None),  # wording invented; the end marks a reply
         ("hello, 9:00 PM", None),
         ("Photos, my password is hunter22, 9:00 PM", None),  # an image would bypass redaction
         ("", None),  # no time: not a message LINE names like this

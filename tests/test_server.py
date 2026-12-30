@@ -693,3 +693,40 @@ def test_redaction_is_described_to_agents():
     for name in ("read_messages", "list_allowed_chats"):
         assert "redact_messages" in tools[name].description
         assert "[REDACTED:<kind>]" in tools[name].description
+
+
+def _approve(app) -> None:
+    settings, digest, _ = app.store.load()
+    app.store.save(settings.model_copy(update={"agent_changes_to_review": []}), digest)
+
+
+def test_self_granted_read_waits_for_the_review(env):
+    _, app = env
+    server.set_chat_permission("Family", remove=True)
+    out = server.set_chat_permission("Family", read=True)
+    assert "cannot be read" in out.warning
+    for call in (
+        lambda: server.read_messages("Family"),
+        lambda: server.search_messages("Family", "hi"),
+        lambda: server.view_attachment("Family"),
+        lambda: server.watch_chat("Family"),
+    ):
+        with pytest.raises(ToolError, match=r"^read_pending_review"):
+            call()
+    assert [c.name for c in server.list_allowed_chats().chats] == ["Keep Memo"]
+    assert server.read_messages("Keep Memo").count  # the user's other chats still work
+    _approve(app)
+    assert server.read_messages("Family").count
+    assert [c.name for c in server.list_allowed_chats().chats] == ["Keep Memo", "Family"]
+
+
+def test_read_turned_off_and_on_by_the_agent_waits_again(env):
+    server.set_chat_permission("Family", read=False)
+    server.set_chat_permission("Family", read=True)
+    with pytest.raises(ToolError, match=r"^read_pending_review"):
+        server.read_messages("Family")
+
+
+def test_a_send_grant_does_not_hold_back_reading(env):
+    server.set_chat_permission("Family", read=True, send=True)
+    assert server.read_messages("Family").count

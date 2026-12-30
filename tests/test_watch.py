@@ -543,6 +543,15 @@ def test_watcher_cancels_a_watch_whose_chat_lost_read(env):
     assert ev["actor"] == "watcher" and ev["chat"] == "Family"
 
 
+def test_watcher_cancels_a_watch_whose_read_awaits_the_review(env):
+    _, app = env
+    server.watch_chat("Family")
+    server.set_chat_permission("Family", read=False)
+    server.set_chat_permission("Family", read=True)
+    run_pass(watcher_for(app, lambda: T0))
+    assert [e.state for e in app.watches.load().entries] == ["cancelled"]
+
+
 def test_second_watcher_is_inactive_until_the_first_quits(env):
     _, app = env
     first = watcher_for(app, lambda: T0)

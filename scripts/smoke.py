@@ -142,7 +142,11 @@ async def run(
             ("update_settings", {"changes": {"dry_run_default": False}}, False),
             # Disabling dry_run_default is a widening change: sends now await human review.
             ("send_message", {"chat_name": chat, "text": text, "dry_run": True}, True),
+            # A chat the agent adds cannot be read before the user approves it (plan/034).
+            ("set_chat_permission", {"chat_name": bad, "read": True}, False),
+            ("read_messages", {"chat_name": bad}, True),
         ]
+        added = False  # the agent gave itself a chat: the read after it must wait
         for name, args, expect_error in calls:
             before = background_state()
             result = await session.call_tool(name, args)
@@ -211,6 +215,10 @@ async def run(
                 if result.is_error or payload.get("status") != "sent":
                     failures += 1
                     print("!! real send did not report sent")
+            if name == "read_messages" and added and "read_pending_review:" not in raw:
+                failures += 1
+                print("!! a chat the agent added was not held back for approval")
+            added = added or name == "set_chat_permission"
             if result.is_error != expect_error:
                 failures += 1
                 print("!! unexpected error state")

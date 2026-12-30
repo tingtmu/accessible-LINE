@@ -240,7 +240,7 @@ class TrayApp:
         if digest != self.digest:
             self.digest = digest
             count = model.review_count(self.store) or 0
-            if count and not self.count:
+            if count > self.count:  # also while others wait: the agent may be waiting to read
                 # Only a count: review entries hold chat names, and toasts persist in the
                 # Action Center and may show on the lock screen.
                 self.notify(t("toast_body", n=count), tag="review")

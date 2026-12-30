@@ -149,3 +149,21 @@ def test_zh_tw_own_read_message_shape() -> None:
 def test_media_kind(text, kind):
     assert parsing.media_kind(text) == kind
     assert parsing.Message(text=text, time=None, date=None).media == kind
+
+
+@pytest.mark.parametrize(
+    ("item", "text", "time"),
+    [
+        (
+            "A reply to Bob's message. Bob's original message: hi. Reply: ., 7:35 PM, ",
+            "A reply to Bob's message. Bob's original message: hi. Reply: .",
+            "7:35 PM",
+        ),
+        ("回覆, 下午 7:35, ", "回覆", "下午 7:35"),  # no wording is needed (plan/035)
+        # Typed text that ends the same way: LINE's own time still comes last.
+        ("see you, 7:35 PM, , 8:00 PM", "see you, 7:35 PM, ", "8:00 PM"),
+    ],
+)
+def test_reply_with_an_empty_read_marker_has_a_time(item, text, time) -> None:
+    (m,) = parsing.parse_messages([item])
+    assert (m.text, m.time, m.read) == (text, time, None)

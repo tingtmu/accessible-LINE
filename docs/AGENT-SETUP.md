@@ -73,7 +73,7 @@ Verified to work: opencode and Codex, each with Ollama and a small Gemma 4 model
 - The model must support tool calling, and the context must be large enough for the tool list
   (Ollama: raise `num_ctx`).
 - Small models can report success after a failed call. Check the audit log
-  (`%USERPROFILE%\.accessible-line\audit.jsonl`), not the reply.
+  (`%USERPROFILE%\.accessible-line\state\audit.jsonl`), not the reply.
 - Small models are easier to steer with a prompt-injected message: start read-only.
 
 ## 2. Restart the client
@@ -98,8 +98,8 @@ No chat can be read until the user allows it. **The user adds chats in the setti
 (`send` is off by default, and every sent message is real and visible to the chat).
 
 You may propose a change with `set_chat_permission`, but a change that widens permission is
-put in `agent_changes_to_review`: it does not take effect for sending until the user approves
-it in the settings app, and while anything awaits review all sends are refused
+put in `agent_changes_to_review` until the user approves it in the settings app. Until then a
+chat you gave yourself Read for cannot be read (`read_pending_review`), and all sends are refused
 (`pending_review`). Never edit `config.json` yourself to widen your own access.
 
 Group chats are opt-in (`"group": true`, set by the user) and must be popped out into their
@@ -143,7 +143,7 @@ own window.
 | `attachments_not_allowed` | The user has not turned on Images for this chat (settings app). Only the user can. |
 | `chat_not_popped_out` | Images need the chat in its own window. Ask the user to pop it out, or to turn on `auto_popout`. |
 | `attachment_not_in_view` | The user is using LINE or scrolled the chat up, or another LINE window overlaps it. Retry later, or ask them to scroll to it. |
-| `pending_review` | Changes await the user's approval in the settings app. Ask the user to approve or delete them. |
+| `pending_review`, `read_pending_review` | Changes await the user's approval in the settings app. Ask the user to approve or delete them. |
 | `ui_not_recognized`, `chat_list_unavailable` | LINE is not running, is minimized, or its layout changed. Ask the user to open LINE (not minimized). If it persists, `uv run accessible-line-inspect` in a clone gives a redacted dump for a bug report. |
 | Server start times out | The first `uvx` run downloads the package; raise `startup_timeout_sec` (Codex). |
 | Tools missing after install | The client was not restarted. |

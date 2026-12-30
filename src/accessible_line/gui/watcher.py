@@ -17,7 +17,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from .. import watch, winmutex
+from .. import policy, watch, winmutex
 from ..audit import AuditLog
 from ..config import ConfigStore
 from ..errors import LineError
@@ -129,12 +129,16 @@ class Watcher:
             log.error("watcher pass error: %s", type(exc).__name__)
 
     def _allowed_watches(self) -> list[watch.Watch]:
-        """Active watches whose chat still has read permission; a watch whose chat lost it is
-        cancelled (the allowlist is checked again on every poll)."""
+        """Active watches whose chat may be read; a watch whose chat lost the Read permission, or
+        has one that awaits the Review, is cancelled (the allowlist is checked again on every poll)."""
         assert self._app is not None
         settings = self._app.settings()
         active = [e for e in self.store.load().entries if e.state == "watching"]
-        lost = [e for e in active if (r := settings.rule(e.chat)) is None or not r.read]
+        lost = [
+            e
+            for e in active
+            if (r := settings.rule(e.chat)) is None or not policy.may_read(settings, r)
+        ]
         now = self._clock()
         for e in lost:
             for c in self.store.update(lambda es, i=e.id: watch.cancel(es, i, now)):

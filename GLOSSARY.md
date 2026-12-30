@@ -97,7 +97,7 @@ _Avoid_: escalation, privilege change
 
 **Review**:
 The **User**'s approval of pending **Widening changes**; until it happens every send is
-refused.
+refused, and a **Chat** the **Agent** gave itself **Read permission** for cannot be read.
 _Avoid_: approval queue, confirmation
 
 **Human-only setting**:

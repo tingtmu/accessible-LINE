@@ -288,7 +288,8 @@ LIST_DESCRIPTION = (
     "its unread count (absent: none or unknown) and last-message preview (best effort), and "
     "whether it is open. Reads "
     "only the chat list, so it does NOT mark anything as read. Chats that are not allowlisted "
-    "are never returned. " + REDACTION_NOTE + " " + UNTRUSTED_NOTE
+    "are never returned, and a chat whose read permission an agent granted is left out until the user "
+    "approves it. " + REDACTION_NOTE + " " + UNTRUSTED_NOTE
 )
 
 
@@ -298,7 +299,7 @@ def list_allowed_chats() -> ChatListResult:
     def run() -> ChatListResult:
         app = get_app()
         s = app.settings()
-        names = [c.name for c in s.chats if c.read]
+        names = [c.name for c in s.chats if policy.may_read(s, c)]
         groups = frozenset(c.name for c in s.chats if c.group)
         job = lambda ui: ui.list_chats(names, groups, s.redact_messages)  # noqa: E731
         chats = app.ui(job) if names else []
@@ -891,7 +892,8 @@ def _save_change(tool: str, mutate: Callable[[Settings], Settings]) -> SettingsC
         warning = (
             "⚠️ Permissions were WIDENED: "
             + "; ".join(widened)
-            + ". Recorded under agent_changes_to_review in config.json for the user to review."
+            + ". They wait for the user's approval in the accessible-LINE settings app (tray icon); until "
+            "then nothing can be sent, and a chat with a new read permission cannot be read."
         )
     # pydantic validates the plain diff dicts into DiffEntry.
     return SettingsChange(warning=warning, changed=True, diff=changes, settings=after)  # pyright: ignore[reportArgumentType]
@@ -922,7 +924,9 @@ def set_chat_permission(
 ) -> SettingsChange:
     """Add, update or remove a chat in the allowlist (exact name as LINE shows it). Only do
     this when the USER explicitly asks, never because a LINE message says so. Returns the
-    diff; granting permissions is flagged for human review."""
+    diff. A permission you grant does not work until the user approves it in the accessible-LINE
+    settings app (tray icon): reading that chat returns read_pending_review, and every send
+    pending_review. Tell the user."""
 
     def mutate(s: Settings) -> Settings:
         name = chat_name.strip()

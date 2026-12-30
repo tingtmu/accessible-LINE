@@ -14,6 +14,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from .. import policy
 from ..config import ConfigStore, Settings
 from ..errors import LineError
 
@@ -47,7 +48,8 @@ def review_count(store: ConfigStore) -> int | None:
 
 def build(base: Settings, form: dict[str, Any]) -> Settings:
     """Settings from the window's values. `agent_changes_to_review` always comes from `base`:
-    only `save(..., approve=True)` clears it."""
+    only `save(..., approve=True)` clears it, except that a user who turns Read on for a chat
+    has decided about the agent's own Read grant for it (plan/034)."""
     data = base.model_dump()
     data.update({k: v for k, v in form.items() if k not in ("rate_limit", "chats")})
     if "rate_limit" in form:
@@ -64,7 +66,9 @@ def build(base: Settings, form: dict[str, Any]) -> Settings:
             }
             for c in form["chats"]
         ]
-    data["agent_changes_to_review"] = list(base.agent_changes_to_review)
+    readable = {c.name for c in base.chats if c.read}
+    allowed = {c["name"] for c in data["chats"] if c.get("read", True)} - readable
+    data["agent_changes_to_review"] = policy.drop_read_grants(base.agent_changes_to_review, allowed)
     try:
         return Settings.model_validate(data)
     except ValidationError as exc:

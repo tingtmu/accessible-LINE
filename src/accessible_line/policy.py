@@ -21,10 +21,36 @@ _INVISIBLE_CATEGORIES = ("Mn", "Me", "Cf")
 _LINE_BREAK = re.compile("\r\n|[\n\r\v\f\x85\u2028\u2029]")
 
 
+# The start of a Review entry, before the change (`server._save_change` writes it).
+_REVIEW_STAMP = re.compile(r"\S+ agent \([^)]*\): ")
+
+
+def read_pending(settings: Settings, chat_name: str) -> bool:
+    """True while a Read permission the agent granted for this chat awaits the Review (plan/034).
+    The whole change must be equal: no other chat's name can imitate it."""
+    return any(_grants_read(entry, chat_name) for entry in settings.agent_changes_to_review)
+
+
+def _grants_read(entry: str, chat_name: str) -> bool:
+    return _REVIEW_STAMP.sub("", entry, count=1) == _granted(chat_name, "read")
+
+
+def drop_read_grants(entries: list[str], chat_names: set[str]) -> list[str]:
+    """Review entries without the Read grants of chats the user just allowed to be read."""
+    return [e for e in entries if not any(_grants_read(e, name) for name in chat_names)]
+
+
+def may_read(settings: Settings, rule: ChatRule) -> bool:
+    """The one rule for reading a chat: the Read permission, and the user knows about it."""
+    return rule.read and not read_pending(settings, rule.name)
+
+
 def require_read(settings: Settings, chat_name: str) -> ChatRule:
     rule = settings.rule(chat_name)
     if rule is None or not rule.read:
         raise LineError("not_allowed")
+    if not may_read(settings, rule):
+        raise LineError("read_pending_review")
     return rule
 
 
@@ -117,6 +143,11 @@ def require_rate(settings: Settings, send_times: list[datetime], now: datetime) 
         raise LineError("rate_limited", f"retry in {wait} s")
 
 
+def _granted(chat_name: str, perm: str) -> str:
+    """How `widening_changes` words a permission granted on a chat."""
+    return f"chats[{chat_name}] {perm} granted"
+
+
 def widening_changes(changes: dict[str, dict]) -> list[str]:
     """Human-readable list of diff entries that grant the agent more power."""
     out: list[str] = []
@@ -127,7 +158,7 @@ def widening_changes(changes: dict[str, dict]) -> list[str]:
             a = after or {"read": False, "send": False, "group": False}
             for perm in ("read", "send", "group"):
                 if a.get(perm) and not b.get(perm):
-                    out.append(f"{key} {perm} granted")
+                    out.append(f"{key} {perm} granted")  # as `_granted`
         elif key in ("send_enabled", "read_opens_chat", "switch_main_chat", "auto_popout"):
             if after and not before:
                 out.append(f"{key} enabled")

@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+- A chat the agent gives itself Read permission for cannot be read, previewed or watched until you approve
+  the change in the settings app (`read_pending_review`, plan/034). Before, only sending waited for your approval.
+  A Read permission still waiting for approval when you update stops working until you approve it. Restart
+  every agent and the tray: older versions do not check this.
+
+### Changed
+- Turning Read on for a chat yourself in the settings app settles the agent's own waiting Read change for it.
+- The tray also notifies you when an agent adds a change while others already wait for approval.
+
+### Fixed
+- `read_messages` gave some replies no `time` and left it at the end of their text (plan/035).
+
 ## [2.11.0] - 2026-12-29
 
 ### Added

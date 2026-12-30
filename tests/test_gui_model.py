@@ -265,3 +265,24 @@ def test_build_keeps_attachments_while_read_is_on(form: dict, kept: bool) -> Non
     base = Settings.model_validate({"chats": [{"name": "A", "attachments": True}, {"name": "B"}]})
     new = model.build(base, {"chats": [{"name": "A", **form}, {"name": "B"}, {"name": "C"}]})
     assert [c.attachments for c in new.chats] == [kept, False, False]
+
+
+READ_X = "2026-12-30T00:00:00+00:00 agent (set_chat_permission): chats[X] read granted"
+SEND_X = READ_X.replace("read granted", "send granted")
+
+
+@pytest.mark.parametrize("before", [[], [{"name": "X", "read": False}]])
+def test_the_users_own_read_tick_settles_the_agents_grant(before: list[dict]) -> None:
+    other = READ_X.replace("[X]", "[Y]")
+    base = Settings.model_validate(
+        {"chats": before, "agent_changes_to_review": [READ_X, SEND_X, other]}
+    )
+    new = model.build(base, {"chats": [{"name": "X", "read": True}]})
+    assert new.agent_changes_to_review == [SEND_X, other]
+
+
+def test_other_edits_keep_a_pending_read_grant() -> None:
+    base = Settings.model_validate({"chats": [{"name": "X"}], "agent_changes_to_review": [READ_X]})
+    for form in ({"max_length": 300}, {"chats": [{"name": "X", "read": True, "send": True}]},
+                 {"chats": [{"name": "X", "read": False}]}, {"chats": []}):  # fmt: skip
+        assert model.build(base, form).agent_changes_to_review == [READ_X]

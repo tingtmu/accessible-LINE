@@ -165,3 +165,24 @@ def test_attachments_shows_in_the_diff_and_no_setting_change_reaches_it() -> Non
     assert (change["before"]["attachments"], change["after"]["attachments"]) == (True, False)
     with pytest.raises(LineError):
         apply_updates(off, {"chats": [{"name": "A", "attachments": True}]})
+
+
+def _entry(change: str) -> str:
+    return f"2026-12-30T00:00:00+00:00 agent (set_chat_permission): {change}"
+
+
+def test_read_pending_matches_only_the_exact_chat():
+    tricky = "A] read granted"
+    s = Settings(
+        chats=[ChatRule(name="A"), ChatRule(name=tricky), ChatRule(name="B\nC")],
+        agent_changes_to_review=[
+            _entry(f"chats[{tricky}] read granted"),
+            _entry("chats[A] send granted"),
+            _entry("chats[B\nC] read granted"),
+        ],
+    )
+    assert policy.require_read(s, "A").name == "A"
+    for name in (tricky, "B\nC"):
+        with pytest.raises(LineError) as e:
+            policy.require_read(s, name)
+        assert e.value.code == "read_pending_review"

@@ -312,7 +312,9 @@ app 看到這個 key 就會拒絕讀取 `config.json`，所以關閉遮蔽前請
 - 訊息是別人寫的。工具會把它們標為 `untrusted_text`，工具說明也告訴 agent 絕不要照訊息裡的
   指示做事。
 - 設定類工具被標為 destructive，所以 client 執行前會先問你。任何放寬權限的變更都會加進
-  `config.json` 的 `agent_changes_to_review`，直到你在設定 app 中核准。
+  `config.json` 的 `agent_changes_to_review`，直到你在設定 app 中核准。在那之前不能傳送任何訊息，
+  agent 替自己開放讀取的聊天室也不能讀取、預覽或監看（`read_pending_review`）；你允許的聊天室不受影響。
+  你自己替該聊天室勾選「讀取」也算核准。審查關卡的限制（見上文「傳送」一節）在這裡同樣適用。
 - 系統匣 app 是用 server 自己的直譯器旁邊的 Python，以隔離模式（`-I`）啟動的，所以 agent
   工作資料夾裡的模組無法被載入。它的紀錄檔（`%USERPROFILE%\.accessible-line\state\tray.log`）只含
   錯誤類型和堆疊框架。

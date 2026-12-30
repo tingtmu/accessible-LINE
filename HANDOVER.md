@@ -4,16 +4,23 @@ Session relay for the next session: only what is needed to pick up the work.
 Rewrite it whole at the end of each session (never append), drop anything done or stale,
 and keep it under 100 lines.
 
-## State (2026-12-29)
+## State (2026-12-30)
 - **2.11.0 is released** (PyPI, tag, GitHub Release, MCP registry): keyword search (`search_messages`, plan/032),
   `may_miss_newest` (plan/031), and a covered chat is scrolled to its bottom before a read (plan/033). "As built" /
   "Live results" in the plans have the results.
+- On `main`, **not released**: an agent's own Read grant waits for the user's approval (plan/034), and replies get
+  their `time` (plan/035).
+- LINE 26.7.0.4043 is already downloaded on the dev PC (`%LOCALAPPDATA%\LINE\bin`); 26.6 still runs. After LINE
+  updates itself, run the inspector and `scripts/smoke.py`, then update `compat.py`.
 - `.tmp/private-terms.txt` exists on the dev PC (real group name only).
 
 ## Next
 1. The user updates and restarts every client (and the tray), then may turn Images on for a chat: servers
    older than 2.9.0 report `config_invalid` once it is on.
-2. Nothing else is planned: pick from ROADMAP with the user.
+2. Ask the user about releasing plan/034 and 035 (2.12.0): every agent and the tray must restart to be protected.
+3. Replies: a text reply, someone else's, and the zh-TW wording are unseen (plan/035). The user makes them by hand in
+   the test group, then run `.tmp/t034/replies.py` (masked).
+4. Set aside by the user (2026-12-30): separate sender / reply fields, continuous Watch.
 
 ## Known limits / not verified
 - Not checked live: `@` at a line start in a group (refused, assumed); the welcome toast (plan/025).

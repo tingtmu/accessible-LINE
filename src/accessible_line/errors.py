@@ -9,7 +9,8 @@ from __future__ import annotations
 MESSAGES: dict[str, str] = {
     "not_allowed": "This chat is not in the allowlist (or lacks this permission). "
     "Ask the user to allow it via set_chat_permission, config.json or the accessible-LINE "
-    "settings app (tray icon or Start menu).",
+    "settings app (tray icon or Start menu). A permission set by an agent works only after the "
+    "user approves it in that app.",
     "not_visible": "The chat is allowlisted but not visible in LINE's chat list or any "
     "open window. Scroll it into view, pop it out, or open it in LINE.",
     "ambiguous": "More than one LINE chat matches this name. Rename the chat or use a "
@@ -46,6 +47,9 @@ MESSAGES: dict[str, str] = {
     "pending_review": "Sending is blocked until the user reviews the agent permission changes "
     "(agent_changes_to_review). Ask the user to open the accessible-LINE tray icon > "
     "Review changes and approve them (or run accessible-line-settings).",
+    "read_pending_review": "An agent gave itself permission to read this chat, and the user has not "
+    "approved it yet. Ask the user to open the accessible-LINE tray icon > Review changes and "
+    "approve it (or run accessible-line-settings).",
     "empty_message": "The message text is empty.",
     "invalid_text": "The message text contains characters that cannot be sent.",
     "mention_text": "The chat is a group and the message has '@' at the start of a "
