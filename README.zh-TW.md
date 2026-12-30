@@ -8,8 +8,9 @@
 在 Windows 上讀取並傳送 **LINE 電腦版**的訊息。它透過 **Windows UI Automation**（螢幕報讀
 軟體使用的同一套無障礙 API）運作（LINE PC 26.6 以上）。
 
-- **只在背景運作**：絕不移動你的滑鼠、絕不按你鍵盤上的鍵、絕不搶走焦點、絕不碰你的剪貼簿。
-  傳送訊息時，只會把視窗訊息（window message）送到 LINE 自己的視窗（詳見下文）。
+- **在背景運作**：絕不移動你的滑鼠、絕不按你鍵盤上的鍵、絕不碰你的剪貼簿。傳送訊息時，只會
+  把視窗訊息（window message）送到 LINE 自己的視窗。焦點方面有一個例外：彈出尚未開啟的聊天室
+  （`auto_popout`，預設開啟）會讓 LINE 跳到前景一次（詳見下文）。
 - **允許清單（allowlist）**：agent 只看得到你列在 `config.json` 裡的聊天室（這台電腦上所有 agent 共用同一份）。其他聊天室的
   名稱和訊息絕不會離開這個 server。
 - **設定一目了然**：所有設定都在一個人看得懂的 `config.json` 裡，你可以在一個小小的
@@ -49,6 +50,10 @@ LINE 更新之後），它會**安全地失敗（fail closed）**：什麼都不
 或 `not_visible`）。主視窗本身無法辨識時，`get_status` 會顯示
 `main_window: "unrecognized"`。請執行 `uv run accessible-line-inspect`，並在 issue 中回報
 已遮蔽的輸出。
+
+### 支援的 LINE 介面語言
+只支援**英文**和**繁體中文（zh-TW）**的 LINE 介面。尋找 LINE 視窗不靠文字，但有些結果（例如
+`media` 和回覆）是從 LINE 顯示的字詞讀出來的，各語言不同。
 
 ### 第一次啟動與設定檔
 第一次啟動會建立 `%USERPROFILE%\.accessible-line\config.json`，其中沒有允許任何聊天室。請在設定

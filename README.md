@@ -8,9 +8,10 @@ A local **MCP server** that lets AI agents (Claude Code, Codex, Gemini CLI, Curs
 read and send **LINE Desktop** messages on Windows, through **Windows UI Automation**, the same
 accessibility API screen readers use (LINE PC 26.6+).
 
-- **Background only**: never moves your mouse, never presses keys on your keyboard, never
-  steals focus, never touches your clipboard. Sending posts window messages to LINE's own
-  window only (see below).
+- **Works in the background**: never moves your mouse, never presses keys on your keyboard,
+  never touches your clipboard. Sending posts window messages to LINE's own window only. One
+  exception to focus: popping out a chat that is not open (`auto_popout`, on by default)
+  brings LINE to the front once (see below).
 - **Allowlist**: the agent can only see chats you list in `config.json` (one config shared by
   every agent on the PC). Other chats' names
   and messages never leave the server.
@@ -54,6 +55,11 @@ error is usually `ui_not_recognized` or `chat_list_unavailable` (a changed chat 
 show up as `switch_disabled` or `not_visible`). When the main window itself is not recognized,
 `get_status` shows `main_window: "unrecognized"`. Run `uv run accessible-line-inspect` and
 report the redacted dump in an issue.
+
+### Supported LINE languages
+Only LINE's **English** and **Traditional Chinese (zh-TW)** interfaces are supported. LINE's
+windows are found without text, but some results (such as `media` and replies) are read from
+words LINE shows, which differ by language.
 
 ### First start and config
 The first start creates `%USERPROFILE%\.accessible-line\config.json` with nothing allowed. Add

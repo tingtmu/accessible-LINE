@@ -14,10 +14,7 @@ and keep it under 100 lines.
 
 ## Next
 1. The user updates and restarts every client **and the tray**: older ones do not hold back an agent's Read grant.
-   In the zh-TW UI their allowlist needs `Keep筆記` (it has `Keep Memo`).
 2. Before calling it stable (PyPI classifier Beta -> Stable): a few weeks of real use, and a trial on another PC.
-   README could also say that only the English and zh-TW LINE UIs are supported, and that auto_popout takes the
-   foreground once (its first lines say "never steals focus").
 3. Set aside by the user (2026-12-30): separate sender / reply fields, continuous Watch.
 
 ## Known limits / not verified
