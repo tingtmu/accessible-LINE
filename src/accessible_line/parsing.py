@@ -173,7 +173,9 @@ def media_kind(text: str) -> MediaKind | None:
     return min(found)[1] if found else None  # type: ignore[return-value]
 
 
-_REPLY = re.compile(r"A reply (?:to|from) ")  # English UI; the zh-TW form is not known
+# How LINE words a reply (live, 2026-12-30, plan/035): "A reply [from <X> ]to <Y>'s message. ..." and
+# "[<X>]回覆<Y>的訊息。<Y>的原始訊息：<text>。回覆內容：<text>。". Other UI languages are not known.
+_REPLY = re.compile(r"^A reply (?:to|from) |回覆(.{1,100}?)的訊息。\1的原始訊息：", re.DOTALL)
 
 
 def attachment_kind(m: Message) -> AttachmentKind | None:
@@ -184,7 +186,7 @@ def attachment_kind(m: Message) -> AttachmentKind | None:
     it would get past redaction, so a text that redaction would change never counts, whatever
     `redact_messages` says."""
     kind = m.media
-    if m.time is None or kind is None or kind == "file" or m.bare or _REPLY.match(m.text):
+    if m.time is None or kind is None or kind == "file" or m.bare or _REPLY.search(m.text):
         return None
     if redact.redact(m.text) != m.text:
         return None
@@ -197,7 +199,7 @@ class Message:
     time: str | None
     date: str | None
     read: bool | None = None  # True: an own message LINE marks as read
-    # An empty read marker: a reply. One with a filled marker is known only by `_REPLY` (English).
+    # An empty read marker: a reply. One with a filled marker is known only by `_REPLY`.
     bare: bool = field(default=False, compare=False)
     item: int = field(default=-1, compare=False)  # its index in the list `parse_messages` got
     attachment: int | None = field(default=None, compare=False)  # 1: the newest Attachment

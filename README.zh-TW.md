@@ -40,7 +40,7 @@ uv sync
 ```
 
 ### 支援的 LINE 版本
-已用 LINE 電腦版 **26.6**（基準 build 26.6.0.4004）測試。`get_status` 會顯示
+已用 LINE 電腦版 **26.6** 和 **26.7**（build 26.6.0.4004 和 26.7.0.4043）測試。`get_status` 會顯示
 `line.version`（從 `LINE.exe` 的檔案版本讀取）和 `line.support`：`supported`、`untested`
 （其他版本，附警告）或 `unknown`。版本絕不會擋住任何工具。真正保護你的是版面檢查：LINE 的
 視窗是靠 class name 和結構找到的，工具只會對預期部件全部找到的視窗動作。如果找不到（例如

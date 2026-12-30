@@ -14,10 +14,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 - Turning Read on for a chat yourself in the settings app settles the agent's own waiting Read change for it.
+- LINE Desktop 26.7 is tested and reported as `supported`; `tested_series` now lists both (`26.6, 26.7`).
 - The tray also notifies you when an agent adds a change while others already wait for approval.
 
 ### Fixed
 - `read_messages` gave some replies no `time` and left it at the end of their text (plan/035).
+- In the zh-TW LINE UI, a reply whose text looked like a photo could get an `attachment_number` (plan/035).
 
 ## [2.11.0] - 2026-12-29
 

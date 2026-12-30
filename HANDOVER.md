@@ -10,22 +10,19 @@ and keep it under 100 lines.
   "Live results" in the plans have the results.
 - On `main`, **not released**: an agent's own Read grant waits for the user's approval (plan/034), and replies get
   their `time` (plan/035).
-- LINE 26.7.0.4043 is already downloaded on the dev PC (`%LOCALAPPDATA%\LINE\bin`); 26.6 still runs. After LINE
-  updates itself, run the inspector and `scripts/smoke.py`, then update `compat.py`.
-- `.tmp/private-terms.txt` exists on the dev PC (real group name only).
+- LINE on the dev PC is now 26.7.0.4043 with the zh-TW UI; smoke passes there. Watch and scheduler not run on 26.7.
+- `.tmp/private-terms.txt` exists on the dev PC (two real group names).
 
 ## Next
 1. The user updates and restarts every client (and the tray), then may turn Images on for a chat: servers
    older than 2.9.0 report `config_invalid` once it is on.
 2. Ask the user about releasing plan/034 and 035 (2.12.0): every agent and the tray must restart to be protected.
-3. Replies work in the English UI (plan/035). Still unseen: the zh-TW wording. Once the user switches LINE to zh-TW,
-   run `.tmp/t034/replies.py` (masked; the test group has two replies), then add the wording to `_REPLY`.
-4. Set aside by the user (2026-12-30): separate sender / reply fields, continuous Watch.
+3. Set aside by the user (2026-12-30): separate sender / reply fields, continuous Watch.
 
 ## Known limits / not verified
 - Not checked live: `@` at a line start in a group (refused, assumed); the welcome toast (plan/025).
 - Not checked live, and not to-dos (user's decision, 2026-12-29): look only if a problem is reported.
-  - Images: a photo LINE has not downloaded, others' videos, the zh-TW reply form. Scripts: `.tmp/t030/`.
+  - Images: a photo LINE has not downloaded, others' videos. Scripts: `.tmp/t030/`.
   - Search in a chat of thousands of messages: the way back may run out of time (the result says so).
     Scripts: `.tmp/t032/`.
   - A fresh pop-out with more unread messages than fit on the screen (with 1 and 2 it is at the bottom).
@@ -63,7 +60,8 @@ and keep it under 100 lines.
 - Live tests need LINE in the background and the user idle. `scripts/smoke.py` needs Keep Memo popped
   out, or `--auto-popout --hand-back`; it also fails when the user clicks another window. Its last step
   expects `pending_review`: that is the check, not a failure. It also fails while LINE's main window covers
-  Keep Memo's list (a pop-out raises it): move them apart.
+  Keep Memo's list (a pop-out raises it), or another pop-out does: move them apart, or close the pop-outs with
+  `.tmp/t034/close.py` first. In the zh-TW UI pass `--chat Keep筆記`.
 - Watch E2E: `.tmp/watch_e2e_send.py <test group>` needs no phone (group popped out, LINE behind).
 - Local models (opencode, Codex with Ollama) report success after a failed call: read the audit log.
   Codex ignores `-c` MCP servers in an untrusted project.

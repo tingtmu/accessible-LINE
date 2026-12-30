@@ -44,7 +44,7 @@ uv sync
 ```
 
 ### Supported LINE versions
-Tested with LINE Desktop **26.6** (baseline build 26.6.0.4004). `get_status` shows
+Tested with LINE Desktop **26.6** and **26.7** (builds 26.6.0.4004 and 26.7.0.4043). `get_status` shows
 `line.version` (read from `LINE.exe`'s file version) and `line.support`: `supported`,
 `untested` (another version, with a warning) or `unknown`. The version never blocks a tool.
 What keeps you safe is the layout check: LINE's windows are found by class names and

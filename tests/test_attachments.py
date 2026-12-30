@@ -90,7 +90,10 @@ def assert_shows(got: line_ui.Attachment, name: str) -> None:
             "A reply from Bob to Al's message. Al's original message: hi. Reply: x, Photos, 7:35 PM",
             None,
         ),
-        ("Alice 回覆了訊息：, 照片, 下午 7:35, ", None),  # wording invented; the end marks a reply
+        # Replies in the zh-TW UI (live wording, 2026-12-30): own unread, own read, someone else's
+        ("回覆Bob的訊息。Bob的原始訊息：hi。回覆內容：a, 照片, b。, 下午 7:35, ", None),
+        ("回覆Bob的訊息。Bob的原始訊息：hi。回覆內容：a, 照片, b。, 下午 7:35, 已讀 1", None),
+        ("Al回覆Bob的訊息。Bob的原始訊息：hi。回覆內容：a, 照片, b。, 下午 7:35", None),
         ("hello, 9:00 PM", None),
         ("Photos, my password is hunter22, 9:00 PM", None),  # an image would bypass redaction
         ("", None),  # no time: not a message LINE names like this

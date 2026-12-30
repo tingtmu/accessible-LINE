@@ -164,7 +164,12 @@ def test_media_kind(text, kind):
             "A reply from Al to Bob's message. Bob's original message: hi. Reply: yes.",
             "7:35 PM",
         ),
-        ("回覆, 下午 7:35, ", "回覆", "下午 7:35"),  # no wording is needed (plan/035)
+        (
+            "回覆Bob的訊息。Bob的原始訊息：hi。回覆內容：。, 下午 7:35, ",
+            "回覆Bob的訊息。Bob的原始訊息：hi。回覆內容：。",
+            "下午 7:35",
+        ),
+        ("x, 下午 7:35, ", "x", "下午 7:35"),  # no wording is needed (plan/035)
         # Typed text that ends the same way: LINE's own time still comes last.
         ("see you, 7:35 PM, , 8:00 PM", "see you, 7:35 PM, ", "8:00 PM"),
     ],

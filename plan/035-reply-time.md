@@ -19,12 +19,16 @@ empty read marker (inferred). A reply that has the marker (`…, 7:35 PM, Read 1
 - Separate fields for sender, quoted message or reply (the user's decision, 2026-12-30): LINE gives plain text
   that message bodies can imitate, and the agent can read the wording itself.
 
-## Not checked live
-- In the zh-TW UI, a reply with a filled read marker (`…, 已讀`) whose text ends like a photo placeholder may still
-  count as an Attachment, as before: `_REPLY` knows only the English wording. Add the zh-TW wording once it is seen.
-- Any reply in the zh-TW UI. If such a row ends in some other way, its time stays absent as before.
-
 ## Live results (2026-12-30, English UI, masked)
 Five replies in two groups, all with their time: own text and sticker replies end `<time>, Read N`, someone else's
 text replies end `<time>` (`A reply from <X> to <Y>'s message. …`). LINE does not offer a photo as a reply. So only an own
 reply nobody has read yet ends with the empty marker.
+
+## zh-TW UI (2026-12-30, LINE 26.7.0.4043, masked)
+Seventeen replies in three chats, all with their time: `[<X>]回覆<Y>的訊息。<Y>的原始訊息：<text>。回覆內容：<text>。, 下午 7:35`,
+then `, 已讀 N` (own, read), `, ` (own, unread) or nothing (someone else's). The label 內容 was checked in the two test
+chats, where all three rows had it.
+- `_REPLY` now knows this wording too, so such a row is never an Attachment, also with a filled read marker. The name
+  must appear twice (a back-reference), and is at most 100 characters, which also bounds the search.
+- `scripts/smoke.py` passes on 26.7 in Keep Memo and the test group (read, scroll, dates, search, view, pop-out), and one real
+  send to the group: `compat.TESTED_SERIES` has 26.7. Not run on 26.7: Watch, the scheduler.
