@@ -31,4 +31,4 @@ chats, where all three rows had it.
 - `_REPLY` now knows this wording too, so such a row is never an Attachment, also with a filled read marker. The name
   must appear twice (a back-reference), and is at most 100 characters, which also bounds the search.
 - `scripts/smoke.py` passes on 26.7 in Keep Memo and the test group (read, scroll, dates, search, view, pop-out), and one real
-  send to the group: `compat.TESTED_SERIES` has 26.7. Not run on 26.7: Watch, the scheduler.
+  send to the group: `compat.TESTED_SERIES` has 26.7. Watch (a real reply) and the scheduler (approval waits; a real send) pass too.

@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.12.0] - 2026-12-30
+
 ### Security
 - A chat the agent gives itself Read permission for cannot be read, previewed or watched until you approve
   the change in the settings app (`read_pending_review`, plan/034). Before, only sending waited for your approval.
