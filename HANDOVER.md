@@ -4,12 +4,15 @@ Session relay for the next session: only what is needed to pick up the work.
 Rewrite it whole at the end of each session (never append), drop anything done or stale,
 and keep it under 100 lines.
 
-## State (2026-12-30)
+## State (2027-01-01)
 - **2.12.0 is released** (PyPI, tag, GitHub Release, MCP registry): an agent's own Read grant waits for the user's
   approval (`read_pending_review`, plan/034), replies get their `time`, zh-TW replies are recognized (plan/035), and
   LINE 26.7 is `supported`.
 - LINE on the dev PC is now 26.7.0.4043 with the zh-TW UI; smoke, Watch and the
   scheduler pass there. Live scripts: `.tmp/t034/` (`watch_live.py <test group>`, `sched_live.py`, `close.py`).
+- **Unreleased:** the tray sets its AppUserModelID, so the settings window groups with a pinned shortcut (plan/036, live
+  checks pass). Not checked: a tray started by a packaged app, and a real self-update (simulated only).
+- Dropped by the user (2027-01-01, ROADMAP "Not planned"): sending stickers, toast clicks while no tray runs.
 - `.tmp/private-terms.txt` exists on the dev PC (two real group names).
 
 ## Next

@@ -5,22 +5,15 @@ Status: **2.12.0 released** (PyPI `accessible-line-mcp`). Read (also by date), s
 auto pop-out with hand-back. Windows only. Shipped work: `CHANGELOG.md` and `plan/` (not repeated here).
 
 ## Open
-- **Clicking a toast while no tray runs does nothing.** WinRT toasts reach the tray from the
-  notification center (plan/025), but only while it runs. Starting the tray from such a click
-  needs a `LocalServer32` command, which would point into a uvx environment that moves
-  (research/winrt-toast.md).
-- **Send stickers** (spike done, research/stickers.md): the panel is a separate
-  `StickerWindow` that takes the foreground, and owned-pack tabs are unnamed. Gate not met.
-  One probe left (select a pack: do sticker cells carry names?); park it if not.
-- **Taskbar grouping** of a pinned shortcut (AppUserModelID, research/windows-shortcut.md),
-  if the user wants it.
 - Test and document more agents (Gemini CLI, Cursor, VS Code).
 - macOS support (Accessibility API), if there is demand.
 
 ## Not planned
 - **Full-size photos, file contents**: cannot be saved in the background.
 - **Send files**: cannot be done in the background, and would expose local files.
+- **Send stickers**: takes the foreground (research/stickers.md).
 - **Calls**: an agent has no audio.
+- **Toast clicks while no tray runs**: rare, and the start command would break when uvx moves (research/winrt-toast.md).
 
 ## Known limitation (documented in README)
 Switching chats in the background is not possible (row Invoke and a posted row click both

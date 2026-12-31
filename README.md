@@ -250,7 +250,9 @@ yet, the settings window also opens once (without taking the focus) with a short
 notification. Delete a shortcut you do not want: it is not created again. The tray shows its
 version in its menu and under the window title. With `uvx` the shortcut points into uv's
 cache: after `uv cache clean` it does nothing until the next agent session repairs it;
-`uv tool install accessible-line-mcp` gives a stable one. No shortcut is made when
+`uv tool install accessible-line-mcp` gives a stable one.
+A taskbar pin is a copy Windows keeps, which the tray does not repair: if it stops working, unpin and pin again.
+No shortcut is made when
 `ACCESSIBLE_LINE_CONFIG` is set (a shortcut cannot carry it). The Start menu shortcut is
 also what lets Windows show the tray's notifications and bring a click on one (even from the
 notification center) back to the tray; without it the tray uses its old balloon. To remove

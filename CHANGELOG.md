@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- The settings window shares one taskbar button with a pinned accessible-LINE shortcut, and pinning the open window
+  pins the app (while its Start menu shortcut exists); before, that pinned Python and the pin opened nothing
+  (plan/036). Remove such a pin and pin again.
+
 ## [2.12.0] - 2026-12-30
 
 ### Security

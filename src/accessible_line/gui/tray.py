@@ -445,6 +445,18 @@ def _hidden_root(keep_foreground: bool) -> tk.Tk:
     return root
 
 
+def _set_app_id() -> None:
+    """Give this process the shortcuts' AppUserModelID, before any UI: the taskbar then shows the
+    settings window under a pinned shortcut, and pinning the window pins the app instead of a bare
+    pythonw.exe (plan/036)."""
+    try:
+        set_id = ctypes.WinDLL("shell32").SetCurrentProcessExplicitAppUserModelID
+        set_id.argtypes, set_id.restype = [ctypes.c_wchar_p], ctypes.HRESULT  # raises OSError
+        set_id(toast.aumid())
+    except (AttributeError, OSError) as exc:
+        log.warning("app ID not set: %s %s", type(exc).__name__, getattr(exc, "winerror", None))
+
+
 def _dpi_aware() -> None:
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(2)  # per-monitor
@@ -468,6 +480,7 @@ def main() -> None:
         if not background:
             single_instance.signal_open(store.path)
         return
+    _set_app_id()
     # Only a tray the MCP server started writes shortcuts (its environment is the one in
     # use); one started from a shortcut never retargets them (plan/012).
     first_run, link_ready = _start_shortcuts(sync=background)

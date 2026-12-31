@@ -89,9 +89,12 @@ Microsoft's rules (https://learn.microsoft.com/en-us/windows/win32/shell/appids)
 - Set the property when the shortcut is created.
 
 pystray and the Tk window live in the one tray process, so one process-level ID covers both;
-no per-window property store is needed. I could not observe the taskbar grouping from a
-non-interactive agent, so the user should confirm manually (pin the shortcut, start the tray,
-open the window: one button). The API calls themselves were verified (below).
+no per-window property store is needed. Confirmed live (2027-01-01, plan/036):
+- Without the process ID, a tray the MCP server started got its own button beside the pin, and pinning its
+  window pinned the base `pythonw.exe` with no arguments and no ID, which opens nothing.
+- With it: one button, and pinning the window makes a full copy of the Start menu link (target, arguments, ID and
+  toast activator) in `%APPDATA%\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar`.
+- A pystray balloon still shows under an explicit ID that no shortcut carries.
 
 Tested snippet. comtypes ships no `IPropertyStore`/`PROPVARIANT`, so declare them. Note
 `InitPropVariantFromString` is an inline header function, not exported from `propsys.dll`

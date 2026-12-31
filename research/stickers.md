@@ -44,7 +44,10 @@ Window StickerWindow
 ## Verdict so far
 The ROADMAP gate ("worth building only if stickers can be told apart without pixels") is
 **not met** by what was seen: owned packs are unnamed, and opening the panel steals the
-foreground. One probe is left before parking it:
+foreground.
+
+**Dropped (2027-01-01, user's decision)** without the last probe: named cells would not remove the
+foreground problem. If it is ever reopened, the open questions are:
 1. Select one pack tab (posted hover + click on a `Custom` item) and dump: do the sticker
    cells carry a Name (LINE's sticker keyword) or an index we could rely on?
 2. If cells are unnamed too, the only option is "send sticker N of pack M" by position,
